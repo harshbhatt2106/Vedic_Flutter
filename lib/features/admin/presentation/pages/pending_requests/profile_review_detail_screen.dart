@@ -217,7 +217,7 @@ class _ProfileReviewDetailScreenState extends State<ProfileReviewDetailScreen> {
       );
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(approve ? 'Profile approved.' : 'Changes requested. The member has been notified.')),
+        SnackBar(content: Text(approve ? 'Profile approved.' : 'Changes requested — the member has been notified.')),
       );
       Navigator.of(context).pop(true);
     } catch (error) {

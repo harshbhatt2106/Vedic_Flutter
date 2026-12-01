@@ -33,6 +33,12 @@ class _AdminReportsScreenState extends State<AdminReportsScreen> {
       final items = raw is List
           ? raw.whereType<Map>().map((item) => AdminReport.fromJson(Map<String, dynamic>.from(item))).toList()
           : <AdminReport>[];
+      // Newest first, matching AdminReportsPage.xaml.cs's OrderByDescending(x => x.CreatedAtUtc).
+      items.sort((a, b) {
+        final aDate = a.createdAtUtc ?? DateTime.fromMillisecondsSinceEpoch(0);
+        final bDate = b.createdAtUtc ?? DateTime.fromMillisecondsSinceEpoch(0);
+        return bDate.compareTo(aDate);
+      });
       if (!mounted) return;
       setState(() {
         _reports = items;

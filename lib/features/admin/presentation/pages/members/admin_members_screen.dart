@@ -242,6 +242,103 @@ class _AdminMembersScreenState extends State<AdminMembersScreen> {
     }
   }
 
+  // Mirrors AdminUsersPage.xaml.cs's ToggleMemberVisibilityAsync — admin-only
+  // visibility control, PUT /admin/profiles/{userId}/visibility { status }.
+  Future<void> _toggleVisibility(AdminMember member) async {
+    final isVisible = (member.visibilityStatus ?? '').toLowerCase() == 'visible';
+    final nextStatus = isVisible ? 'Hidden' : 'Visible';
+    final action = isVisible ? 'Hide' : 'Show';
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: Text(action),
+        content: Text("$action ${member.displayName}'s profile?"),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(dialogContext, false), child: const Text('Cancel')),
+          FilledButton(onPressed: () => Navigator.pop(dialogContext, true), child: Text(action)),
+        ],
+      ),
+    );
+    if (confirmed != true) return;
+    try {
+      await widget.apiClient.put(
+        '/admin/profiles/${member.userId}/visibility',
+        body: {'status': nextStatus},
+        authenticated: true,
+      );
+      if (!mounted) return;
+      setState(() {
+        _members = _members.map((item) => item.userId == member.userId
+            ? _copyWithVisibility(item, nextStatus)
+            : item).toList();
+      });
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Profile is now $nextStatus.')));
+    } catch (error) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(error.toString().replaceFirst('ApiException: ', ''))));
+    }
+  }
+
+  // Mirrors AdminUsersPage.xaml.cs's DeleteMemberAsync — destructive,
+  // DELETE /admin/users/{userId}.
+  Future<void> _deleteMember(AdminMember member) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Delete User'),
+        content: Text('Permanently delete ${member.displayName}? This cannot be undone.'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(dialogContext, false), child: const Text('Cancel')),
+          FilledButton(
+            style: FilledButton.styleFrom(backgroundColor: AppPalette.error),
+            onPressed: () => Navigator.pop(dialogContext, true),
+            child: const Text('Delete'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true) return;
+    try {
+      await widget.apiClient.delete('/admin/users/${member.userId}', authenticated: true);
+      if (!mounted) return;
+      setState(() {
+        _members = _members.where((item) => item.userId != member.userId).toList();
+        _totalCount = _totalCount > 0 ? _totalCount - 1 : 0;
+      });
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('User deleted.')));
+    } catch (error) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(error.toString().replaceFirst('ApiException: ', ''))));
+    }
+  }
+
+  AdminMember _copyWithVisibility(AdminMember member, String visibilityStatus) => AdminMember(
+        userId: member.userId,
+        userName: member.userName,
+        mobileNumber: member.mobileNumber,
+        email: member.email,
+        roleName: member.roleName,
+        isMobileVerified: member.isMobileVerified,
+        isEmailVerified: member.isEmailVerified,
+        isActive: member.isActive,
+        isDeleted: member.isDeleted,
+        createdAtUtc: member.createdAtUtc,
+        profileId: member.profileId,
+        firstName: member.firstName,
+        lastName: member.lastName,
+        gender: member.gender,
+        profession: member.profession,
+        education: member.education,
+        approvalStatus: member.approvalStatus,
+        visibilityStatus: visibilityStatus,
+        isProfileComplete: member.isProfileComplete,
+        dateOfBirth: member.dateOfBirth,
+        cityName: member.cityName,
+        religionName: member.religionName,
+        mentorName: member.mentorName,
+        mentorUserId: member.mentorUserId,
+      );
+
   Future<void> _loadMentors() async {
     if (_mentorsLoaded) return;
     final response = await widget.apiClient.get('/admin/users?role=Mentor&pageSize=500', authenticated: true);
@@ -489,6 +586,8 @@ class _AdminMembersScreenState extends State<AdminMembersScreen> {
               onView: () => _openProfile(member),
               onMentor: () => _openMentorManager(member),
               onToggleActive: member.roleName == 'Admin' ? null : () => _changeActiveState(member),
+              onToggleVisibility: member.profileId == null ? null : () => _toggleVisibility(member),
+              onDelete: () => _deleteMember(member),
             )),
             if (_totalPages > 1)
               Row(mainAxisAlignment: MainAxisAlignment.center, children: [
@@ -513,6 +612,8 @@ class _MemberCard extends StatelessWidget {
     required this.onView,
     required this.onMentor,
     required this.onToggleActive,
+    required this.onToggleVisibility,
+    required this.onDelete,
   });
 
   final AdminMember member;
@@ -521,6 +622,8 @@ class _MemberCard extends StatelessWidget {
   final VoidCallback onView;
   final VoidCallback onMentor;
   final VoidCallback? onToggleActive;
+  final VoidCallback? onToggleVisibility;
+  final VoidCallback onDelete;
 
   @override
   Widget build(BuildContext context) {
@@ -580,6 +683,21 @@ class _MemberCard extends StatelessWidget {
               onPressed: onToggleActive,
               icon: Icon(member.isActive ? Icons.pause_circle_outline : Icons.play_circle_outline, size: 16),
               label: Text(member.isActive ? 'Deactivate' : 'Activate'),
+            ),
+            if (onToggleVisibility != null)
+              TextButton.icon(
+                onPressed: onToggleVisibility,
+                icon: Icon(
+                  (member.visibilityStatus ?? '').toLowerCase() == 'visible' ? Icons.visibility_off_outlined : Icons.visibility_outlined,
+                  size: 16,
+                ),
+                label: Text((member.visibilityStatus ?? '').toLowerCase() == 'visible' ? 'Hide' : 'Show'),
+              ),
+            TextButton.icon(
+              onPressed: onDelete,
+              style: TextButton.styleFrom(foregroundColor: AppPalette.error),
+              icon: const Icon(Icons.delete_outline, size: 16),
+              label: const Text('Delete'),
             ),
           ]),
           if (member.roleName == 'Admin')

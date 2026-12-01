@@ -53,7 +53,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
     if (mounted) setState(() => _loading = true);
     final responses = await Future.wait([
       _loadMap('/admin/dashboard'),
-      _loadMap('/admin/profiles/pending'),
+      _loadMap('/admin/profiles/pending?status=Pending'),
       _loadMap('/admin/activities?take=6'),
       _loadMap('/admin/email-changes/pending'),
     ]);
@@ -70,15 +70,44 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
       _stats = statsResponse?['data'] is Map
           ? Map<String, dynamic>.from(statsResponse!['data'] as Map)
           : null;
-      _queue = _readItems(queueResponse?['data']);
+      // Oldest submissions first, matching AdminDashboardPage.xaml.cs's
+      // items.OrderBy(p => p.CreatedAtUtc) before taking the first 5.
+      final queueItems = _readItems(queueResponse?['data']);
+      queueItems.sort((a, b) {
+        final aDate = DateTime.tryParse(a['createdAtUtc']?.toString() ?? '') ?? DateTime(9999);
+        final bDate = DateTime.tryParse(b['createdAtUtc']?.toString() ?? '') ?? DateTime(9999);
+        return aDate.compareTo(bDate);
+      });
+      _queue = queueItems;
       _activities = _readItems(activityResponse?['data']);
       _emailChanges = _readItems(emailResponse?['data']);
       _loading = false;
     });
   }
 
-  Future<void> _handleEmailChange(String userId, String action) async {
+  Future<void> _handleEmailChange(String userId, String action, {required String name, required String pendingEmail}) async {
     if (_emailActionBusy) return;
+
+    // Mirrors AdminDashboardPage.xaml.cs's HandleEmailChangeActionAsync confirm dialog.
+    final displayName = name.trim().isEmpty ? 'this member' : name.trim();
+    final approve = action == 'approve';
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: Text(approve ? 'Approve' : 'Reject'),
+        content: Text(
+          approve
+              ? 'Approve email change to $pendingEmail for $displayName?'
+              : 'Reject the email change request for $displayName?',
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.of(dialogContext).pop(false), child: const Text('Cancel')),
+          TextButton(onPressed: () => Navigator.of(dialogContext).pop(true), child: Text(approve ? 'Approve' : 'Reject')),
+        ],
+      ),
+    );
+    if (confirmed != true) return;
+
     setState(() => _emailActionBusy = true);
     try {
       await widget.apiClient.post(
@@ -126,6 +155,30 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
     return result.isEmpty ? fallback : result;
   }
 
+  // Mirrors AdminDashboardPage.xaml.cs's HumanizeAction: named mappings for
+  // the common actions, falling back to splitting PascalCase into words.
+  String _humanizeAction(String? action) {
+    if (action == null || action.trim().isEmpty) return 'Activity';
+    const named = {
+      'LoginSucceeded': 'Signed in',
+      'LoginFailed': 'Sign-in attempt failed',
+      'ProfileApproved': 'Profile approved',
+      'ProfileRejected': 'Profile rejected',
+    };
+    final mapped = named[action];
+    if (mapped != null) return mapped;
+
+    final buffer = StringBuffer();
+    for (var i = 0; i < action.length; i++) {
+      final c = action[i];
+      final isUpper = c == c.toUpperCase() && c != c.toLowerCase();
+      final prevIsUpper = i > 0 && action[i - 1] == action[i - 1].toUpperCase() && action[i - 1] != action[i - 1].toLowerCase();
+      if (i > 0 && isUpper && !prevIsUpper) buffer.write(' ');
+      buffer.write(i == 0 ? c.toUpperCase() : c.toLowerCase());
+    }
+    return buffer.toString();
+  }
+
   int _number(String key) {
     final value = _stats?[key];
     if (value is num) return value.toInt();
@@ -148,7 +201,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
           const SizedBox(height: 7),
           Text('${_greeting()}, ${widget.userName.isNotEmpty ? widget.userName : 'Admin'}', style: Theme.of(context).textTheme.headlineMedium),
           const SizedBox(height: 5),
-          const Text('Your VedicVivah administration overview.', style: TextStyle(fontFamily: 'sans-serif', color: AppPalette.secondary, fontSize: 13)),
+          const Text("Here's what's happening across VedicVivah today.", style: TextStyle(fontFamily: 'sans-serif', color: AppPalette.secondary, fontSize: 13)),
           const SizedBox(height: 20),
           if (_statsError)
             _ErrorPanel(message: 'Dashboard statistics could not be loaded.', onRetry: _load)
@@ -293,7 +346,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                       contentPadding: EdgeInsets.zero,
                       dense: true,
                       leading: const Icon(Icons.circle, size: 9, color: AppPalette.gold),
-                      title: Text(_text(item['action'], 'Activity'), style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13)),
+                      title: Text(_humanizeAction(item['action']?.toString()), style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13)),
                       subtitle: Text([actor, entity].where((s) => s.isNotEmpty).join(' · '), maxLines: 1, overflow: TextOverflow.ellipsis),
                       trailing: Text(_timeAgo(item['createdAtUtc']), style: const TextStyle(fontFamily: 'sans-serif', fontSize: 10, color: AppPalette.secondary)),
                     );
@@ -323,12 +376,16 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                       const SizedBox(height: 8),
                       Row(children: [
                         Expanded(child: OutlinedButton(
-                          onPressed: _emailActionBusy || id.isEmpty ? null : () => _handleEmailChange(id, 'reject'),
+                          onPressed: _emailActionBusy || id.isEmpty
+                              ? null
+                              : () => _handleEmailChange(id, 'reject', name: name, pendingEmail: _text(item['pendingEmail'])),
                           child: const Text('Reject'),
                         )),
                         const SizedBox(width: 8),
                         Expanded(child: ElevatedButton(
-                          onPressed: _emailActionBusy || id.isEmpty ? null : () => _handleEmailChange(id, 'approve'),
+                          onPressed: _emailActionBusy || id.isEmpty
+                              ? null
+                              : () => _handleEmailChange(id, 'approve', name: name, pendingEmail: _text(item['pendingEmail'])),
                           child: const Text('Approve'),
                         )),
                       ]),
