@@ -12,6 +12,7 @@ import '../mentor_requests/admin_mentor_requests_screen.dart';
 import '../support/admin_support_screen.dart';
 import '../privacy_policy/admin_privacy_policy_screen.dart';
 import '../subscription_plans/admin_subscription_plans_screen.dart';
+import '../success_stories/admin_success_stories_screen.dart';
 
 class AdminShellScreen extends StatefulWidget {
   const AdminShellScreen({
@@ -165,6 +166,10 @@ class _AdminShellScreenState extends State<AdminShellScreen> {
           ),
         'Subscription Plans' => AdminSubscriptionPlansScreen(
             key: const ValueKey('admin-subscription-plans'),
+            apiClient: widget.apiClient,
+          ),
+        'Success Stories' => AdminSuccessStoriesScreen(
+            key: const ValueKey('admin-success-stories'),
             apiClient: widget.apiClient,
           ),
         _ => _ModuleNotImplementedScreen(module: _selected),
