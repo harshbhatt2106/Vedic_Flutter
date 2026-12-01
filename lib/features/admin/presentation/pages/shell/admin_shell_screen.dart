@@ -10,6 +10,7 @@ import '../reports/admin_reports_screen.dart';
 import '../mentors/admin_mentor_management_screen.dart';
 import '../mentor_requests/admin_mentor_requests_screen.dart';
 import '../support/admin_support_screen.dart';
+import '../privacy_policy/admin_privacy_policy_screen.dart';
 
 class AdminShellScreen extends StatefulWidget {
   const AdminShellScreen({
@@ -155,6 +156,10 @@ class _AdminShellScreenState extends State<AdminShellScreen> {
           ),
         'Support' => AdminSupportScreen(
             key: const ValueKey('admin-support'),
+            apiClient: widget.apiClient,
+          ),
+        'Privacy Policy' => AdminPrivacyPolicyScreen(
+            key: const ValueKey('admin-privacy-policy'),
             apiClient: widget.apiClient,
           ),
         _ => _ModuleNotImplementedScreen(module: _selected),
