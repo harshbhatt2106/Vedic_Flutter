@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import '../../../../app/theme/app_theme.dart';
 import '../../../../core/api/api_client.dart';
 import '../../../admin/presentation/pages/shell/admin_shell_screen.dart';
+import '../../../mentor/presentation/pages/shell/mentor_shell_screen.dart';
 import '../../../user/presentation/pages/user_panel_shell.dart';
 import '../../data/models/auth_models.dart';
 import '../../data/repositories/auth_repository.dart';
@@ -40,6 +41,14 @@ class AuthRoleLandingScreen extends StatelessWidget {
 
     if (session.role == 'Admin') {
       return AdminShellScreen(
+        apiClient: apiClient,
+        session: session,
+        onSignOut: () => _signOut(context),
+      );
+    }
+
+    if (session.role == 'Mentor') {
+      return MentorShellScreen(
         apiClient: apiClient,
         session: session,
         onSignOut: () => _signOut(context),
