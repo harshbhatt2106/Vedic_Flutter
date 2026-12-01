@@ -1,10 +1,24 @@
+import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:image_picker/image_picker.dart';
 import '../../../../../app/theme/app_theme.dart';
 import '../../../../../core/api/api_client.dart';
 import '../../../data/models/admin_member.dart';
 import '../../../data/models/admin_mentor_models.dart';
 
+/// Mirrors AdminMentorsPage.xaml.cs's EditAsync (AdminMentorsPage.xaml.cs) +
+/// AdminMentorService.CreateAsync/UpdateAsync (AdminManagementServices.cs).
+///
+/// Key MAUI rules preserved exactly:
+/// - Country/State/City are REQUIRED on both create AND edit — editing a
+///   mentor without reselecting all three is rejected ("Changing a parent
+///   location requires selecting its child locations again.").
+/// - A profile photo (optional, JPG/PNG/WEBP, max 5MB) can only be attached
+///   on CREATE — the edit form has no photo control in MAUI.
+/// - First/last name max length 80 (not 100); email max length 254.
+/// - Edit sends the mentor's current IsActive unchanged — toggling active
+///   status is a separate action, not part of this form.
 class AdminMentorFormSheet extends StatefulWidget {
   const AdminMentorFormSheet({super.key, required this.apiClient, this.mentor});
   final ApiClient apiClient;
@@ -15,7 +29,6 @@ class AdminMentorFormSheet extends StatefulWidget {
 }
 
 class _AdminMentorFormSheetState extends State<AdminMentorFormSheet> {
-  final _formKey = GlobalKey<FormState>();
   late final TextEditingController _firstName;
   late final TextEditingController _lastName;
   late final TextEditingController _mobile;
@@ -31,6 +44,9 @@ class _AdminMentorFormSheetState extends State<AdminMentorFormSheet> {
   bool _loadingCities = false;
   bool _saving = false;
   String? _formError;
+
+  XFile? _selectedPhoto;
+  Uint8List? _selectedPhotoBytes;
 
   bool get _editing => widget.mentor != null;
 
@@ -91,7 +107,9 @@ class _AdminMentorFormSheetState extends State<AdminMentorFormSheet> {
             if (stateId != null) cities = await _getCities(stateId);
           }
         } catch (_) {
-          // Existing location is optional when editing a mentor.
+          // Existing location fetch failure is not fatal; the fields stay empty
+          // and the user must reselect them (same as MAUI's try/catch around
+          // GetLocationAsync swallowing the error).
         }
       }
 
@@ -128,10 +146,16 @@ class _AdminMentorFormSheetState extends State<AdminMentorFormSheet> {
     try {
       final states = await _getStates(value);
       if (!mounted) return;
-      setState(() { _states = states; _loadingStates = false; });
+      setState(() {
+        _states = states;
+        _loadingStates = false;
+      });
     } catch (error) {
       if (!mounted) return;
-      setState(() { _loadingStates = false; _formError = error.toString().replaceFirst('ApiException: ', ''); });
+      setState(() {
+        _loadingStates = false;
+        _formError = error.toString().replaceFirst('ApiException: ', '');
+      });
     }
   }
 
@@ -147,54 +171,80 @@ class _AdminMentorFormSheetState extends State<AdminMentorFormSheet> {
     try {
       final cities = await _getCities(value);
       if (!mounted) return;
-      setState(() { _cities = cities; _loadingCities = false; });
+      setState(() {
+        _cities = cities;
+        _loadingCities = false;
+      });
     } catch (error) {
       if (!mounted) return;
-      setState(() { _loadingCities = false; _formError = error.toString().replaceFirst('ApiException: ', ''); });
+      setState(() {
+        _loadingCities = false;
+        _formError = error.toString().replaceFirst('ApiException: ', '');
+      });
     }
   }
 
-  String? _validateFirstName(String? value) {
-    final text = value?.trim() ?? '';
-    if (text.length < 2) return 'Enter at least 2 characters.';
-    if (text.length > 100) return 'Maximum 100 characters.';
-    return null;
-  }
-
-  String? _validateLastName(String? value) {
-    final text = value?.trim() ?? '';
-    if (text.isEmpty) return 'Last name is required.';
-    if (text.length > 100) return 'Maximum 100 characters.';
-    return null;
-  }
-
-  String? _validateMobile(String? value) {
-    final text = value?.trim() ?? '';
-    if (!RegExp(r'^[0-9]{7,15}$').hasMatch(text)) return 'Enter 7 to 15 digits.';
-    return null;
-  }
-
-  String? _validateEmail(String? value) {
-    final text = value?.trim() ?? '';
-    if (text.length > 254 || !RegExp(r'^[^\s@]+@[^\s@]+\.[^\s@]+$').hasMatch(text)) {
-      return 'Enter a valid email address.';
+  Future<void> _pickPhoto() async {
+    try {
+      final picked = await ImagePicker().pickImage(source: ImageSource.gallery);
+      if (picked == null) return;
+      final bytes = await picked.readAsBytes();
+      if (bytes.length > 5 * 1024 * 1024) {
+        setState(() => _formError = 'Photo size cannot exceed 5 MB.');
+        return;
+      }
+      if (bytes.isEmpty) {
+        setState(() => _formError = 'The selected photo is empty. Choose another image.');
+        return;
+      }
+      final extension = picked.name.split('.').last.toLowerCase();
+      if (!['jpg', 'jpeg', 'png', 'webp'].contains(extension)) {
+        setState(() => _formError = 'Choose a JPG, PNG, or WEBP image.');
+        return;
+      }
+      setState(() {
+        _selectedPhoto = picked;
+        _selectedPhotoBytes = bytes;
+        _formError = null;
+      });
+    } catch (error) {
+      setState(() => _formError = error.toString());
     }
-    return null;
   }
 
   Future<void> _submit() async {
-    if (!_formKey.currentState!.validate()) return;
-    if (!_editing && (_countryId == null || _stateId == null || _cityId == null)) {
-      setState(() => _formError = 'Please select a country, state and city.');
+    if (_saving) return;
+    final firstName = _firstName.text.trim();
+    final lastName = _lastName.text.trim();
+    // MAUI strips non-digit characters from the mobile field before validating.
+    final mobile = _mobile.text.replaceAll(RegExp(r'\D'), '');
+    final email = _email.text.trim();
+
+    if (firstName.isEmpty || lastName.isEmpty || mobile.isEmpty || email.isEmpty) {
+      setState(() => _formError = 'Please complete all required fields.');
+      return;
+    }
+    if (mobile.length < 7 || mobile.length > 15) {
+      setState(() => _formError = 'Enter a valid mobile number with 7 to 15 digits.');
+      return;
+    }
+    if (!RegExp(r'^[^\s@]+@[^\s@]+\.[^\s@]+$').hasMatch(email)) {
+      setState(() => _formError = 'Enter a valid email address.');
+      return;
+    }
+    // Location is required on BOTH create and edit — matches MAUI exactly.
+    if (_countryId == null || _stateId == null || _cityId == null) {
+      setState(() => _formError = _editing
+          ? 'Please select a country, state, and city. Changing a parent location requires selecting its child locations again.'
+          : 'Please select a country, state, and city.');
       return;
     }
 
-    setState(() { _saving = true; _formError = null; });
+    setState(() {
+      _saving = true;
+      _formError = null;
+    });
     try {
-      final firstName = _firstName.text.trim();
-      final lastName = _lastName.text.trim();
-      final mobile = _mobile.text.trim();
-      final email = _email.text.trim();
       Map<String, dynamic> response;
       if (_editing) {
         response = await widget.apiClient.put(
@@ -205,14 +255,15 @@ class _AdminMentorFormSheetState extends State<AdminMentorFormSheet> {
             'mobileNumber': mobile,
             'email': email,
             'isActive': widget.mentor!.isActive,
+            'countryId': _countryId,
+            'stateId': _stateId,
             'cityId': _cityId,
           },
           authenticated: true,
         );
       } else {
-        response = await widget.apiClient.postMultipart(
+        response = await widget.apiClient.postMultipartWithOptionalFile(
           '/admin/mentors',
-          authenticated: true,
           fields: {
             'FirstName': firstName,
             'LastName': lastName,
@@ -222,13 +273,19 @@ class _AdminMentorFormSheetState extends State<AdminMentorFormSheet> {
             'StateId': _stateId.toString(),
             'CityId': _cityId.toString(),
           },
+          bytes: _selectedPhotoBytes,
+          filename: _selectedPhoto?.name,
+          fieldName: 'Photo',
+          authenticated: true,
         );
       }
       if (response['success'] == false) {
-        throw Exception(response['message']?.toString() ?? 'The server could not save this mentor.');
+        throw Exception(response['message']?.toString() ?? 'Unable to save mentor. Please try again.');
       }
       if (!mounted) return;
-      Navigator.of(context).pop(response['message']?.toString() ?? (_editing ? 'Mentor updated.' : 'Mentor created.'));
+      final serverMessage = response['message']?.toString();
+      final fallback = _editing ? 'Mentor details updated.' : 'Mentor created.';
+      Navigator.of(context).pop(serverMessage == null || serverMessage.trim().isEmpty ? fallback : serverMessage);
     } catch (error) {
       if (!mounted) return;
       setState(() {
@@ -243,7 +300,6 @@ class _AdminMentorFormSheetState extends State<AdminMentorFormSheet> {
     required int? value,
     required List<AdminLocationOption> options,
     required ValueChanged<int?>? onChanged,
-    required bool requiredField,
     bool loading = false,
     String? disabledHint,
   }) {
@@ -251,10 +307,9 @@ class _AdminMentorFormSheetState extends State<AdminMentorFormSheet> {
       key: ValueKey('$label-$value-${options.length}'),
       initialValue: options.any((item) => item.id == value) ? value : null,
       isExpanded: true,
-      decoration: InputDecoration(labelText: label, suffixIcon: loading ? const Padding(padding: EdgeInsets.all(12), child: SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2))) : null),
+      decoration: InputDecoration(labelText: '$label *', suffixIcon: loading ? const Padding(padding: EdgeInsets.all(12), child: SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2))) : null),
       items: options.map((item) => DropdownMenuItem<int>(value: item.id, child: Text(item.name, overflow: TextOverflow.ellipsis))).toList(),
       onChanged: _saving || loading ? null : onChanged,
-      validator: requiredField ? (selected) => selected == null ? 'Select $label.' : null : null,
       hint: Text(disabledHint ?? 'Select $label'),
     );
   }
@@ -270,106 +325,118 @@ class _AdminMentorFormSheetState extends State<AdminMentorFormSheet> {
             Center(child: Container(width: 38, height: 4, decoration: BoxDecoration(color: AppPalette.border, borderRadius: BorderRadius.circular(5)))),
             const SizedBox(height: 16),
             Row(children: [
-              Expanded(child: Text(_editing ? 'Edit mentor' : 'Create mentor', style: Theme.of(context).textTheme.titleLarge)),
+              Expanded(child: Text(_editing ? 'Edit Mentor' : 'Add Mentor', style: Theme.of(context).textTheme.titleLarge)),
               IconButton(onPressed: _saving ? null : () => Navigator.pop(context), icon: const Icon(Icons.close)),
             ]),
             const SizedBox(height: 4),
-            Align(alignment: Alignment.centerLeft, child: Text(_editing ? 'Update account details and optional location.' : 'A mentor account will be created and the sign-in details will be sent to the email address.', style: const TextStyle(fontFamily: 'sans-serif', fontSize: 11, color: AppPalette.secondary))),
+            Align(
+              alignment: Alignment.centerLeft,
+              child: Text(
+                _editing ? 'Updating details for ${widget.mentor!.displayName}.' : "Enter the mentor's account details. Credentials are generated securely.",
+                style: const TextStyle(fontFamily: 'sans-serif', fontSize: 11, color: AppPalette.secondary),
+              ),
+            ),
             const SizedBox(height: 12),
             Expanded(
-              child: Form(
-                key: _formKey,
-                child: ListView(children: [
-                  TextFormField(
-                    controller: _firstName,
-                    enabled: !_saving,
-                    textCapitalization: TextCapitalization.words,
-                    inputFormatters: [FilteringTextInputFormatter.allow(RegExp(r"[a-zA-ZÀ-ÿ\s'.-]")), LengthLimitingTextInputFormatter(100)],
-                    decoration: const InputDecoration(labelText: 'First name', prefixIcon: Icon(Icons.person_outline)),
-                    validator: _validateFirstName,
+              child: ListView(children: [
+                TextField(
+                  controller: _firstName,
+                  enabled: !_saving,
+                  textCapitalization: TextCapitalization.words,
+                  inputFormatters: [FilteringTextInputFormatter.allow(RegExp(r"[a-zA-ZÀ-ÿ\s'.-]")), LengthLimitingTextInputFormatter(80)],
+                  decoration: const InputDecoration(labelText: 'First Name *', prefixIcon: Icon(Icons.person_outline)),
+                ),
+                const SizedBox(height: 10),
+                TextField(
+                  controller: _lastName,
+                  enabled: !_saving,
+                  textCapitalization: TextCapitalization.words,
+                  inputFormatters: [FilteringTextInputFormatter.allow(RegExp(r"[a-zA-ZÀ-ÿ\s'.-]")), LengthLimitingTextInputFormatter(80)],
+                  decoration: const InputDecoration(labelText: 'Last Name *', prefixIcon: Icon(Icons.person_outline)),
+                ),
+                const SizedBox(height: 10),
+                TextField(
+                  controller: _mobile,
+                  enabled: !_saving,
+                  keyboardType: TextInputType.phone,
+                  inputFormatters: [FilteringTextInputFormatter.digitsOnly, LengthLimitingTextInputFormatter(15)],
+                  decoration: const InputDecoration(labelText: 'Mobile Number *', prefixIcon: Icon(Icons.phone_outlined)),
+                ),
+                const SizedBox(height: 10),
+                TextField(
+                  controller: _email,
+                  enabled: !_saving,
+                  keyboardType: TextInputType.emailAddress,
+                  textCapitalization: TextCapitalization.none,
+                  inputFormatters: [LengthLimitingTextInputFormatter(254)],
+                  decoration: const InputDecoration(labelText: 'Email Address *', prefixIcon: Icon(Icons.email_outlined)),
+                ),
+                const SizedBox(height: 18),
+                const Text('LOCATION', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 14)),
+                const SizedBox(height: 8),
+                if (_loadingLocations)
+                  const Padding(padding: EdgeInsets.symmetric(vertical: 12), child: Center(child: CircularProgressIndicator(color: AppPalette.maroon)))
+                else ...[
+                  _locationDropdown(label: 'Country', value: _countryId, options: _countries, onChanged: _onCountryChanged),
+                  const SizedBox(height: 10),
+                  _locationDropdown(
+                    label: 'State',
+                    value: _stateId,
+                    options: _states,
+                    onChanged: _countryId == null ? null : _onStateChanged,
+                    loading: _loadingStates,
+                    disabledHint: _countryId == null ? 'Select a country first' : 'Select state',
                   ),
                   const SizedBox(height: 10),
-                  TextFormField(
-                    controller: _lastName,
-                    enabled: !_saving,
-                    textCapitalization: TextCapitalization.words,
-                    inputFormatters: [FilteringTextInputFormatter.allow(RegExp(r"[a-zA-ZÀ-ÿ\s'.-]")), LengthLimitingTextInputFormatter(100)],
-                    decoration: const InputDecoration(labelText: 'Last name', prefixIcon: Icon(Icons.person_outline)),
-                    validator: _validateLastName,
+                  _locationDropdown(
+                    label: 'City',
+                    value: _cityId,
+                    options: _cities,
+                    onChanged: _stateId == null ? null : (value) => setState(() { _cityId = value; _formError = null; }),
+                    loading: _loadingCities,
+                    disabledHint: _stateId == null ? 'Select a state first' : 'Select city',
                   ),
-                  const SizedBox(height: 10),
-                  TextFormField(
-                    controller: _mobile,
-                    enabled: !_saving,
-                    keyboardType: TextInputType.phone,
-                    inputFormatters: [FilteringTextInputFormatter.digitsOnly, LengthLimitingTextInputFormatter(15)],
-                    decoration: const InputDecoration(labelText: 'Mobile number', prefixIcon: Icon(Icons.phone_outlined)),
-                    validator: _validateMobile,
-                  ),
-                  const SizedBox(height: 10),
-                  TextFormField(
-                    controller: _email,
-                    enabled: !_saving,
-                    keyboardType: TextInputType.emailAddress,
-                    textCapitalization: TextCapitalization.none,
-                    decoration: const InputDecoration(labelText: 'Email address', prefixIcon: Icon(Icons.email_outlined)),
-                    validator: _validateEmail,
+                ],
+                if (!_editing) ...[
+                  const SizedBox(height: 14),
+                  Container(
+                    padding: const EdgeInsets.all(12),
+                    decoration: BoxDecoration(color: const Color(0xFFFBF3E8), borderRadius: BorderRadius.circular(10), border: Border.all(color: const Color(0xFFEAD9BD))),
+                    child: const Text(
+                      "A secure temporary password will be generated and sent to the mentor's email.",
+                      style: TextStyle(fontFamily: 'sans-serif', fontSize: 12, color: Color(0xFF6C513B)),
+                    ),
                   ),
                   const SizedBox(height: 18),
-                  Text(_editing ? 'Location (optional)' : 'Location (required)', style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 14)),
+                  const Text('PROFILE PHOTO (OPTIONAL)', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 14)),
                   const SizedBox(height: 8),
-                  if (_loadingLocations)
-                    const Padding(padding: EdgeInsets.symmetric(vertical: 12), child: Center(child: CircularProgressIndicator(color: AppPalette.maroon)))
-                  else ...[
-                    _locationDropdown(
-                      label: 'Country',
-                      value: _countryId,
-                      options: _countries,
-                      onChanged: _onCountryChanged,
-                      requiredField: !_editing,
-                    ),
-                    const SizedBox(height: 10),
-                    _locationDropdown(
-                      label: 'State',
-                      value: _stateId,
-                      options: _states,
-                      onChanged: _countryId == null ? null : _onStateChanged,
-                      requiredField: !_editing,
-                      loading: _loadingStates,
-                      disabledHint: _countryId == null ? 'Select a country first' : 'Select state',
-                    ),
-                    const SizedBox(height: 10),
-                    _locationDropdown(
-                      label: 'City',
-                      value: _cityId,
-                      options: _cities,
-                      onChanged: _stateId == null ? null : (value) => setState(() { _cityId = value; _formError = null; }),
-                      requiredField: !_editing,
-                      loading: _loadingCities,
-                      disabledHint: _stateId == null ? 'Select a state first' : 'Select city',
-                    ),
-                  ],
-                  if (_formError != null) ...[
-                    const SizedBox(height: 12),
-                    Container(
-                      padding: const EdgeInsets.all(12),
-                      decoration: BoxDecoration(color: AppPalette.error.withValues(alpha: .07), borderRadius: BorderRadius.circular(12)),
-                      child: Text(_formError!, style: const TextStyle(fontFamily: 'sans-serif', fontSize: 12, color: AppPalette.error)),
-                    ),
-                  ],
-                  const SizedBox(height: 18),
-                  SizedBox(
-                    width: double.infinity,
+                  Text(_selectedPhoto?.name ?? 'No photo selected', style: const TextStyle(fontFamily: 'sans-serif', fontSize: 12, color: AppPalette.secondary)),
+                  const SizedBox(height: 6),
+                  OutlinedButton.icon(onPressed: _saving ? null : _pickPhoto, icon: const Icon(Icons.image_outlined), label: const Text('Choose profile photo')),
+                ],
+                if (_formError != null) ...[
+                  const SizedBox(height: 12),
+                  Container(
+                    padding: const EdgeInsets.all(12),
+                    decoration: BoxDecoration(color: AppPalette.error.withValues(alpha: .07), borderRadius: BorderRadius.circular(12)),
+                    child: Text(_formError!, style: const TextStyle(fontFamily: 'sans-serif', fontSize: 12, color: AppPalette.error)),
+                  ),
+                ],
+                const SizedBox(height: 18),
+                Row(children: [
+                  Expanded(child: OutlinedButton(onPressed: _saving ? null : () => Navigator.pop(context), child: const Text('Cancel'))),
+                  const SizedBox(width: 10),
+                  Expanded(
                     child: ElevatedButton(
                       onPressed: _saving ? null : _submit,
                       child: _saving
                           ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2, color: AppPalette.champagne))
-                          : Text(_editing ? 'Save changes' : 'Create mentor'),
+                          : Text(_editing ? 'Save Changes' : 'Create Mentor'),
                     ),
                   ),
-                  const SizedBox(height: 18),
                 ]),
-              ),
+                const SizedBox(height: 18),
+              ]),
             ),
           ]),
         ),

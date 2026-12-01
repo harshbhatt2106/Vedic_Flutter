@@ -76,6 +76,73 @@ class ApiClient {
 
 
 
+  /// Mirrors IApiClient.PostMultipartAuthenticatedAsync — a single multipart
+  /// request carrying both text [fields] and an optional file, used by
+  /// AdminMentorService.CreateAsync (fields + an optional Photo file in one
+  /// POST to /admin/mentors). [bytes] is omitted (or empty) when no photo
+  /// was chosen, matching MAUI's optional-photo create flow.
+  Future<Map<String, dynamic>> postMultipartWithOptionalFile(
+    String path, {
+    required Map<String, String> fields,
+    Uint8List? bytes,
+    String? filename,
+    String fieldName = 'Photo',
+    bool authenticated = false,
+    bool retryAfterRefresh = true,
+  }) async {
+    try {
+      final request = http.MultipartRequest('POST', AppConfig.endpoint(path))
+        ..headers['Accept'] = 'application/json'
+        ..fields.addAll(fields);
+      if (bytes != null && bytes.isNotEmpty && filename != null) {
+        final extension = filename.split('.').last.toLowerCase();
+        final mediaType = switch (extension) {
+          'jpg' || 'jpeg' => MediaType('image', 'jpeg'),
+          'png' => MediaType('image', 'png'),
+          'webp' => MediaType('image', 'webp'),
+          _ => MediaType('application', 'octet-stream'),
+        };
+        request.files.add(http.MultipartFile.fromBytes(fieldName, bytes, filename: filename, contentType: mediaType));
+      }
+      final token = _sessionStore.current?.accessToken;
+      if (authenticated && token != null && token.isNotEmpty) {
+        request.headers['Authorization'] = 'Bearer $token';
+      }
+      final streamed = await _client.send(request).timeout(_timeout);
+      final response = await http.Response.fromStream(streamed).timeout(_timeout);
+      if (response.statusCode == 401 && authenticated && retryAfterRefresh && !path.startsWith('/auth/')) {
+        if (await _refreshSession()) {
+          return postMultipartWithOptionalFile(path, fields: fields, bytes: bytes, filename: filename, fieldName: fieldName, authenticated: true, retryAfterRefresh: false);
+        }
+        await _sessionStore.clear();
+        throw const ApiException(message: 'Your session has expired. Please sign in again.', statusCode: 401);
+      }
+      final dynamic decoded = response.body.isEmpty ? <String, dynamic>{} : jsonDecode(response.body);
+      if (decoded is! Map<String, dynamic>) {
+        throw ApiException(message: 'The server returned an unexpected response.', statusCode: response.statusCode);
+      }
+      if (response.statusCode < 200 || response.statusCode >= 300) {
+        final message = decoded['message']?.toString().trim();
+        throw ApiException(
+          message: message?.isNotEmpty == true ? message! : _fallbackMessage(response.statusCode),
+          statusCode: response.statusCode,
+          validationErrors: _readValidationErrors(decoded['errors']),
+        );
+      }
+      return decoded;
+    } on ApiException {
+      rethrow;
+    } on ApiConfigurationException catch (error) {
+      throw ApiException(message: error.message);
+    } on TimeoutException {
+      throw const ApiException(message: 'The request timed out. Check your connection and try again.');
+    } on FormatException {
+      throw const ApiException(message: 'The server returned an unreadable response.');
+    } catch (_) {
+      throw const ApiException(message: 'Unable to connect to VedicVivah. Check your internet connection and API address.');
+    }
+  }
+
   Future<Map<String, dynamic>> postMultipartFile(
     String path, {
     required Uint8List bytes,

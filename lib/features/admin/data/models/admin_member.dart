@@ -24,6 +24,7 @@ class AdminMember {
     required this.religionName,
     required this.mentorName,
     required this.mentorUserId,
+    this.mentorCode,
   });
 
   final String userId;
@@ -50,6 +51,7 @@ class AdminMember {
   final String? religionName;
   final String? mentorName;
   final String? mentorUserId;
+  final String? mentorCode;
 
   String get displayName {
     final name = [firstName, lastName].where((value) => value != null && value.trim().isNotEmpty).join(' ');
@@ -81,5 +83,6 @@ class AdminMember {
         religionName: json['religionName']?.toString(),
         mentorName: json['mentorName']?.toString(),
         mentorUserId: json['mentorUserId']?.toString(),
+        mentorCode: json['mentorCode']?.toString(),
       );
 }
