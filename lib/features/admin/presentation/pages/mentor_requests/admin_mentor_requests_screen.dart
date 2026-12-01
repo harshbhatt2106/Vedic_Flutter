@@ -171,9 +171,12 @@ class _AdminMentorRequestsScreenState extends State<AdminMentorRequestsScreen> {
               if (!_requestsLoading && _requestsError != null)
                 _StateCard(title: 'Could not load mentor requests', message: _requestsError!, action: TextButton.icon(onPressed: _loadRequests, icon: const Icon(Icons.refresh), label: const Text('Retry'))),
               if (!_requestsLoading && _requestsError == null && _requests.isEmpty)
-                const _StateCard(title: 'No requests yet', message: 'Mentor requests will appear here when submitted.'),
+                const _StateCard(title: 'No requests', message: 'No requests yet.'),
               if (!_requestsLoading && _requestsError == null && _requests.isNotEmpty && requests.isEmpty)
-                const _StateCard(title: 'No matching requests', message: 'Try another status or search term.'),
+                _StateCard(
+                  title: 'No matching requests',
+                  message: 'No ${_status == 'All' ? '' : '${_status.toLowerCase()} '}requests match your filters.',
+                ),
               if (!_requestsLoading && _requestsError == null && requests.isNotEmpty) ...[
                 Align(alignment: Alignment.centerLeft, child: Text('${requests.length} requests shown', style: const TextStyle(fontFamily: 'sans-serif', fontSize: 11, fontWeight: FontWeight.w700))),
                 const SizedBox(height: 7),
