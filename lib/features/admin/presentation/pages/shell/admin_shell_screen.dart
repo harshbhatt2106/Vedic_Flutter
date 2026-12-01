@@ -15,6 +15,7 @@ import '../subscription_plans/admin_subscription_plans_screen.dart';
 import '../success_stories/admin_success_stories_screen.dart';
 import '../settings/admin_settings_screen.dart';
 import '../account_settings/admin_profile_screen.dart';
+import '../master_data/admin_master_data_screen.dart';
 
 class AdminShellScreen extends StatefulWidget {
   const AdminShellScreen({
@@ -180,6 +181,10 @@ class _AdminShellScreenState extends State<AdminShellScreen> {
           ),
         'My Profile' => AdminProfileScreen(
             key: const ValueKey('admin-profile'),
+            apiClient: widget.apiClient,
+          ),
+        'Master Data' => AdminMasterDataScreen(
+            key: const ValueKey('admin-master-data'),
             apiClient: widget.apiClient,
           ),
         _ => _ModuleNotImplementedScreen(module: _selected),
