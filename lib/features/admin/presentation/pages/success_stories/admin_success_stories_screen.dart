@@ -276,7 +276,7 @@ class _StoryFormSheetState extends State<_StoryFormSheet> {
   String? _husbandUserId;
   String? _wifeUserId;
   DateTime? _marriedOn;
-  bool _isPublished;
+  bool _isPublished = false;
   String? _error;
   bool _saving = false;
 
