@@ -9,6 +9,7 @@ import '../activities/admin_activity_log_screen.dart';
 import '../reports/admin_reports_screen.dart';
 import '../mentors/admin_mentor_management_screen.dart';
 import '../mentor_requests/admin_mentor_requests_screen.dart';
+import '../support/admin_support_screen.dart';
 
 class AdminShellScreen extends StatefulWidget {
   const AdminShellScreen({
@@ -150,6 +151,10 @@ class _AdminShellScreenState extends State<AdminShellScreen> {
           ),
         'Mentor Requests' => AdminMentorRequestsScreen(
             key: const ValueKey('admin-mentor-requests'),
+            apiClient: widget.apiClient,
+          ),
+        'Support' => AdminSupportScreen(
+            key: const ValueKey('admin-support'),
             apiClient: widget.apiClient,
           ),
         _ => _ModuleNotImplementedScreen(module: _selected),
