@@ -81,7 +81,7 @@ class PremiumSelectField<T> extends StatelessWidget {
       final mediaQuery = MediaQuery.of(fieldContext);
       final horizontalInsets = mediaQuery.padding.left + mediaQuery.padding.right;
       final availableWidth = math.max(1.0, mediaQuery.size.width - horizontalInsets - 24).toDouble();
-      final menuWidth = math.min(renderObject.size.width, availableWidth);
+      final menuWidth = math.min(renderObject.size.width, availableWidth).toDouble();
       final position = RelativeRect.fromRect(
         Rect.fromPoints(topLeft, bottomRight),
         Offset.zero & mediaQuery.size,
