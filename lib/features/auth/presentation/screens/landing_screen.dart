@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../../../app/theme/app_theme.dart';
+import '../../../../app/theme/brand_mark.dart';
 import '../../../../core/api/api_client.dart';
 import '../../data/repositories/auth_repository.dart';
 import 'login_screen.dart';
@@ -70,16 +71,7 @@ class _LandingHeader extends StatelessWidget {
   Widget build(BuildContext context) => Padding(
     padding: const EdgeInsets.fromLTRB(21, 13, 17, 9),
     child: Row(children: [
-      Container(
-        width: 42,
-        height: 42,
-        decoration: BoxDecoration(
-          shape: BoxShape.circle,
-          border: Border.all(color: AppPalette.gold.withValues(alpha: .75), width: 1.1),
-          color: AppPalette.surface,
-        ),
-        child: const Icon(Icons.spa_outlined, color: AppPalette.maroon, size: 22),
-      ),
+      const BrandMark(size: 42),
       const SizedBox(width: 10),
       const Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Text('VEDICVIVAH', style: TextStyle(fontSize: 15, letterSpacing: 2.2, fontWeight: FontWeight.w800, color: AppPalette.darkMaroon)),
