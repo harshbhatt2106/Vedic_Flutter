@@ -532,10 +532,6 @@ class _AdminMembersScreenState extends State<AdminMembersScreen> {
             sliver: SliverToBoxAdapter(
               child: AdminFadeIn(
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  const Text('MEMBER ADMINISTRATION', style: TextStyle(fontFamily: 'sans-serif', fontSize: 10, letterSpacing: 1.8, color: AppPalette.gold, fontWeight: FontWeight.w700)),
-                  const SizedBox(height: 5),
-                  Text('Members', style: Theme.of(context).textTheme.headlineMedium),
-                  const SizedBox(height: 5),
                   const Text('Search accounts, review biodatas and manage mentor assignments.', style: TextStyle(fontFamily: 'sans-serif', fontSize: 12, color: AppPalette.secondary)),
                   const SizedBox(height: 15),
                   Container(
