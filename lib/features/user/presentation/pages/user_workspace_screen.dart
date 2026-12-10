@@ -475,7 +475,7 @@ class _WorkspaceTabState extends State<_WorkspaceTab> {
     final parentReady=parent==null||prefFields[parent]!.text.trim().isNotEmpty;
     final list=prefOptions[key]??const <Map<String,dynamic>>[];final current=int.tryParse(prefFields[key]!.text);final value=list.any((x)=>(x['id'] as num?)?.toInt()==current)?current:null;
     return Padding(padding:const EdgeInsets.only(bottom:8),child:PremiumSelectField<int>(
-      label:label,value:value,enabled:parentReady,loading:_loadingPreferenceOptions.contains(key),
+      label:label,value:value,enabled:parentReady,loading:_loadingPreferenceOptions.contains(key),errorText:_preferenceOptionErrors[key],
       options:list.map((x)=>PremiumSelectOption<int>(value:(x['id'] as num).toInt(),label:x['name'].toString())).toList(),
       onChanged:parentReady?(v)=>_changePreferenceOption(key,v):null,
       emptyText:_preferenceOptionErrors[key]??'No $label options are available.',
