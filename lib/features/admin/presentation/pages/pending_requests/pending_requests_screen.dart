@@ -187,10 +187,6 @@ class _PendingRequestsScreenState extends State<PendingRequestsScreen> {
         physics: const AlwaysScrollableScrollPhysics(),
         padding: const EdgeInsets.fromLTRB(16, 14, 16, 28),
         children: [
-          const Text('PROFILE MODERATION', style: TextStyle(fontFamily: 'sans-serif', color: AppPalette.gold, fontSize: 10, letterSpacing: 1.8, fontWeight: FontWeight.w700)),
-          const SizedBox(height: 5),
-          Text('Review applications', style: Theme.of(context).textTheme.headlineMedium),
-          const SizedBox(height: 5),
           const Text('Inspect each biodata before approving it or requesting changes.', style: TextStyle(fontFamily: 'sans-serif', color: AppPalette.secondary, fontSize: 12)),
           const SizedBox(height: 18),
           AdminFadeIn(child: Row(children: [
