@@ -221,7 +221,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
   Widget _buildWelcomeHeader() {
     final now = DateTime.now();
     const months = ['JAN', 'FEB', 'MAR', 'APR', 'MAY', 'JUN', 'JUL', 'AUG', 'SEP', 'OCT', 'NOV', 'DEC'];
-    final dateLabel = '\${now.day.toString().padLeft(2, '0')} \${months[now.month - 1]} \${now.year}';
+    final dateLabel = '${now.day.toString().padLeft(2, '0')} ${months[now.month - 1]} ${now.year}';
     final name = widget.userName.trim().isEmpty ? 'Admin' : widget.userName.trim();
     return Container(
       padding: const EdgeInsets.fromLTRB(20, 20, 18, 19),
@@ -314,7 +314,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
       trailing: Container(
         padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
         decoration: BoxDecoration(color: AppPalette.champagne.withValues(alpha: .55), borderRadius: BorderRadius.circular(30)),
-        child: Text('\$total total', style: const TextStyle(fontFamily: 'sans-serif', fontSize: 10, color: AppPalette.darkMaroon, fontWeight: FontWeight.w700)),
+        child: Text('${total} total', style: const TextStyle(fontFamily: 'sans-serif', fontSize: 10, color: AppPalette.darkMaroon, fontWeight: FontWeight.w700)),
       ),
       child: _statsError
         ? const _DashboardMessage(icon: Icons.info_outline, message: 'Signup data is unavailable.')
@@ -328,7 +328,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                 return Expanded(child: Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 2),
                   child: Column(mainAxisAlignment: MainAxisAlignment.end, children: [
-                    Text('\$count', style: const TextStyle(fontFamily: 'sans-serif', fontSize: 8, color: AppPalette.secondary, fontWeight: FontWeight.w600)),
+                    Text('${count}', style: const TextStyle(fontFamily: 'sans-serif', fontSize: 8, color: AppPalette.secondary, fontWeight: FontWeight.w600)),
                     const SizedBox(height: 5),
                     Expanded(child: Align(alignment: Alignment.bottomCenter, child: Container(
                       height: height,
@@ -360,7 +360,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
         ? const _EmptyState(icon: Icons.task_alt_rounded, title: 'All caught up', subtitle: 'There are no profiles waiting for review.')
         : Column(children: _queue.take(5).toList().asMap().entries.map((entry) {
             final profile = entry.value;
-            final fullName = '\${_text(profile['firstName'], '')} \${_text(profile['lastName'], '')}'.trim();
+            final fullName = '${_text(profile['firstName'], '')} ${_text(profile['lastName'], '')}'.trim();
             final details = [_text(profile['gender'], ''), _text(profile['profession'] ?? profile['education'], ''), _text(profile['cityName'], '')].where((part) => part.isNotEmpty).join(' · ');
             return _ReviewQueueTile(
               name: fullName.isEmpty ? 'Member profile' : fullName,
@@ -403,7 +403,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
       : Column(children: _emailChanges.asMap().entries.map((entry) {
           final item = entry.value;
           final id = _text(item['userId'], '');
-          final name = '\${_text(item['firstName'], '')} \${_text(item['lastName'], '')}'.trim();
+          final name = '${_text(item['firstName'], '')} ${_text(item['lastName'], '')}'.trim();
           return _EmailChangeTile(
             name: name.isEmpty ? _text(item['userName'], 'Member') : name,
             currentEmail: _text(item['currentEmail'], '(no email)'),
