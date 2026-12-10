@@ -289,10 +289,6 @@ class _AdminMentorManagementScreenState extends State<AdminMentorManagementScree
           physics: const AlwaysScrollableScrollPhysics(),
           padding: const EdgeInsets.fromLTRB(16, 14, 16, 28),
           children: [
-            const Text('PEOPLE & ACCESS', style: TextStyle(fontFamily: 'sans-serif', fontSize: 10, letterSpacing: 1.8, color: AppPalette.gold, fontWeight: FontWeight.w700)),
-            const SizedBox(height: 5),
-            Text('Mentor management', style: Theme.of(context).textTheme.headlineMedium),
-            const SizedBox(height: 5),
             const Text('Create mentor accounts and manage their assigned members.', style: TextStyle(fontFamily: 'sans-serif', fontSize: 12, color: AppPalette.secondary)),
             const SizedBox(height: 15),
             Row(children: [
