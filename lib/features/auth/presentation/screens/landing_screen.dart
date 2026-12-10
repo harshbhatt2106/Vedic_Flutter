@@ -199,15 +199,7 @@ class _HeroArtwork extends StatelessWidget {
               width: 166, height: 166,
               decoration: BoxDecoration(shape: BoxShape.circle, border: Border.all(color: AppPalette.surface.withValues(alpha: .75), width: 1)),
             ),
-            Container(
-              width: 139, height: 139,
-              decoration: const BoxDecoration(shape: BoxShape.circle, color: Color(0xFFF7F0E6)),
-              child: const Column(mainAxisAlignment: MainAxisAlignment.center, children: [
-                Icon(Icons.spa_rounded, size: 47, color: AppPalette.maroon),
-                SizedBox(height: 5),
-                Text('॥ शुभ ॥', style: TextStyle(fontSize: 16, color: AppPalette.gold, fontWeight: FontWeight.w600)),
-              ]),
-            ),
+            const BrandMark(size: 126, ring: false),
             const Positioned(top: 4, child: Icon(Icons.auto_awesome, size: 17, color: AppPalette.maroon)),
             const Positioned(bottom: 4, child: Icon(Icons.auto_awesome, size: 14, color: AppPalette.gold)),
           ]),
