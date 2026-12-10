@@ -71,11 +71,13 @@ class _WorkspaceTabState extends State<_WorkspaceTab> {
   final a=TextEditingController(),b=TextEditingController(),c=TextEditingController(),d=TextEditingController(),e=TextEditingController();
   final Map<String,List<Map<String,dynamic>>> prefOptions={};
   final Set<String> _loadingPreferenceOptions={};
+  final Map<String,String> _preferenceOptionErrors={};
   final Map<String,int> _preferenceOptionTokens={};
   final Map<String,TextEditingController> prefFields={for(final k in ['minHeightFeet','minHeightInches','maxHeightFeet','maxHeightInches','religionId','casteId','subCasteId','motherTongue','educationFieldId','courseId','qualificationId','occupationId','professionId','workType','minYearlyIncome','maxYearlyIncome','countryId','stateId','cityId'])k:TextEditingController()};
   bool _discoveryOptionsLoaded=false,_discoverPreferencesLoaded=false;
   final Map<String,List<Map<String,dynamic>>> discoveryOptions={};
   final Set<String> _loadingDiscoveryOptions={};
+  final Map<String,String> _discoveryOptionErrors={};
   final Map<String,int> _discoveryOptionTokens={};
   final Set<String> shortlistedIds={};
   final Map<String,String> interestStatuses={};
@@ -178,10 +180,10 @@ class _WorkspaceTabState extends State<_WorkspaceTab> {
       final parentReady=parent==null||filters[parent]!.text.trim().isNotEmpty;
       return SizedBox(width:150,child:PremiumSelectField<int>(
         label:label,value:value,compact:true,enabled:parentReady,
-        loading:_loadingDiscoveryOptions.contains(key),
+        loading:_loadingDiscoveryOptions.contains(key),errorText:_discoveryOptionErrors[key],
         options:list.map((x)=>PremiumSelectOption<int>(value:(x['id'] as num).toInt(),label:x['name'].toString())).toList(),
         onChanged:parentReady?(v)=>_changeDiscoverFilter(key,v?.toString()):null,
-        emptyText:'No $label options are available.',
+        emptyText:_discoveryOptionErrors[key]??'No $label options are available.',
       ));
     }
     if(key=='motherTongue'){
@@ -189,10 +191,10 @@ class _WorkspaceTabState extends State<_WorkspaceTab> {
       final current=filters[key]!.text;
       return SizedBox(width:150,child:PremiumSelectField<String>(
         label:label,value:list.any((x)=>x['name']?.toString()==current)?current:null,compact:true,
-        loading:_loadingDiscoveryOptions.contains(key),
+        loading:_loadingDiscoveryOptions.contains(key),errorText:_discoveryOptionErrors[key],
         options:list.map((x)=>PremiumSelectOption<String>(value:x['name'].toString(),label:x['name'].toString())).toList(),
         onChanged:(v)=>_changeDiscoverFilter(key,v),
-        emptyText:'No mother tongue options are available.',
+        emptyText:_discoveryOptionErrors[key]??'No mother tongue options are available.',
       ));
     }
     if(key=='preferredGender'||key=='maritalStatus'){
@@ -236,13 +238,15 @@ class _WorkspaceTabState extends State<_WorkspaceTab> {
   Future<void> _fetchDiscoverOptions(String key,String path,{bool showLoading=false})async{
     final token=(_discoveryOptionTokens[key]??0)+1;_discoveryOptionTokens[key]=token;
     if(showLoading&&mounted)setState(()=>_loadingDiscoveryOptions.add(key));
+    if(showLoading)_discoveryOptionErrors.remove(key);
     try{
       final r=await widget.api.get(path,authenticated:true);
       if(_discoveryOptionTokens[key]!=token)return;
       final d=r['data'];
       discoveryOptions[key]=d is List?d.whereType<Map>().map((raw){final x=Map<String,dynamic>.from(raw);if(path.contains('/locations/countries'))return {'id':x['countryId'],'name':x['countryName']};if(path.contains('/locations/states'))return {'id':x['stateId'],'name':x['stateName']};if(path.contains('/locations/cities'))return {'id':x['cityId'],'name':x['cityName']};return x;}).toList():[];
-    }catch(_){
-      if(_discoveryOptionTokens[key]==token)discoveryOptions[key]=[];
+      _discoveryOptionErrors.remove(key);
+    }catch(error){
+      if(_discoveryOptionTokens[key]==token){discoveryOptions[key]=[];_discoveryOptionErrors[key]=error.toString().replaceFirst('ApiException: ','');}
     }finally{
       if(_discoveryOptionTokens[key]==token&&mounted){
         _loadingDiscoveryOptions.remove(key);
@@ -267,7 +271,7 @@ class _WorkspaceTabState extends State<_WorkspaceTab> {
     setState((){
       filters[key]!.text=value??'';
       for(final dependent in clear[key]??const <String>[]){
-        filters[dependent]!.clear();discoveryOptions[dependent]=[];
+        filters[dependent]!.clear();discoveryOptions[dependent]=[];_discoveryOptionErrors.remove(dependent);
         _loadingDiscoveryOptions.remove(dependent);
         _discoveryOptionTokens[dependent]=(_discoveryOptionTokens[dependent]??0)+1;
       }
@@ -458,10 +462,10 @@ class _WorkspaceTabState extends State<_WorkspaceTab> {
       final list=prefOptions[key]??const <Map<String,dynamic>>[];final current=prefFields[key]!.text;
       return Padding(padding:const EdgeInsets.only(bottom:8),child:PremiumSelectField<String>(
         label:label,value:list.any((x)=>x['name']?.toString()==current)?current:null,
-        loading:_loadingPreferenceOptions.contains(key),
+        loading:_loadingPreferenceOptions.contains(key),errorText:_preferenceOptionErrors[key],
         options:list.map((x)=>PremiumSelectOption<String>(value:x['name'].toString(),label:x['name'].toString())).toList(),
         onChanged:(v)=>setState(()=>prefFields[key]!.text=v??''),
-        emptyText:'No mother tongue options are available.',
+        emptyText:_preferenceOptionErrors[key]??'No mother tongue options are available.',
       ));
     }
     const ids={'religionId','casteId','subCasteId','educationFieldId','courseId','qualificationId','occupationId','professionId','countryId','stateId','cityId'};
@@ -474,19 +478,21 @@ class _WorkspaceTabState extends State<_WorkspaceTab> {
       label:label,value:value,enabled:parentReady,loading:_loadingPreferenceOptions.contains(key),
       options:list.map((x)=>PremiumSelectOption<int>(value:(x['id'] as num).toInt(),label:x['name'].toString())).toList(),
       onChanged:parentReady?(v)=>_changePreferenceOption(key,v):null,
-      emptyText:'No $label options are available.',
+      emptyText:_preferenceOptionErrors[key]??'No $label options are available.',
     ));
   }
   Future<void> _fetchPrefOptions(String key,String path,{bool showLoading=false})async{
     final token=(_preferenceOptionTokens[key]??0)+1;_preferenceOptionTokens[key]=token;
     if(showLoading&&mounted)setState(()=>_loadingPreferenceOptions.add(key));
+    if(showLoading)_preferenceOptionErrors.remove(key);
     try{
       final r=await widget.api.get(path,authenticated:true);
       if(_preferenceOptionTokens[key]!=token)return;
       final d=r['data'];
       prefOptions[key]=d is List?d.whereType<Map>().map((raw){final x=Map<String,dynamic>.from(raw);if(path.contains('/locations/countries'))return {'id':x['countryId'],'name':x['countryName']};if(path.contains('/locations/states'))return {'id':x['stateId'],'name':x['stateName']};if(path.contains('/locations/cities'))return {'id':x['cityId'],'name':x['cityName']};return x;}).toList():[];
-    }catch(_){
-      if(_preferenceOptionTokens[key]==token)prefOptions[key]=[];
+      _preferenceOptionErrors.remove(key);
+    }catch(error){
+      if(_preferenceOptionTokens[key]==token){prefOptions[key]=[];_preferenceOptionErrors[key]=error.toString().replaceFirst('ApiException: ','');}
     }finally{
       if(_preferenceOptionTokens[key]==token&&mounted){
         _loadingPreferenceOptions.remove(key);
@@ -512,7 +518,7 @@ class _WorkspaceTabState extends State<_WorkspaceTab> {
     setState((){
       prefFields[key]!.text=value?.toString()??'';
       for(final dependent in clear[key]??const <String>[]){
-        prefFields[dependent]!.clear();prefOptions[dependent]=[];
+        prefFields[dependent]!.clear();prefOptions[dependent]=[];_preferenceOptionErrors.remove(dependent);
         _loadingPreferenceOptions.remove(dependent);
         _preferenceOptionTokens[dependent]=(_preferenceOptionTokens[dependent]??0)+1;
       }
