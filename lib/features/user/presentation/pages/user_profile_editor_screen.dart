@@ -92,7 +92,7 @@ class _UserProfileEditorScreenState extends State<UserProfileEditorScreen>{
   }
   Future<void> fetchOptions(String key,String path,{bool showLoading=false})async{
     final token=(_optionRequestTokens[key]??0)+1;_optionRequestTokens[key]=token;
-    if(showLoading&&mounted)setState(()=>{_loadingOptions.add(key);_optionErrors.remove(key);});
+    if(showLoading&&mounted)setState((){_loadingOptions.add(key);_optionErrors.remove(key);});
     try{
       final r=await widget.apiClient.get(path,authenticated:true);
       if(_optionRequestTokens[key]!=token)return;
