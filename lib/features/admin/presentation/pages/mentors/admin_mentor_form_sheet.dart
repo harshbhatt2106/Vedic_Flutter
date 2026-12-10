@@ -182,7 +182,7 @@ class _AdminMentorFormSheetState extends State<AdminMentorFormSheet> {
         _loadingCities = false;
       });
     } catch (error) {
-      if (!mounted) return;
+      if (!mounted || token != _cityRequestToken) return;
       setState(() {
         _loadingCities = false;
         _formError = error.toString().replaceFirst('ApiException: ', '');
