@@ -171,10 +171,6 @@ class _AdminActivityLogScreenState extends State<AdminActivityLogScreen> {
         physics: const AlwaysScrollableScrollPhysics(),
         padding: const EdgeInsets.fromLTRB(16, 14, 16, 28),
         children: [
-          const Text('SECURITY & AUDIT', style: TextStyle(fontFamily: 'sans-serif', fontSize: 10, letterSpacing: 1.8, color: AppPalette.gold, fontWeight: FontWeight.w700)),
-          const SizedBox(height: 5),
-          Text('Activity log', style: Theme.of(context).textTheme.headlineMedium),
-          const SizedBox(height: 5),
           const Text('Review account activity and administrative changes across VedicVivah.', style: TextStyle(fontFamily: 'sans-serif', fontSize: 12, color: AppPalette.secondary)),
           const SizedBox(height: 15),
           Row(children: [
