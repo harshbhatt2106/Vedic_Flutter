@@ -1,6 +1,23 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 
 import '../../app/theme/app_theme.dart';
+
+/// Shared dimensions for every PremiumSelectField in the application.
+/// Compact sizing is opt-in for genuinely dense filter/action layouts.
+class PremiumSelectDimensions {
+  const PremiumSelectDimensions._();
+
+  static const double standardHeight = 56;
+  static const double compactHeight = 50;
+  static const double horizontalPadding = 15;
+  static const double compactHorizontalPadding = 12;
+  static const double standardFontSize = 13;
+  static const double compactFontSize = 12;
+  static const double iconSize = 21;
+  static const double cornerRadius = 13;
+}
 
 /// A premium single-selection field. Small option sets use an anchored menu;
 /// longer lists use a searchable, dismissible bottom sheet.
@@ -61,9 +78,13 @@ class PremiumSelectField<T> extends StatelessWidget {
     if (!_usesSearch && options.isNotEmpty && renderObject is RenderBox) {
       final topLeft = renderObject.localToGlobal(Offset.zero);
       final bottomRight = renderObject.localToGlobal(renderObject.size.bottomRight(Offset.zero));
+      final mediaQuery = MediaQuery.of(fieldContext);
+      final horizontalInsets = mediaQuery.padding.left + mediaQuery.padding.right;
+      final availableWidth = math.max(1.0, mediaQuery.size.width - horizontalInsets - 24);
+      final menuWidth = math.min(renderObject.size.width, availableWidth);
       final position = RelativeRect.fromRect(
         Rect.fromPoints(topLeft, bottomRight),
-        Offset.zero & MediaQuery.sizeOf(fieldContext),
+        Offset.zero & mediaQuery.size,
       );
       final selected = await showMenu<T>(
         context: fieldContext,
@@ -75,9 +96,9 @@ class PremiumSelectField<T> extends StatelessWidget {
           side: const BorderSide(color: AppPalette.border),
         ),
         constraints: BoxConstraints(
-          minWidth: renderObject.size.width,
-          maxWidth: MediaQuery.sizeOf(fieldContext).width - 28,
-          maxHeight: 340,
+          minWidth: menuWidth,
+          maxWidth: availableWidth,
+          maxHeight: math.min(340, mediaQuery.size.height * .55),
         ),
         items: options.map((option) {
           final isSelected = option.value == value;
@@ -132,7 +153,7 @@ class PremiumSelectField<T> extends StatelessWidget {
         child: Material(
           color: Colors.transparent,
           child: InkWell(
-            borderRadius: BorderRadius.circular(13),
+            borderRadius: BorderRadius.circular(PremiumSelectDimensions.cornerRadius),
             onTap: canOpen ? () => _open(fieldContext) : null,
             child: InputDecorator(
               isEmpty: selectedOption == null,
@@ -142,12 +163,19 @@ class PremiumSelectField<T> extends StatelessWidget {
                 helperText: helperText,
                 errorText: errorText,
                 enabled: enabled && !loading,
-                isDense: compact,
-                contentPadding: EdgeInsets.symmetric(
-                  horizontal: compact ? 12 : 15,
-                  vertical: compact ? 13 : 16,
+                isDense: true,
+                constraints: BoxConstraints(
+                  minHeight: compact
+                      ? PremiumSelectDimensions.compactHeight
+                      : PremiumSelectDimensions.standardHeight,
                 ),
-                suffixIconConstraints: const BoxConstraints(minWidth: 42, minHeight: 44),
+                contentPadding: EdgeInsets.symmetric(
+                  horizontal: compact
+                      ? PremiumSelectDimensions.compactHorizontalPadding
+                      : PremiumSelectDimensions.horizontalPadding,
+                  vertical: compact ? 12 : 13,
+                ),
+                suffixIconConstraints: const BoxConstraints(minWidth: 44, minHeight: 44),
                 suffixIcon: loading
                     ? const Padding(
                         padding: EdgeInsets.all(13),
@@ -162,6 +190,7 @@ class PremiumSelectField<T> extends StatelessWidget {
                       )
                     : Icon(
                         Icons.keyboard_arrow_down_rounded,
+                        size: PremiumSelectDimensions.iconSize,
                         color: canOpen ? AppPalette.maroon : AppPalette.secondary,
                       ),
               ),
@@ -176,7 +205,9 @@ class PremiumSelectField<T> extends StatelessWidget {
                     overflow: TextOverflow.ellipsis,
                     style: TextStyle(
                       fontFamily: 'sans-serif',
-                      fontSize: compact ? 12 : 13,
+                      fontSize: compact
+                          ? PremiumSelectDimensions.compactFontSize
+                          : PremiumSelectDimensions.standardFontSize,
                       fontWeight: selectedOption == null ? FontWeight.w400 : FontWeight.w600,
                       color: selectedOption == null ? AppPalette.secondary : AppPalette.ink,
                     ),
