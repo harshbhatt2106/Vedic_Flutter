@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../../../../app/theme/app_theme.dart';
+import '../../../../app/theme/brand_mark.dart';
 
 class AuthBrandHeader extends StatelessWidget {
   const AuthBrandHeader({super.key, required this.eyebrow, required this.title, required this.subtitle});
@@ -8,7 +9,7 @@ class AuthBrandHeader extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
     Row(children: [
-      Container(width: 42, height: 42, decoration: BoxDecoration(shape: BoxShape.circle, border: Border.all(color: AppPalette.gold, width: 1.2)), child: const Icon(Icons.favorite_border_rounded, color: AppPalette.maroon, size: 20)),
+      const BrandMark(size: 42),
       const SizedBox(width: 12),
       const Text('VEDICVIVAH', style: TextStyle(color: AppPalette.darkMaroon, fontFamily: 'serif', fontWeight: FontWeight.w700, letterSpacing: 2.5, fontSize: 16)),
     ]),

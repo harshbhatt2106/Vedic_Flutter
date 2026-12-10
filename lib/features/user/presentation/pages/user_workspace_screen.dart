@@ -7,6 +7,7 @@ import 'user_photos_screen.dart';
 import '../../../../core/storage/session_store.dart';
 import 'user_contacts_mentor_screen.dart';
 import 'user_profile_editor_screen.dart';
+import 'payment_checkout_screen.dart';
 import '../../data/chat_realtime_service.dart';
 
 class UserWorkspaceScreen extends StatefulWidget {
@@ -525,9 +526,18 @@ Align(alignment:Alignment.centerLeft,child:Text('Match gender: ${choice.isEmpty?
       Text(p['shortDescription']?.toString()??''),
       if((p['description']??'').toString().trim().isNotEmpty)Text(p['description'].toString()),
       if(p['features'] is List)...(p['features'] as List).map((f)=>Text('• '+f.toString())),
-      const Text('Payment gateway is not available in the current Web User Panel. Contact Support to activate a plan.',style:TextStyle(fontSize:12,color:AppPalette.secondary)),
+      const SizedBox(height:10),
+      button('Choose this plan',()=>_purchasePlan(p)),
     ]))),
   ];
+  Future<void> _purchasePlan(Map<String,dynamic> plan) async {
+    final planId=(plan['id']??'').toString();
+    if(planId.isEmpty)return;
+    final activated=await Navigator.of(context).push<bool>(MaterialPageRoute(
+      builder:(_)=>PaymentCheckoutScreen(api:widget.api,planId:planId,planName:plan['name']?.toString()??'Plan'),
+    ));
+    if(activated==true)await refresh();
+  }
 }
 
 class _ConversationSheet extends StatefulWidget {

@@ -1,10 +1,12 @@
 import 'dart:async';
 import 'dart:typed_data';
 import 'package:flutter/material.dart';
+import '../../../../../app/theme/app_icons.dart';
 import '../../../../../app/theme/app_theme.dart';
 import '../../../../../core/api/api_client.dart';
 import '../../../data/models/admin_member.dart';
 import '../../../data/models/admin_profile_review_models.dart';
+import '../../widgets/admin_motion.dart';
 import '../pending_requests/profile_review_detail_screen.dart';
 
 class AdminMembersScreen extends StatefulWidget {
@@ -428,7 +430,7 @@ class _AdminMembersScreenState extends State<AdminMembersScreen> {
                         if (sheetContext.mounted) setSheetState(() => busy = false);
                       }
                     },
-                    icon: const Icon(Icons.person_remove_outlined),
+                    icon: const Icon(AppIcons.removePerson),
                     label: const Text('Remove current assignment'),
                   ),
                 ),
@@ -517,91 +519,176 @@ class _AdminMembersScreenState extends State<AdminMembersScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final showSkeleton = _loading && _members.isEmpty && _error == null;
     return RefreshIndicator(
       color: AppPalette.maroon,
       onRefresh: _load,
-      child: ListView(
+      child: CustomScrollView(
         physics: const AlwaysScrollableScrollPhysics(),
-        padding: const EdgeInsets.fromLTRB(16, 14, 16, 28),
-        children: [
-          const Text('MEMBER ADMINISTRATION', style: TextStyle(fontFamily: 'sans-serif', fontSize: 10, letterSpacing: 1.8, color: AppPalette.gold, fontWeight: FontWeight.w700)),
-          const SizedBox(height: 5),
-          Text('Members', style: Theme.of(context).textTheme.headlineMedium),
-          const SizedBox(height: 5),
-          const Text('Search accounts, review biodatas and manage mentor assignments.', style: TextStyle(fontFamily: 'sans-serif', fontSize: 12, color: AppPalette.secondary)),
-          const SizedBox(height: 15),
-          Container(
-            padding: const EdgeInsets.all(15),
-            decoration: BoxDecoration(color: AppPalette.surface, borderRadius: BorderRadius.circular(16), border: Border.all(color: AppPalette.border)),
-            child: Row(children: [
-              const Icon(Icons.groups_outlined, color: AppPalette.gold, size: 22),
-              const SizedBox(width: 12),
-              const Expanded(child: Text('Total accounts', style: TextStyle(fontFamily: 'sans-serif', color: AppPalette.secondary, fontSize: 12))),
-              Text(_totalCount.toString(), style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w700, color: AppPalette.ink)),
-            ]),
-          ),
-          const SizedBox(height: 14),
-          TextField(
-            controller: _searchController,
-            onChanged: _onSearch,
-            textInputAction: TextInputAction.search,
-            decoration: InputDecoration(
-              hintText: 'Search name, username, email or mobile',
-              prefixIcon: const Icon(Icons.search, color: AppPalette.secondary),
-              suffixIcon: _search.isEmpty ? null : IconButton(onPressed: _clearFilters, icon: const Icon(Icons.close)),
+        slivers: [
+          SliverPadding(
+            padding: const EdgeInsets.fromLTRB(16, 14, 16, 0),
+            sliver: SliverToBoxAdapter(
+              child: AdminFadeIn(
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  const Text('MEMBER ADMINISTRATION', style: TextStyle(fontFamily: 'sans-serif', fontSize: 10, letterSpacing: 1.8, color: AppPalette.gold, fontWeight: FontWeight.w700)),
+                  const SizedBox(height: 5),
+                  Text('Members', style: Theme.of(context).textTheme.headlineMedium),
+                  const SizedBox(height: 5),
+                  const Text('Search accounts, review biodatas and manage mentor assignments.', style: TextStyle(fontFamily: 'sans-serif', fontSize: 12, color: AppPalette.secondary)),
+                  const SizedBox(height: 15),
+                  Container(
+                    padding: const EdgeInsets.all(15),
+                    decoration: BoxDecoration(
+                      gradient: const LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [AppPalette.darkMaroon, AppPalette.maroon]),
+                      borderRadius: BorderRadius.circular(16),
+                      boxShadow: [BoxShadow(color: AppPalette.maroon.withValues(alpha: .22), blurRadius: 16, offset: const Offset(0, 6))],
+                    ),
+                    child: Row(children: [
+                      const Icon(AppIcons.members, color: AppPalette.champagne, size: 22),
+                      const SizedBox(width: 12),
+                      const Expanded(child: Text('Total accounts', style: TextStyle(fontFamily: 'sans-serif', color: Color(0xFFE9D6C9), fontSize: 12))),
+                      AnimatedSwitcher(
+                        duration: const Duration(milliseconds: 240),
+                        child: Text(
+                          _totalCount.toString(),
+                          key: ValueKey(_totalCount),
+                          style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w700, color: AppPalette.surface),
+                        ),
+                      ),
+                    ]),
+                  ),
+                  const SizedBox(height: 14),
+                  TextField(
+                    controller: _searchController,
+                    onChanged: _onSearch,
+                    textInputAction: TextInputAction.search,
+                    decoration: InputDecoration(
+                      hintText: 'Search name, username, email or mobile',
+                      prefixIcon: const Icon(AppIcons.search, color: AppPalette.secondary),
+                      suffixIcon: _search.isEmpty ? null : IconButton(onPressed: _clearFilters, icon: const Icon(AppIcons.close)),
+                    ),
+                  ),
+                  const SizedBox(height: 10),
+                  LayoutBuilder(builder: (context, constraints) {
+                    final width = (constraints.maxWidth - 8) / 2;
+                    return Wrap(spacing: 8, runSpacing: 8, children: [
+                      SizedBox(width: width, child: _filter('Role', _role, const ['All', 'User', 'Mentor', 'Admin'], (value) => _changeFilter('role', value))),
+                      SizedBox(width: width, child: _filter('Account status', _status, const ['All', 'Active', 'Inactive'], (value) => _changeFilter('status', value))),
+                      SizedBox(width: width, child: _filter('Gender', _gender, const ['All', 'Male', 'Female', 'Other'], (value) => _changeFilter('gender', value))),
+                      SizedBox(width: width, child: _filter('Profile completion', _completion, const ['All', 'Complete', 'Incomplete'], (value) => _changeFilter('completion', value))),
+                    ]);
+                  }),
+                  if (_hasFilters) Align(
+                    alignment: Alignment.centerRight,
+                    child: TextButton.icon(onPressed: _clearFilters, icon: const Icon(AppIcons.filter, size: 16), label: const Text('Clear filters')),
+                  ),
+                  const SizedBox(height: 8),
+                ]),
+              ),
             ),
           ),
-          const SizedBox(height: 10),
-          LayoutBuilder(builder: (context, constraints) {
-            final width = (constraints.maxWidth - 8) / 2;
-            return Wrap(spacing: 8, runSpacing: 8, children: [
-              SizedBox(width: width, child: _filter('Role', _role, const ['All', 'User', 'Mentor', 'Admin'], (value) => _changeFilter('role', value))),
-              SizedBox(width: width, child: _filter('Account status', _status, const ['All', 'Active', 'Inactive'], (value) => _changeFilter('status', value))),
-              SizedBox(width: width, child: _filter('Gender', _gender, const ['All', 'Male', 'Female', 'Other'], (value) => _changeFilter('gender', value))),
-              SizedBox(width: width, child: _filter('Profile completion', _completion, const ['All', 'Complete', 'Incomplete'], (value) => _changeFilter('completion', value))),
-            ]);
-          }),
-          if (_hasFilters) Align(
-            alignment: Alignment.centerRight,
-            child: TextButton.icon(onPressed: _clearFilters, icon: const Icon(Icons.filter_alt_off_outlined, size: 16), label: const Text('Clear filters')),
-          ),
-          const SizedBox(height: 8),
-          if (_loading && _members.isEmpty)
-            const Padding(padding: EdgeInsets.all(30), child: Center(child: CircularProgressIndicator(color: AppPalette.maroon))),
+          if (showSkeleton)
+            SliverPadding(
+              padding: const EdgeInsets.fromLTRB(16, 0, 16, 28),
+              sliver: SliverList.builder(
+                itemCount: 4,
+                itemBuilder: (context, index) => const Padding(
+                  padding: EdgeInsets.only(bottom: 9),
+                  child: AdminShimmer(height: 196, borderRadius: 16),
+                ),
+              ),
+            ),
           if (!_loading && _error != null)
-            _MemberStateCard(title: 'Could not load members', message: _error!, action: TextButton.icon(onPressed: _load, icon: const Icon(Icons.refresh), label: const Text('Retry'))),
+            SliverPadding(
+              padding: const EdgeInsets.fromLTRB(16, 0, 16, 28),
+              sliver: SliverToBoxAdapter(
+                child: _MemberStateCard(title: 'Could not load members', message: _error!, action: TextButton.icon(onPressed: _load, icon: const Icon(AppIcons.refresh), label: const Text('Retry'))),
+              ),
+            ),
           if (!_loading && _error == null && _members.isEmpty)
-            _MemberStateCard(title: 'No members found', message: _hasFilters ? 'Try changing or clearing the search and filters.' : 'The API returned an empty member list.', action: _hasFilters ? TextButton(onPressed: _clearFilters, child: const Text('Clear filters')) : null),
+            SliverPadding(
+              padding: const EdgeInsets.fromLTRB(16, 0, 16, 28),
+              sliver: SliverToBoxAdapter(
+                child: _MemberStateCard(title: 'No members found', message: _hasFilters ? 'Try changing or clearing the search and filters.' : 'The API returned an empty member list.', action: _hasFilters ? TextButton(onPressed: _clearFilters, child: const Text('Clear filters')) : null),
+              ),
+            ),
           if (_members.isNotEmpty) ...[
-            Row(children: [
-              Text('Showing ${_members.length} of $_totalCount', style: const TextStyle(fontFamily: 'sans-serif', fontSize: 11, fontWeight: FontWeight.w700)),
-              const Spacer(),
-              Text('Page $_page of $_totalPages', style: const TextStyle(fontFamily: 'sans-serif', fontSize: 11, color: AppPalette.secondary)),
-            ]),
-            const SizedBox(height: 8),
-            ..._members.map((member) => _MemberCard(
-              member: member,
-              avatar: _avatars[member.userId],
-              dateLabel: _dateLabel(member.createdAtUtc),
-              onView: () => _openProfile(member),
-              onMentor: () => _openMentorManager(member),
-              onToggleActive: member.roleName == 'Admin' ? null : () => _changeActiveState(member),
-              onToggleVisibility: member.profileId == null ? null : () => _toggleVisibility(member),
-              onDelete: () => _deleteMember(member),
-            )),
+            SliverPadding(
+              padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+              sliver: SliverToBoxAdapter(
+                child: Row(children: [
+                  Text('Showing ${_members.length} of $_totalCount', style: const TextStyle(fontFamily: 'sans-serif', fontSize: 11, fontWeight: FontWeight.w700)),
+                  const Spacer(),
+                  Text('Page $_page of $_totalPages', style: const TextStyle(fontFamily: 'sans-serif', fontSize: 11, color: AppPalette.secondary)),
+                ]),
+              ),
+            ),
+            SliverPadding(
+              padding: const EdgeInsets.fromLTRB(16, 0, 16, 10),
+              sliver: SliverList.builder(
+                itemCount: _members.length,
+                itemBuilder: (context, index) {
+                  final member = _members[index];
+                  return AdminFadeIn(
+                    delay: Duration(milliseconds: index * 35),
+                    child: _MemberCard(
+                      member: member,
+                      avatar: _avatars[member.userId],
+                      dateLabel: _dateLabel(member.createdAtUtc),
+                      onView: () => _openProfile(member),
+                      onMentor: () => _openMentorManager(member),
+                      onToggleActive: member.roleName == 'Admin' ? null : () => _changeActiveState(member),
+                      onToggleVisibility: member.profileId == null ? null : () => _toggleVisibility(member),
+                      onDelete: () => _deleteMember(member),
+                    ),
+                  );
+                },
+              ),
+            ),
             if (_totalPages > 1)
-              Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-                IconButton(onPressed: _page <= 1 || _loading ? null : () { setState(() => _page--); _load(); }, icon: const Icon(Icons.chevron_left)),
-                Text('$_page / $_totalPages', style: const TextStyle(fontFamily: 'sans-serif', fontWeight: FontWeight.w700)),
-                IconButton(onPressed: _page >= _totalPages || _loading ? null : () { setState(() => _page++); _load(); }, icon: const Icon(Icons.chevron_right)),
-              ]),
+              SliverToBoxAdapter(
+                child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+                  _PageButton(icon: AppIcons.chevronLeft, onTap: _page <= 1 || _loading ? null : () { setState(() => _page--); _load(); }),
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 14),
+                    child: Text('$_page / $_totalPages', style: const TextStyle(fontFamily: 'sans-serif', fontWeight: FontWeight.w700)),
+                  ),
+                  _PageButton(icon: AppIcons.chevronRight, onTap: _page >= _totalPages || _loading ? null : () { setState(() => _page++); _load(); }),
+                ]),
+              ),
           ],
-          const SizedBox(height: 10),
-          const Text('The API returns newest accounts first and limits each request to 200 records. This screen requests 10 per page.', style: TextStyle(fontFamily: 'sans-serif', fontSize: 10, color: AppPalette.secondary)),
+          const SliverPadding(
+            padding: EdgeInsets.fromLTRB(16, 10, 16, 28),
+            sliver: SliverToBoxAdapter(
+              child: Text('The API returns newest accounts first and limits each request to 200 records. This screen requests 10 per page.', style: TextStyle(fontFamily: 'sans-serif', fontSize: 10, color: AppPalette.secondary)),
+            ),
+          ),
         ],
       ),
     );
   }
+}
+
+class _PageButton extends StatelessWidget {
+  const _PageButton({required this.icon, required this.onTap});
+  final IconData icon;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) => Material(
+        color: onTap == null ? AppPalette.background : AppPalette.surface,
+        shape: const CircleBorder(),
+        child: InkWell(
+          onTap: onTap,
+          customBorder: const CircleBorder(),
+          child: Container(
+            padding: const EdgeInsets.all(8),
+            decoration: BoxDecoration(shape: BoxShape.circle, border: Border.all(color: AppPalette.border)),
+            child: Icon(icon, size: 20, color: onTap == null ? AppPalette.border : AppPalette.maroon),
+          ),
+        ),
+      );
 }
 
 class _MemberCard extends StatelessWidget {
@@ -628,12 +715,16 @@ class _MemberCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final statusColor = member.isActive ? const Color(0xFF287A55) : AppPalette.error;
-    return Card(
+    return Container(
       margin: const EdgeInsets.only(bottom: 9),
-      color: AppPalette.surface,
-      elevation: 0,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16), side: const BorderSide(color: AppPalette.border)),
-      child: Padding(
+      decoration: BoxDecoration(color: AppPalette.surface, borderRadius: BorderRadius.circular(16), border: Border.all(color: AppPalette.border)),
+      clipBehavior: Clip.antiAlias,
+      child: Material(
+        color: Colors.transparent,
+        child: InkWell(
+          onTap: onView,
+          splashColor: AppPalette.champagne.withValues(alpha: .35),
+          child: Padding(
         padding: const EdgeInsets.all(14),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Row(children: [
@@ -657,15 +748,15 @@ class _MemberCard extends StatelessWidget {
           ]),
           const SizedBox(height: 12),
           Wrap(spacing: 7, runSpacing: 7, children: [
-            _MetaChip(icon: Icons.phone_outlined, label: member.mobileNumber),
-            _MetaChip(icon: Icons.badge_outlined, label: member.roleName),
-            _MetaChip(icon: Icons.calendar_today_outlined, label: dateLabel),
-            if (member.approvalStatus != null) _MetaChip(icon: Icons.fact_check_outlined, label: member.approvalStatus!),
-            if (member.visibilityStatus != null) _MetaChip(icon: Icons.visibility_outlined, label: member.visibilityStatus!),
+            _MetaChip(icon: AppIcons.phone, label: member.mobileNumber),
+            _MetaChip(icon: AppIcons.profileReviews, label: member.roleName),
+            _MetaChip(icon: AppIcons.calendar, label: dateLabel),
+            if (member.approvalStatus != null) _MetaChip(icon: AppIcons.profileReviews, label: member.approvalStatus!),
+            if (member.visibilityStatus != null) _MetaChip(icon: AppIcons.eye, label: member.visibilityStatus!),
           ]),
           const SizedBox(height: 10),
           Row(children: [
-            const Icon(Icons.support_agent_outlined, size: 15, color: AppPalette.gold),
+            const Icon(AppIcons.mentors, size: 15, color: AppPalette.gold),
             const SizedBox(width: 6),
             Expanded(child: Text(
               member.mentorName?.trim().isNotEmpty == true ? member.mentorName!.split(',').first.trim() : 'No assigned mentor',
@@ -676,33 +767,29 @@ class _MemberCard extends StatelessWidget {
             Text(member.isProfileComplete ? 'Complete' : 'Incomplete', style: TextStyle(fontFamily: 'sans-serif', fontSize: 10, fontWeight: FontWeight.w700, color: member.isProfileComplete ? const Color(0xFF287A55) : AppPalette.error)),
           ]),
           const Divider(height: 20, color: AppPalette.border),
-          Wrap(spacing: 6, runSpacing: 4, children: [
-            TextButton.icon(onPressed: onView, icon: const Icon(Icons.visibility_outlined, size: 16), label: const Text('View')),
-            TextButton.icon(onPressed: onMentor, icon: const Icon(Icons.support_agent_outlined, size: 16), label: const Text('Mentor')),
-            TextButton.icon(
-              onPressed: onToggleActive,
-              icon: Icon(member.isActive ? Icons.pause_circle_outline : Icons.play_circle_outline, size: 16),
-              label: Text(member.isActive ? 'Deactivate' : 'Activate'),
+          Wrap(spacing: 8, runSpacing: 8, children: [
+            _ActionChip(onTap: onView, icon: AppIcons.eye, label: 'View', color: const Color(0xFF2E6F9E)),
+            _ActionChip(onTap: onMentor, icon: AppIcons.mentors, label: 'Mentor', color: AppPalette.gold),
+            _ActionChip(
+              onTap: onToggleActive,
+              icon: member.isActive ? AppIcons.pause : AppIcons.play,
+              label: member.isActive ? 'Deactivate' : 'Activate',
+              color: member.isActive ? const Color(0xFFBF6A02) : const Color(0xFF287A55),
             ),
             if (onToggleVisibility != null)
-              TextButton.icon(
-                onPressed: onToggleVisibility,
-                icon: Icon(
-                  (member.visibilityStatus ?? '').toLowerCase() == 'visible' ? Icons.visibility_off_outlined : Icons.visibility_outlined,
-                  size: 16,
-                ),
-                label: Text((member.visibilityStatus ?? '').toLowerCase() == 'visible' ? 'Hide' : 'Show'),
+              _ActionChip(
+                onTap: onToggleVisibility,
+                icon: (member.visibilityStatus ?? '').toLowerCase() == 'visible' ? AppIcons.eyeOff : AppIcons.eye,
+                label: (member.visibilityStatus ?? '').toLowerCase() == 'visible' ? 'Hide' : 'Show',
+                color: const Color(0xFF0E7C86),
               ),
-            TextButton.icon(
-              onPressed: onDelete,
-              style: TextButton.styleFrom(foregroundColor: AppPalette.error),
-              icon: const Icon(Icons.delete_outline, size: 16),
-              label: const Text('Delete'),
-            ),
+            _ActionChip(onTap: onDelete, icon: AppIcons.delete, label: 'Delete', color: AppPalette.error),
           ]),
           if (member.roleName == 'Admin')
             const Text('Admin accounts cannot be activated or deactivated through this API.', style: TextStyle(fontFamily: 'sans-serif', fontSize: 10, color: AppPalette.secondary)),
         ]),
+          ),
+        ),
       ),
     );
   }
@@ -725,6 +812,37 @@ class _MetaChip extends StatelessWidget {
       );
 }
 
+class _ActionChip extends StatelessWidget {
+  const _ActionChip({required this.onTap, required this.icon, required this.label, required this.color});
+  final VoidCallback? onTap;
+  final IconData icon;
+  final String label;
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) {
+    final disabled = onTap == null;
+    final tone = disabled ? AppPalette.secondary : color;
+    return Material(
+      color: tone.withValues(alpha: disabled ? .06 : .12),
+      borderRadius: BorderRadius.circular(30),
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(30),
+        splashColor: tone.withValues(alpha: .2),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+          child: Row(mainAxisSize: MainAxisSize.min, children: [
+            Icon(icon, size: 15, color: tone),
+            const SizedBox(width: 6),
+            Text(label, style: TextStyle(fontFamily: 'sans-serif', fontSize: 12, fontWeight: FontWeight.w700, color: tone)),
+          ]),
+        ),
+      ),
+    );
+  }
+}
+
 class _MemberStateCard extends StatelessWidget {
   const _MemberStateCard({required this.title, required this.message, this.action});
   final String title;
@@ -736,7 +854,7 @@ class _MemberStateCard extends StatelessWidget {
         padding: const EdgeInsets.all(20),
         decoration: BoxDecoration(color: AppPalette.surface, borderRadius: BorderRadius.circular(16), border: Border.all(color: AppPalette.border)),
         child: Column(children: [
-          const Icon(Icons.groups_outlined, size: 30, color: AppPalette.gold),
+          const Icon(AppIcons.members, size: 30, color: AppPalette.gold),
           const SizedBox(height: 9),
           Text(title, style: const TextStyle(fontWeight: FontWeight.w700)),
           const SizedBox(height: 5),

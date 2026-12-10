@@ -10,7 +10,7 @@ class AuthValidation {
   static String? userName(String value) {
     final normalized = value.trim();
     if (!RegExp(r'^[a-zA-Z0-9._]{3,30}$').hasMatch(normalized)) {
-      return 'Username must be 3–30 characters using letters, numbers, dots, or underscores.';
+      return 'Username must be 3-30 characters using letters, numbers, dots, or underscores.';
     }
     return null;
   }

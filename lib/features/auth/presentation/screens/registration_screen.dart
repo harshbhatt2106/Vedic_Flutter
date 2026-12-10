@@ -66,8 +66,27 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
       _startCooldown();
     } catch (error) {
       if (!mounted) return;
-      setState(() => _error = error is ApiException ? error.message : error.toString().replaceFirst('FormatException: ', ''));
+      setState(() => _error = _describeError(error, 'Registration failed. Please try again.'));
     } finally { if (mounted) setState(() => _loading = false); }
+  }
+
+  // Mirrors RegistrationPage.xaml.cs's catch chains: a server-sent message
+  // (duplicate account, invalid mentor code, invalid/expired OTP, etc.) is
+  // shown verbatim; network-level failures get MAUI's fixed wording; any
+  // other unexpected error falls back to [fallback], same as MAUI's final
+  // catch(Exception) in each of RegisterAsync/VerifyOtpAsync/OnResendClicked.
+  String _describeError(Object error, String fallback) {
+    if (error is ApiException) {
+      switch (error.kind) {
+        case ApiFailureKind.timeout:
+          return 'The request took too long. Please try again.';
+        case ApiFailureKind.connectivity:
+          return "We couldn't connect to VedicVivah. Please check your internet connection and try again.";
+        case ApiFailureKind.server:
+          return error.message;
+      }
+    }
+    return fallback;
   }
 
   Future<void> _verify() async {
@@ -85,7 +104,12 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
       Navigator.of(context).pushAndRemoveUntil(MaterialPageRoute(builder: (_) => LoginScreen(repository: widget.repository, apiClient: widget.apiClient)), (_) => false);
     } catch (error) {
       if (!mounted) return;
-      setState(() => _error = error is ApiException ? error.message : error.toString().replaceFirst('FormatException: ', ''));
+      // Mirrors VerifyOtpAsync: unlike RegisterAsync, a timeout here shows no
+      // message at all (MAUI just resets the busy state silently).
+      final description = error is ApiException && error.kind == ApiFailureKind.timeout
+          ? null
+          : _describeError(error, 'OTP verification failed. Please try again.');
+      if (description != null) setState(() => _error = description);
     } finally { if (mounted) setState(() => _loading = false); }
   }
 
@@ -99,7 +123,12 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
       _startCooldown();
     } catch (error) {
       if (!mounted) return;
-      setState(() => _error = error is ApiException ? error.message : error.toString().replaceFirst('FormatException: ', ''));
+      // Mirrors OnResendClicked: only a server-sent message is shown
+      // specially — connectivity and timeout failures both fall through to
+      // the same generic resend-failure text, unlike Register/Verify above.
+      setState(() => _error = error is ApiException && error.kind == ApiFailureKind.server
+          ? error.message
+          : 'Unable to resend OTP. Please try again.');
     } finally { if (mounted) setState(() => _resending = false); }
   }
 

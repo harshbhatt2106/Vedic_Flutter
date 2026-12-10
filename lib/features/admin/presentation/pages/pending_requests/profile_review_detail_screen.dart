@@ -1,8 +1,11 @@
+import 'dart:async';
 import 'dart:typed_data';
 import 'package:flutter/material.dart';
+import '../../../../../app/theme/app_icons.dart';
 import '../../../../../app/theme/app_theme.dart';
 import '../../../../../core/api/api_client.dart';
 import '../../../data/models/admin_profile_review_models.dart';
+import '../../widgets/admin_motion.dart';
 
 class ProfileReviewDetailScreen extends StatefulWidget {
   const ProfileReviewDetailScreen({
@@ -28,45 +31,69 @@ class _ProfileReviewDetailScreenState extends State<ProfileReviewDetailScreen> {
   String? _error;
   AdminProfileReviewDetail? _detail;
   Map<String, Uint8List> _photoBytes = {};
+  Timer? _autoRefreshTimer;
+  final PageController _photoController = PageController();
+  int _photoIndex = 0;
 
   @override
   void initState() {
     super.initState();
     _load();
+    // The approval status can change from another admin session while this
+    // screen is open, so auto-refresh it silently. Photo bytes are skipped
+    // on the silent tick — they don't change mid-review and re-downloading
+    // them every cycle would be wasteful.
+    _autoRefreshTimer = Timer.periodic(const Duration(seconds: 45), (_) {
+      if (!_saving) _load(silent: true);
+    });
   }
 
-  Future<void> _load() async {
-    setState(() {
-      _loading = true;
-      _error = null;
-    });
+  @override
+  void dispose() {
+    _autoRefreshTimer?.cancel();
+    _photoController.dispose();
+    super.dispose();
+  }
+
+  Future<void> _load({bool silent = false}) async {
+    if (!silent) {
+      setState(() {
+        _loading = true;
+        _error = null;
+      });
+    }
     try {
       final response = await widget.apiClient.get('/admin/profiles/${widget.profile.id}', authenticated: true);
       final raw = response['data'];
       if (raw is! Map) throw const FormatException('The profile response was not in the expected format.');
       final detail = AdminProfileReviewDetail.fromJson(Map<String, dynamic>.from(raw));
-      final imageResults = await Future.wait(detail.photos.map((photo) async {
-        try {
-          final bytes = await widget.apiClient.getBytes(
-            '/admin/profiles/${widget.profile.id}/photos/${photo.id}/content',
-            authenticated: true,
-          );
-          return MapEntry<String, Uint8List>(photo.id, bytes);
-        } catch (_) {
-          return null;
-        }
-      }));
-      if (!mounted) return;
-      setState(() {
-        _detail = detail;
-        _photoBytes = {
+      Map<String, Uint8List> photoBytes = _photoBytes;
+      if (!silent) {
+        final imageResults = await Future.wait(detail.photos.map((photo) async {
+          try {
+            final bytes = await widget.apiClient.getBytes(
+              '/admin/profiles/${widget.profile.id}/photos/${photo.id}/content',
+              authenticated: true,
+            );
+            return MapEntry<String, Uint8List>(photo.id, bytes);
+          } catch (_) {
+            return null;
+          }
+        }));
+        photoBytes = {
           for (final entry in imageResults)
             if (entry != null) entry.key: entry.value,
         };
+      }
+      if (!mounted) return;
+      setState(() {
+        _detail = detail;
+        _photoBytes = photoBytes;
         _loading = false;
       });
     } catch (error) {
       if (!mounted) return;
+      if (silent) return; // keep showing the last good data, retry on the next tick
       setState(() {
         _error = error.toString().replaceFirst('ApiException: ', '');
         _loading = false;
@@ -240,21 +267,21 @@ class _ProfileReviewDetailScreenState extends State<ProfileReviewDetailScreen> {
         title: Text(widget.title),
         backgroundColor: AppPalette.surface,
         foregroundColor: AppPalette.darkMaroon,
-        actions: [IconButton(onPressed: _loading ? null : _load, icon: const Icon(Icons.refresh))],
+        actions: [IconButton(onPressed: _loading ? null : _load, icon: const Icon(AppIcons.refresh))],
       ),
       body: _loading
-          ? const Center(child: CircularProgressIndicator(color: AppPalette.maroon))
+          ? _buildSkeleton()
           : _error != null
               ? Center(child: Padding(
                   padding: const EdgeInsets.all(24),
                   child: Column(mainAxisSize: MainAxisSize.min, children: [
-                    const Icon(Icons.cloud_off_outlined, size: 38, color: AppPalette.error),
+                    const Icon(AppIcons.offline, size: 38, color: AppPalette.error),
                     const SizedBox(height: 12),
                     const Text('Could not load this profile', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 17)),
                     const SizedBox(height: 6),
                     Text(_error!, textAlign: TextAlign.center, style: const TextStyle(color: AppPalette.secondary)),
                     const SizedBox(height: 12),
-                    OutlinedButton.icon(onPressed: _load, icon: const Icon(Icons.refresh), label: const Text('Try again')),
+                    OutlinedButton.icon(onPressed: _load, icon: const Icon(AppIcons.refresh), label: const Text('Try again')),
                   ]),
                 ))
               : _buildBody(profileName),
@@ -296,56 +323,96 @@ class _ProfileReviewDetailScreenState extends State<ProfileReviewDetailScreen> {
     return ListView(
       padding: const EdgeInsets.fromLTRB(16, 14, 16, 24),
       children: [
-        if (photos.isNotEmpty)
-          SizedBox(
-            height: 230,
-            child: PageView.builder(
-              itemCount: photos.length,
-              itemBuilder: (context, index) {
-                final photo = photos[index];
-                final bytes = _photoBytes[photo.id];
-                return ClipRRect(
-                  borderRadius: BorderRadius.circular(18),
-                  child: Stack(fit: StackFit.expand, children: [
+        if (photos.isNotEmpty) AdminFadeIn(child: Column(children: [
+          Container(
+            height: 240,
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(20),
+              boxShadow: [BoxShadow(color: AppPalette.darkMaroon.withValues(alpha: .14), blurRadius: 20, offset: const Offset(0, 8))],
+            ),
+            child: ClipRRect(
+              borderRadius: BorderRadius.circular(20),
+              child: PageView.builder(
+                controller: _photoController,
+                onPageChanged: (index) => setState(() => _photoIndex = index),
+                itemCount: photos.length,
+                itemBuilder: (context, index) {
+                  final photo = photos[index];
+                  final bytes = _photoBytes[photo.id];
+                  return Stack(fit: StackFit.expand, children: [
                     Container(color: AppPalette.champagne, child: bytes == null
-                        ? const Center(child: Icon(Icons.broken_image_outlined, size: 38, color: AppPalette.secondary))
+                        ? const Center(child: Icon(AppIcons.brokenImage, size: 38, color: AppPalette.secondary))
                         : Image.memory(bytes, fit: BoxFit.cover)),
                     if (photo.isPrimary)
                       Positioned(left: 12, top: 12, child: Container(
                         padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
                         decoration: BoxDecoration(color: AppPalette.darkMaroon.withValues(alpha: .88), borderRadius: BorderRadius.circular(30)),
-                        child: const Text('Main photo', style: TextStyle(color: AppPalette.surface, fontSize: 11, fontWeight: FontWeight.w700)),
+                        child: const Row(mainAxisSize: MainAxisSize.min, children: [
+                          Icon(AppIcons.verified, size: 13, color: AppPalette.champagne),
+                          SizedBox(width: 5),
+                          Text('Main photo', style: TextStyle(color: AppPalette.surface, fontSize: 11, fontWeight: FontWeight.w700)),
+                        ]),
                       )),
-                    Positioned(right: 12, bottom: 12, child: Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
-                      decoration: BoxDecoration(color: AppPalette.darkMaroon.withValues(alpha: .8), borderRadius: BorderRadius.circular(30)),
-                      child: Text('${index + 1} / ${photos.length}', style: const TextStyle(color: AppPalette.surface, fontSize: 11)),
-                    )),
-                  ]),
-                );
-              },
+                  ]);
+                },
+              ),
             ),
-          )
+          ),
+          if (photos.length > 1) ...[
+            const SizedBox(height: 10),
+            Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+              for (var i = 0; i < photos.length; i++)
+                AnimatedContainer(
+                  duration: const Duration(milliseconds: 200),
+                  margin: const EdgeInsets.symmetric(horizontal: 3),
+                  width: i == _photoIndex ? 18 : 6,
+                  height: 6,
+                  decoration: BoxDecoration(
+                    borderRadius: BorderRadius.circular(3),
+                    color: i == _photoIndex ? AppPalette.maroon : AppPalette.border,
+                  ),
+                ),
+            ]),
+          ],
+        ]))
         else
           Container(
             height: 150,
-            decoration: BoxDecoration(color: AppPalette.champagne.withValues(alpha: .45), borderRadius: BorderRadius.circular(18)),
+            decoration: BoxDecoration(color: AppPalette.champagne.withValues(alpha: .45), borderRadius: BorderRadius.circular(20)),
             child: const Column(mainAxisAlignment: MainAxisAlignment.center, children: [
-              Icon(Icons.image_not_supported_outlined, size: 32, color: AppPalette.secondary),
+              Icon(AppIcons.noImage, size: 32, color: AppPalette.secondary),
               SizedBox(height: 8),
               Text('No profile photos uploaded', style: TextStyle(color: AppPalette.secondary)),
             ]),
           ),
         const SizedBox(height: 16),
-        Container(
+        AdminFadeIn(delay: const Duration(milliseconds: 40), child: Container(
           padding: const EdgeInsets.all(16),
-          decoration: BoxDecoration(color: AppPalette.surface, borderRadius: BorderRadius.circular(18), border: Border.all(color: AppPalette.border)),
+          decoration: BoxDecoration(
+            color: AppPalette.surface,
+            borderRadius: BorderRadius.circular(18),
+            border: Border.all(color: AppPalette.border),
+            boxShadow: [BoxShadow(color: AppPalette.darkMaroon.withValues(alpha: .05), blurRadius: 16, offset: const Offset(0, 6))],
+          ),
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-              decoration: BoxDecoration(color: statusColor.withValues(alpha: .12), borderRadius: BorderRadius.circular(30)),
-              child: Text(_statusLabel, style: TextStyle(color: statusColor, fontSize: 11, fontWeight: FontWeight.w700)),
-            ),
+            Row(children: [
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                decoration: BoxDecoration(color: statusColor.withValues(alpha: .12), borderRadius: BorderRadius.circular(30)),
+                child: Text(_statusLabel, style: TextStyle(color: statusColor, fontSize: 11, fontWeight: FontWeight.w700)),
+              ),
+              const SizedBox(width: 7),
+              if (contacts.length >= 3)
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
+                  decoration: BoxDecoration(color: const Color(0xFF287A55).withValues(alpha: .12), borderRadius: BorderRadius.circular(30)),
+                  child: const Row(mainAxisSize: MainAxisSize.min, children: [
+                    Icon(AppIcons.shield, size: 12, color: Color(0xFF287A55)),
+                    SizedBox(width: 4),
+                    Text('Verified contacts', style: TextStyle(color: Color(0xFF287A55), fontSize: 10, fontWeight: FontWeight.w700)),
+                  ]),
+                ),
+            ]),
             const SizedBox(height: 9),
             Text(profileName.isEmpty ? widget.profile.userName : profileName, style: Theme.of(context).textTheme.headlineMedium),
             const SizedBox(height: 3),
@@ -365,10 +432,11 @@ class _ProfileReviewDetailScreenState extends State<ProfileReviewDetailScreen> {
               _CheckPill(label: 'Biodata', value: _value('isProfileComplete') == 'true' ? 'Complete' : 'Incomplete', ok: _value('isProfileComplete') == 'true'),
             ]),
           ]),
-        ),
+        )),
         if (_value('approvalStatus', '').toLowerCase() == 'rejected' && _value('rejectionReason', '').isNotEmpty)
           _InfoNote(title: 'Previous note sent to member', message: _value('rejectionReason')),
         const SizedBox(height: 14),
+        AdminFadeIn(delay: const Duration(milliseconds: 80), child: Column(children: [
         _DetailSection(title: 'Personal', items: {
           'Email': widget.profile.email,
           'Date of birth': _formatDate('dateOfBirth'),
@@ -431,6 +499,7 @@ class _ProfileReviewDetailScreenState extends State<ProfileReviewDetailScreen> {
             subtitle: Text([contact.relationshipWithUser, contact.cityName, contact.phoneNumber].where((v) => v.isNotEmpty).join(' · '), style: const TextStyle(fontSize: 11)),
           )).toList()),
         ),
+        ])),
         const SizedBox(height: 12),
         Text('Submitted ${_formatDate('createdAtUtc')} · Updated ${_formatDate('updatedAtUtc')}', style: const TextStyle(fontFamily: 'sans-serif', fontSize: 10, color: AppPalette.secondary)),
       ],
@@ -443,6 +512,21 @@ class _ProfileReviewDetailScreenState extends State<ProfileReviewDetailScreen> {
     if (feet == null) return 'Not provided';
     return '$feet′ ${inches ?? 0}″';
   }
+
+  Widget _buildSkeleton() => ListView(
+        padding: const EdgeInsets.fromLTRB(16, 14, 16, 24),
+        children: const [
+          AdminShimmer(height: 240, borderRadius: 20),
+          SizedBox(height: 16),
+          AdminShimmer(height: 150, borderRadius: 18),
+          SizedBox(height: 14),
+          AdminShimmer(height: 110, borderRadius: 16),
+          SizedBox(height: 10),
+          AdminShimmer(height: 110, borderRadius: 16),
+          SizedBox(height: 10),
+          AdminShimmer(height: 110, borderRadius: 16),
+        ],
+      );
 }
 
 class _CheckPill extends StatelessWidget {
@@ -452,14 +536,25 @@ class _CheckPill extends StatelessWidget {
   final bool ok;
 
   @override
-  Widget build(BuildContext context) => Container(
-        padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 7),
-        decoration: BoxDecoration(color: (ok ? const Color(0xFF287A55) : AppPalette.error).withValues(alpha: .08), borderRadius: BorderRadius.circular(10)),
-        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+  Widget build(BuildContext context) {
+    final tone = ok ? const Color(0xFF287A55) : AppPalette.error;
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+      decoration: BoxDecoration(
+        color: tone.withValues(alpha: .08),
+        borderRadius: BorderRadius.circular(11),
+        border: Border.all(color: tone.withValues(alpha: .18)),
+      ),
+      child: Row(mainAxisSize: MainAxisSize.min, children: [
+        Icon(ok ? AppIcons.taskDone : AppIcons.warning, size: 13, color: tone),
+        const SizedBox(width: 6),
+        Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Text(label, style: const TextStyle(fontFamily: 'sans-serif', fontSize: 9, color: AppPalette.secondary)),
-          Text(value, style: TextStyle(fontFamily: 'sans-serif', fontSize: 10, fontWeight: FontWeight.w700, color: ok ? const Color(0xFF287A55) : AppPalette.error)),
+          Text(value, style: TextStyle(fontFamily: 'sans-serif', fontSize: 10, fontWeight: FontWeight.w700, color: tone)),
         ]),
-      );
+      ]),
+    );
+  }
 }
 
 class _InfoNote extends StatelessWidget {
@@ -492,8 +587,13 @@ class _DetailSection extends StatelessWidget {
     final values = items?.entries.where((entry) => entry.value != null && entry.value!.isNotEmpty).toList() ?? [];
     return Container(
       margin: const EdgeInsets.only(top: 10),
-      padding: const EdgeInsets.all(15),
-      decoration: BoxDecoration(color: AppPalette.surface, borderRadius: BorderRadius.circular(16), border: Border.all(color: AppPalette.border)),
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: AppPalette.surface,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: AppPalette.border),
+        boxShadow: [BoxShadow(color: AppPalette.darkMaroon.withValues(alpha: .04), blurRadius: 12, offset: const Offset(0, 4))],
+      ),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Text(title, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: AppPalette.ink)),
         const SizedBox(height: 10),

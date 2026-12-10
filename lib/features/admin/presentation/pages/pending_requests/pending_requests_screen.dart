@@ -1,8 +1,10 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
+import '../../../../../app/theme/app_icons.dart';
 import '../../../../../app/theme/app_theme.dart';
 import '../../../../../core/api/api_client.dart';
 import '../../../data/models/admin_profile_review_models.dart';
+import '../../widgets/admin_motion.dart';
 import 'profile_review_detail_screen.dart';
 
 class PendingRequestsScreen extends StatefulWidget {
@@ -20,6 +22,7 @@ class _PendingRequestsScreenState extends State<PendingRequestsScreen> {
   DateTime? _fromDate;
   DateTime? _toDate;
   Timer? _searchTimer;
+  Timer? _autoRefreshTimer;
   final TextEditingController _searchController = TextEditingController();
   bool _loading = true;
   String? _error;
@@ -32,11 +35,15 @@ class _PendingRequestsScreenState extends State<PendingRequestsScreen> {
   void initState() {
     super.initState();
     _load();
+    // New profile submissions can land at any time while an admin has this
+    // queue open, so auto-refresh silently alongside manual pull-to-refresh.
+    _autoRefreshTimer = Timer.periodic(const Duration(seconds: 45), (_) => _load(silent: true));
   }
 
   @override
   void dispose() {
     _searchTimer?.cancel();
+    _autoRefreshTimer?.cancel();
     _searchController.dispose();
     super.dispose();
   }
@@ -44,11 +51,13 @@ class _PendingRequestsScreenState extends State<PendingRequestsScreen> {
   String _dateParam(DateTime date) =>
       '${date.year.toString().padLeft(4, '0')}-${date.month.toString().padLeft(2, '0')}-${date.day.toString().padLeft(2, '0')}';
 
-  Future<void> _load() async {
-    setState(() {
-      _loading = true;
-      _error = null;
-    });
+  Future<void> _load({bool silent = false}) async {
+    if (!silent) {
+      setState(() {
+        _loading = true;
+        _error = null;
+      });
+    }
     final query = <String, String>{'status': _status};
     if (_search.trim().isNotEmpty) query['search'] = _search.trim();
     if (_fromDate != null) query['fromDate'] = _dateParam(_fromDate!);
@@ -82,6 +91,7 @@ class _PendingRequestsScreenState extends State<PendingRequestsScreen> {
       });
     } catch (error) {
       if (!mounted) return;
+      if (silent) return; // keep showing the last good data, retry on the next tick
       setState(() {
         _error = error.toString().replaceFirst('ApiException: ', '');
         _loading = false;
@@ -182,15 +192,15 @@ class _PendingRequestsScreenState extends State<PendingRequestsScreen> {
           Text('Review applications', style: Theme.of(context).textTheme.headlineMedium),
           const SizedBox(height: 5),
           const Text('Inspect each biodata before approving it or requesting changes.', style: TextStyle(fontFamily: 'sans-serif', color: AppPalette.secondary, fontSize: 12)),
-          const SizedBox(height: 16),
-          Row(children: [
-            Expanded(child: _CountTile(label: 'Awaiting', value: _pendingCount, color: AppPalette.gold)),
-            const SizedBox(width: 8),
-            Expanded(child: _CountTile(label: 'Approved', value: _approvedCount, color: const Color(0xFF287A55))),
-            const SizedBox(width: 8),
-            Expanded(child: _CountTile(label: 'Changes', value: _rejectedCount, color: AppPalette.error)),
-          ]),
           const SizedBox(height: 18),
+          AdminFadeIn(child: Row(children: [
+            Expanded(child: _CountTile(label: 'Awaiting', value: _pendingCount, color: AppPalette.gold)),
+            const SizedBox(width: 9),
+            Expanded(child: _CountTile(label: 'Approved', value: _approvedCount, color: const Color(0xFF287A55))),
+            const SizedBox(width: 9),
+            Expanded(child: _CountTile(label: 'Changes', value: _rejectedCount, color: AppPalette.error)),
+          ])),
+          const SizedBox(height: 20),
           SingleChildScrollView(
             scrollDirection: Axis.horizontal,
             child: Row(children: _statuses.map((status) => Padding(
@@ -216,25 +226,25 @@ class _PendingRequestsScreenState extends State<PendingRequestsScreen> {
             textInputAction: TextInputAction.search,
             decoration: InputDecoration(
               hintText: 'Search name or username',
-              prefixIcon: const Icon(Icons.search, color: AppPalette.secondary),
+              prefixIcon: const Icon(AppIcons.search, color: AppPalette.secondary),
               suffixIcon: _search.isEmpty ? null : IconButton(onPressed: () {
                 _searchController.clear();
                 setState(() => _search = '');
                 _load();
-              }, icon: const Icon(Icons.close)),
+              }, icon: const Icon(AppIcons.close)),
             ),
           ),
           const SizedBox(height: 10),
           Row(children: [
             Expanded(child: OutlinedButton.icon(
               onPressed: () => _pickDate(isFrom: true),
-              icon: const Icon(Icons.calendar_today_outlined, size: 15),
+              icon: const Icon(AppIcons.calendar, size: 15),
               label: Text(_fromDate == null ? 'From date' : _dateLabel(_fromDate), overflow: TextOverflow.ellipsis),
             )),
             const SizedBox(width: 8),
             Expanded(child: OutlinedButton.icon(
               onPressed: () => _pickDate(isFrom: false),
-              icon: const Icon(Icons.event_outlined, size: 15),
+              icon: const Icon(AppIcons.dateRange, size: 15),
               label: Text(_toDate == null ? 'To date' : _dateLabel(_toDate), overflow: TextOverflow.ellipsis),
             )),
           ]),
@@ -247,31 +257,38 @@ class _PendingRequestsScreenState extends State<PendingRequestsScreen> {
                   setState(() { _fromDate = null; _toDate = null; _search = ''; });
                   _load();
                 },
-                icon: const Icon(Icons.filter_alt_off_outlined, size: 16),
+                icon: const Icon(AppIcons.filter, size: 16),
                 label: const Text('Clear filters'),
               ),
             ),
           ],
-          const SizedBox(height: 6),
-          if (_loading) const Padding(padding: EdgeInsets.all(30), child: Center(child: CircularProgressIndicator(color: AppPalette.maroon))),
+          const SizedBox(height: 10),
+          if (_loading) ...[
+            for (var i = 0; i < 4; i++)
+              Padding(padding: const EdgeInsets.only(bottom: 9), child: AdminShimmer(height: 128, borderRadius: 18)),
+          ],
           if (!_loading && _error != null)
-            _StateCard(icon: Icons.cloud_off_outlined, title: 'Could not load applications', message: _error!, action: TextButton.icon(onPressed: _load, icon: const Icon(Icons.refresh), label: const Text('Try again'))),
+            _StateCard(icon: AppIcons.offline, title: 'Could not load applications', message: _error!, action: TextButton.icon(onPressed: _load, icon: const Icon(AppIcons.refresh), label: const Text('Try again'))),
           if (!_loading && _error == null && _profiles.isEmpty)
-            _StateCard(icon: Icons.inbox_outlined, title: 'No applications found', message: _status == 'Pending' ? 'There are no submitted profiles waiting for review.' : 'No profiles match the selected status and filters.'),
+            _StateCard(icon: AppIcons.emptyInbox, title: 'No applications found', message: _status == 'Pending' ? 'There are no submitted profiles waiting for review.' : 'No profiles match the selected status and filters.'),
           if (!_loading && _error == null && _profiles.isNotEmpty) ...[
             Row(children: [
               Text('${_profiles.length} profiles', style: const TextStyle(fontFamily: 'sans-serif', fontSize: 12, fontWeight: FontWeight.w700, color: AppPalette.ink)),
               const Spacer(),
               Text(_status == 'Pending' ? 'Oldest first' : 'Newest first', style: const TextStyle(fontFamily: 'sans-serif', fontSize: 11, color: AppPalette.secondary)),
             ]),
-            const SizedBox(height: 8),
-            ..._profiles.map((profile) => _ProfileQueueCard(
-              profile: profile,
-              statusLabel: _labelForStatus(profile.approvalStatus),
-              statusColor: _statusColor(profile.approvalStatus),
-              dateLabel: _dateLabel(profile.createdAtUtc),
-              onTap: () => _openProfile(profile),
-            )),
+            const SizedBox(height: 10),
+            for (var i = 0; i < _profiles.length; i++)
+              AdminFadeIn(
+                delay: Duration(milliseconds: i * 35),
+                child: _ProfileQueueCard(
+                  profile: _profiles[i],
+                  statusLabel: _labelForStatus(_profiles[i].approvalStatus),
+                  statusColor: _statusColor(_profiles[i].approvalStatus),
+                  dateLabel: _dateLabel(_profiles[i].createdAtUtc),
+                  onTap: () => _openProfile(_profiles[i]),
+                ),
+              ),
           ],
           const SizedBox(height: 12),
           const Text('The backend returns up to 100 matching profiles per request.', style: TextStyle(fontFamily: 'sans-serif', fontSize: 10, color: AppPalette.secondary)),
@@ -297,10 +314,20 @@ class _CountTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Container(
-        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 12),
-        decoration: BoxDecoration(color: AppPalette.surface, borderRadius: BorderRadius.circular(14), border: Border.all(color: AppPalette.border)),
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 14),
+        decoration: BoxDecoration(
+          color: AppPalette.surface,
+          borderRadius: BorderRadius.circular(16),
+          border: Border.all(color: AppPalette.border),
+          boxShadow: [BoxShadow(color: color.withValues(alpha: .10), blurRadius: 14, offset: const Offset(0, 5))],
+        ),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text(value?.toString() ?? '—', style: TextStyle(fontSize: 21, fontWeight: FontWeight.w700, color: color)),
+          Container(width: 7, height: 7, decoration: BoxDecoration(shape: BoxShape.circle, color: color)),
+          const SizedBox(height: 9),
+          AnimatedSwitcher(
+            duration: const Duration(milliseconds: 220),
+            child: Text(value?.toString() ?? '—', key: ValueKey(value), style: TextStyle(fontSize: 22, fontWeight: FontWeight.w700, color: color)),
+          ),
           const SizedBox(height: 3),
           Text(label, style: const TextStyle(fontFamily: 'sans-serif', fontSize: 10, color: AppPalette.secondary)),
         ]),
@@ -324,41 +351,57 @@ class _ProfileQueueCard extends StatelessWidget {
       profile.profession ?? profile.education,
       profile.cityName,
     ].whereType<String>().where((value) => value.isNotEmpty).join(' · ');
-    return Card(
-      margin: const EdgeInsets.only(bottom: 9),
-      color: AppPalette.surface,
-      elevation: 0,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(15), side: const BorderSide(color: AppPalette.border)),
-      child: InkWell(
-        borderRadius: BorderRadius.circular(15),
-        onTap: onTap,
-        child: Padding(
-          padding: const EdgeInsets.all(14),
-          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Row(children: [
-              CircleAvatar(backgroundColor: AppPalette.champagne, foregroundColor: AppPalette.maroon, child: Text(title.isEmpty ? '?' : title.substring(0, 1).toUpperCase())),
-              const SizedBox(width: 10),
-              Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text(title, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 14, color: AppPalette.ink), maxLines: 1, overflow: TextOverflow.ellipsis),
-                Text('@${profile.userName}', style: const TextStyle(fontFamily: 'sans-serif', fontSize: 11, color: AppPalette.secondary)),
-              ])),
-              const Icon(Icons.chevron_right, color: AppPalette.gold),
-            ]),
-            if (details.isNotEmpty) ...[
+    return Container(
+      margin: const EdgeInsets.only(bottom: 10),
+      decoration: BoxDecoration(
+        color: AppPalette.surface,
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(color: AppPalette.border),
+        boxShadow: [BoxShadow(color: AppPalette.darkMaroon.withValues(alpha: .05), blurRadius: 16, offset: const Offset(0, 6))],
+      ),
+      child: Material(
+        color: Colors.transparent,
+        borderRadius: BorderRadius.circular(18),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(18),
+          onTap: onTap,
+          splashColor: AppPalette.champagne.withValues(alpha: .35),
+          child: Padding(
+            padding: const EdgeInsets.all(14),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Row(children: [
+                Container(
+                  width: 42, height: 42,
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    gradient: const LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [AppPalette.champagne, AppPalette.gold]),
+                  ),
+                  alignment: Alignment.center,
+                  child: Text(title.isEmpty ? '?' : title.substring(0, 1).toUpperCase(), style: const TextStyle(color: AppPalette.darkMaroon, fontWeight: FontWeight.w700, fontSize: 16)),
+                ),
+                const SizedBox(width: 11),
+                Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Text(title, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 14, color: AppPalette.ink), maxLines: 1, overflow: TextOverflow.ellipsis),
+                  Text('@${profile.userName}', style: const TextStyle(fontFamily: 'sans-serif', fontSize: 11, color: AppPalette.secondary)),
+                ])),
+                const Icon(AppIcons.chevronRight, color: AppPalette.gold),
+              ]),
+              if (details.isNotEmpty) ...[
+                const SizedBox(height: 10),
+                Text(details, style: const TextStyle(fontFamily: 'sans-serif', fontSize: 11, color: AppPalette.secondary), maxLines: 2, overflow: TextOverflow.ellipsis),
+              ],
               const SizedBox(height: 10),
-              Text(details, style: const TextStyle(fontFamily: 'sans-serif', fontSize: 11, color: AppPalette.secondary), maxLines: 2, overflow: TextOverflow.ellipsis),
-            ],
-            const SizedBox(height: 10),
-            Row(children: [
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
-                decoration: BoxDecoration(color: statusColor.withValues(alpha: .10), borderRadius: BorderRadius.circular(30)),
-                child: Text(statusLabel, style: TextStyle(fontFamily: 'sans-serif', fontSize: 10, fontWeight: FontWeight.w700, color: statusColor)),
-              ),
-              const Spacer(),
-              Text(dateLabel, style: const TextStyle(fontFamily: 'sans-serif', fontSize: 10, color: AppPalette.secondary)),
+              Row(children: [
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
+                  decoration: BoxDecoration(color: statusColor.withValues(alpha: .10), borderRadius: BorderRadius.circular(30)),
+                  child: Text(statusLabel, style: TextStyle(fontFamily: 'sans-serif', fontSize: 10, fontWeight: FontWeight.w700, color: statusColor)),
+                ),
+                const Spacer(),
+                Text(dateLabel, style: const TextStyle(fontFamily: 'sans-serif', fontSize: 10, color: AppPalette.secondary)),
+              ]),
             ]),
-          ]),
+          ),
         ),
       ),
     );

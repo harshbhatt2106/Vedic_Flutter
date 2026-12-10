@@ -41,10 +41,28 @@ class _LoginScreenState extends State<LoginScreen> {
       Navigator.of(context).pushAndRemoveUntil(MaterialPageRoute(builder: (_) => AuthRoleLandingScreen(repository: widget.repository, apiClient: widget.apiClient, session: session)), (_) => false);
     } catch (error) {
       if (!mounted) return;
-      setState(() => _error = error is ApiException ? error.message : error.toString().replaceFirst('FormatException: ', ''));
+      setState(() => _error = _describeError(error));
     } finally {
       if (mounted) setState(() => _loading = false);
     }
+  }
+
+  // Mirrors LoginPage.xaml.cs's SubmitAsync catch chain: a server-sent
+  // message (wrong password, lockout, married-account notice, etc.) is
+  // shown verbatim; network-level failures get the same fixed wording
+  // MAUI uses for HttpRequestException/WebException and TaskCanceledException.
+  String _describeError(Object error) {
+    if (error is ApiException) {
+      switch (error.kind) {
+        case ApiFailureKind.timeout:
+          return 'The request took too long. Please try again.';
+        case ApiFailureKind.connectivity:
+          return "We couldn't connect to VedicVivah. Please check your internet connection and try again.";
+        case ApiFailureKind.server:
+          return error.message;
+      }
+    }
+    return 'Unable to sign in. Please try again.';
   }
 
   @override

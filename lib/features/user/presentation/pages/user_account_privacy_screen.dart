@@ -27,13 +27,13 @@ class _UserAccountPrivacyScreenState extends State<UserAccountPrivacyScreen> wit
 
 class _AccountSettingsTab extends StatefulWidget{const _AccountSettingsTab({required this.api,required this.onSignOut});final ApiClient api;final Future<void> Function() onSignOut;@override State<_AccountSettingsTab> createState()=>_AccountSettingsTabState();}
 class _AccountSettingsTabState extends State<_AccountSettingsTab>{
-  bool loading=true,busy=false,usernameAvailable=false;int resendCooldown=0;Timer? resendTimer;String? error,notice;String email='',verificationId='';
+  bool loading=true,busy=false,usernameAvailable=false;int resendCooldown=0;Timer? resendTimer;String? error,notice;String email='',pendingEmail='',verificationId='';
   final picker=ImagePicker();final confirmPassword=TextEditingController();
-  final first=TextEditingController(),last=TextEditingController(),username=TextEditingController(),newEmail=TextEditingController(),current=TextEditingController(),newPassword=TextEditingController(),otp=TextEditingController();
+  final first=TextEditingController(),last=TextEditingController(),username=TextEditingController(),newEmail=TextEditingController(),current=TextEditingController(),newPassword=TextEditingController();
   @override void initState(){super.initState();load();}
-  @override void dispose(){resendTimer?.cancel();for(final c in [first,last,username,newEmail,current,newPassword,otp,confirmPassword]){c.dispose();}
+  @override void dispose(){resendTimer?.cancel();for(final c in [first,last,username,newEmail,current,newPassword,confirmPassword]){c.dispose();}
     super.dispose();}
-  Future<void> load()async{setState(() { loading=true; error=null; });try{final r=await widget.api.get('/account',authenticated:true);final d=r['data'];if(d is Map){first.text=d['firstName']?.toString()??'';last.text=d['lastName']?.toString()??'';username.text=d['userName']?.toString()??'';email=d['email']?.toString()??'';newEmail.text=email;}}catch(e){error=e.toString();}finally{if(mounted)setState(()=>loading=false);}}
+  Future<void> load()async{setState(() { loading=true; error=null; });try{final r=await widget.api.get('/account',authenticated:true);final d=r['data'];if(d is Map){first.text=d['firstName']?.toString()??'';last.text=d['lastName']?.toString()??'';username.text=d['userName']?.toString()??'';email=d['email']?.toString()??'';pendingEmail=d['pendingEmail']?.toString()??'';newEmail.text=email;}}catch(e){error=e.toString();}finally{if(mounted)setState(()=>loading=false);}}
   Future<void> run(Future<void> Function() fn)async{setState(() { busy=true; error=null; notice=null; });try{await fn();}catch(e){if(mounted)setState(()=>error=e.toString().replaceFirst('ApiException: ',''));}finally{if(mounted)setState(()=>busy=false);}}
   Future<void> uploadAccountPhoto() async {
     final file=await picker.pickImage(source:ImageSource.gallery,imageQuality:88);
@@ -56,13 +56,10 @@ class _AccountSettingsTabState extends State<_AccountSettingsTab>{
       else{setState(()=>resendCooldown--);}
     });
   }
-  Future<void> resendEmailOtp() async {
-    if(verificationId.isEmpty||resendCooldown>0)return;
-    await run(()async{
-      await widget.api.post('/account/email-change/resend',body:{'verificationId':verificationId,'newEmail':newEmail.text.trim()},authenticated:true);
-      setState(()=>notice='A new verification code has been sent.');startResendCooldown();
-    });
-  }
+  // Mirrors AccountSettingsPage.xaml.cs's delete flow: request OTP → prompt
+  // for the 6-digit code (with resend) → confirm. There is no DELETE
+  // /account endpoint — deletion is gated by an OTP sent to the user's own
+  // mobile number via /account/delete/request + /delete/confirm + /resend.
   Future<void> deleteAccount() async {
     int step=1;bool? married;
     final confirmed=await showDialog<bool>(context:context,builder:(ctx)=>StatefulBuilder(builder:(ctx,setDialog)=>AlertDialog(
@@ -79,7 +76,56 @@ class _AccountSettingsTabState extends State<_AccountSettingsTab>{
         if(step==3)FilledButton(style:FilledButton.styleFrom(backgroundColor:AppPalette.error),onPressed:()=>Navigator.pop(ctx,true),child:const Text('Delete my account forever')),
       ],
     )));
-    if(confirmed==true&&married!=null){await run(()async{await widget.api.delete('/account?isMarried=$married',authenticated:true);await widget.onSignOut();});}
+    if(confirmed!=true||married==null)return;
+    verificationId='';
+    await run(()async{
+      final r=await widget.api.post('/account/delete/request',body:const {},authenticated:true);
+      final d=r['data'];
+      final id=d is Map?d['verificationId']?.toString()??'':'';
+      if(id.isEmpty)throw Exception('The server did not return a verification ID.');
+      verificationId=id;
+    });
+    if(verificationId.isEmpty)return;
+    await _promptDeleteOtp(married!);
+  }
+
+  Future<void> _promptDeleteOtp(bool married) async {
+    final deleteOtp=TextEditingController();
+    String? dialogError;
+    while(true){
+      if(!mounted)return;
+      final code=await showDialog<String>(context:context,builder:(ctx)=>StatefulBuilder(builder:(ctx,setDialog)=>AlertDialog(
+        title:const Text('Verify it\'s you'),
+        content:Column(mainAxisSize:MainAxisSize.min,crossAxisAlignment:CrossAxisAlignment.start,children:[
+          const Text('Enter the 6-digit code sent to your mobile number.'),
+          const SizedBox(height:10),
+          TextField(controller:deleteOtp,maxLength:6,keyboardType:TextInputType.number,decoration:const InputDecoration(labelText:'6-digit code')),
+          if(dialogError!=null)Padding(padding:const EdgeInsets.only(top:8),child:Text(dialogError!,style:const TextStyle(color:AppPalette.error))),
+        ]),
+        actions:[
+          TextButton(onPressed:()=>Navigator.pop(ctx),child:const Text('Cancel')),
+          TextButton(onPressed:resendCooldown>0?null:()async{
+            try{
+              await widget.api.post('/account/delete/resend',body:{'verificationId':verificationId},authenticated:true);
+              setDialog(()=>dialogError='A new code has been sent.');
+              startResendCooldown();
+            }catch(e){setDialog(()=>dialogError=e.toString().replaceFirst('ApiException: ',''));}
+          },child:Text(resendCooldown>0?'Resend in ${resendCooldown}s':'Resend code')),
+          FilledButton(style:FilledButton.styleFrom(backgroundColor:AppPalette.error),onPressed:()=>Navigator.pop(ctx,deleteOtp.text.trim()),child:const Text('Delete my account forever')),
+        ],
+      )));
+      if(code==null||code.isEmpty){deleteOtp.dispose();return;}
+      if(code.length!=6){dialogError='Enter the 6-digit code.';continue;}
+      try{
+        await widget.api.post('/account/delete/confirm',body:{'verificationId':verificationId,'otp':code,'isMarried':married},authenticated:true);
+        deleteOtp.dispose();
+        verificationId='';
+        await widget.onSignOut();
+        return;
+      }catch(e){
+        dialogError=e.toString().replaceFirst('ApiException: ','');
+      }
+    }
   }
   Widget field(String label,TextEditingController c,{bool secret=false,ValueChanged<String>? onChanged})=>Padding(padding:const EdgeInsets.only(bottom:10),child:TextField(controller:c,obscureText:secret,onChanged:onChanged,decoration:InputDecoration(labelText:label,filled:true)));
   Widget panel(Widget c)=>Card(color:AppPalette.surface,elevation:0,shape:RoundedRectangleBorder(borderRadius:BorderRadius.circular(14),side:const BorderSide(color:AppPalette.border)),child:Padding(padding:const EdgeInsets.all(14),child:c));
@@ -112,13 +158,23 @@ class _AccountSettingsTabState extends State<_AccountSettingsTab>{
         setState((){username.text=updated;usernameAvailable=false;notice='Username updated.';});
       })),
     ])),
-    panel(Column(children:[
+    panel(Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
       const Text('Change email',style:TextStyle(fontWeight:FontWeight.w700,color:AppPalette.maroon)),
-      Text('Current email: '+email),field('New email address',newEmail),field('Current password',current,secret:true),
-      action('Send verification code',()=>run(()async{final emailValue=newEmail.text.trim();if(!emailValue.contains('@')||!emailValue.split('@').last.contains('.'))throw Exception('Enter a valid email address.');if(current.text.isEmpty)throw Exception('Enter your current password.');final r=await widget.api.post('/account/email-change',body:{'newEmail':emailValue,'currentPassword':current.text},authenticated:true);final d=r['data'];if(d is Map)verificationId=d['verificationId']?.toString()??'';if(verificationId.isEmpty)throw Exception('The server did not return a verification ID.');setState(()=>notice='Verification code sent. Enter the code below.');startResendCooldown();})),
-      field('6-digit verification code',otp),
-      if(verificationId.isNotEmpty)Align(alignment:Alignment.centerRight,child:TextButton(onPressed:busy||resendCooldown>0?null:resendEmailOtp,child:Text(resendCooldown>0?'Resend code in '+resendCooldown.toString()+'s':'Resend code'))),
-      action('Verify email change',()=>run(()async{if(otp.text.trim().length!=6)throw Exception('Enter the 6-digit code.');await widget.api.post('/account/email-change/verify',body:{'verificationId':verificationId,'newEmail':newEmail.text.trim(),'otp':otp.text.trim()},authenticated:true);setState(() { notice='Email updated successfully.'; email=newEmail.text.trim(); verificationId=''; otp.clear(); current.clear(); });})),
+      const SizedBox(height:4),
+      Text('Current email: $email'),
+      if(pendingEmail.isNotEmpty)Padding(padding:const EdgeInsets.only(top:4),child:Text('Change to $pendingEmail is pending admin approval.',style:const TextStyle(color:AppPalette.gold,fontWeight:FontWeight.w600))),
+      const SizedBox(height:8),
+      field('New email address',newEmail),field('Current password',current,secret:true),
+      // Mirrors AccountSettingsPage.xaml.cs's OnSubmitEmailChangeClicked: this
+      // is a one-step request for admin review, not an OTP flow — the
+      // backend's /account/email-change route has no verify/resend step.
+      action('Submit for review',()=>run(()async{
+        final emailValue=newEmail.text.trim();
+        if(!emailValue.contains('@')||!emailValue.split('@').last.contains('.'))throw Exception('Enter a valid email address.');
+        if(current.text.isEmpty)throw Exception('Enter your current password to continue.');
+        await widget.api.post('/account/email-change',body:{'newEmail':emailValue,'currentPassword':current.text},authenticated:true);
+        setState((){notice='Your email change request has been submitted for review.';pendingEmail=emailValue;current.clear();});
+      })),
     ])),
     panel(Column(children:[
       const Text('Change password',style:TextStyle(fontWeight:FontWeight.w700,color:AppPalette.maroon)),

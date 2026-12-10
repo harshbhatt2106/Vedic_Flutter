@@ -289,9 +289,9 @@ class ApiClient {
       return decoded;
     } on ApiException { rethrow; }
     on ApiConfigurationException catch (e) { throw ApiException(message: e.message); }
-    on TimeoutException { throw const ApiException(message: 'The request timed out. Check your connection and try again.'); }
+    on TimeoutException { throw const ApiException(message: 'The request timed out. Check your connection and try again.', kind: ApiFailureKind.timeout); }
     on FormatException { throw const ApiException(message: 'The server returned an unreadable response.'); }
-    catch (_) { throw const ApiException(message: 'Unable to connect to VedicVivah. Check your internet connection and API address.'); }
+    catch (_) { throw const ApiException(message: 'Unable to connect to VedicVivah. Check your internet connection and API address.', kind: ApiFailureKind.connectivity); }
   }
 
   Future<String?> getValidAccessToken() async {
