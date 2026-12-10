@@ -11,6 +11,7 @@ class _UserProfileEditorScreenState extends State<UserProfileEditorScreen>{
   bool loading=true,busy=false;String? error,notice;Map<String,dynamic> profile={};
   final Map<String,List<Map<String,dynamic>>> options={};
   final Set<String> _loadingOptions={};
+  final Map<String,String> _optionErrors={};
   final Map<String,int> _optionRequestTokens={};
   final Map<String,TextEditingController> fields={};
   static const keys=[
@@ -85,20 +86,21 @@ class _UserProfileEditorScreenState extends State<UserProfileEditorScreen>{
       label:label,value:value,
       options:list.map((x)=>PremiumSelectOption<int>(value:(x['id'] as num).toInt(),label:x['name'].toString())).toList(),
       onChanged:parentReady? (v)=>changeOption(key,v):null,
-      enabled:parentReady,loading:_loadingOptions.contains(key),
-      emptyText:'No $label options are available.',
+      enabled:parentReady,loading:_loadingOptions.contains(key),errorText:_optionErrors[key],
+      emptyText:_optionErrors[key]??'No $label options are available.',
     ));
   }
   Future<void> fetchOptions(String key,String path,{bool showLoading=false})async{
     final token=(_optionRequestTokens[key]??0)+1;_optionRequestTokens[key]=token;
-    if(showLoading&&mounted)setState(()=>_loadingOptions.add(key));
+    if(showLoading&&mounted)setState(()=>{_loadingOptions.add(key);_optionErrors.remove(key);});
     try{
       final r=await widget.apiClient.get(path,authenticated:true);
       if(_optionRequestTokens[key]!=token)return;
       final d=r['data'];
       options[key]=d is List?d.whereType<Map>().map((raw){final x=Map<String,dynamic>.from(raw);if(path.contains('/locations/countries'))return {'id':x['countryId'],'name':x['countryName']};if(path.contains('/locations/states'))return {'id':x['stateId'],'name':x['stateName']};if(path.contains('/locations/cities'))return {'id':x['cityId'],'name':x['cityName']};return x;}).toList():[];
-    }catch(_){
-      if(_optionRequestTokens[key]==token)options[key]=[];
+      _optionErrors.remove(key);
+    }catch(error){
+      if(_optionRequestTokens[key]==token){options[key]=[];_optionErrors[key]=error.toString().replaceFirst('ApiException: ','');}
     }finally{
       if(_optionRequestTokens[key]==token&&mounted){
         _loadingOptions.remove(key);
@@ -127,6 +129,7 @@ class _UserProfileEditorScreenState extends State<UserProfileEditorScreen>{
       for(final child in clearChildren[key]??const <String>[]){
         fields[child]!.clear();
         options[child]=[];
+        _optionErrors.remove(child);
         _loadingOptions.remove(child);
         _optionRequestTokens[child]=(_optionRequestTokens[child]??0)+1;
         final paired=pairedNames[child];if(paired!=null)fields[paired]!.clear();
