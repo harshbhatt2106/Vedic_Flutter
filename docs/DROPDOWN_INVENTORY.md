@@ -22,11 +22,11 @@ Counts below distinguish reusable source call sites from the number of fields th
 | Admin → Activity log | Reused `_filter()` for activity type, action, entity type and date range | 4 fields; 1 call site | Standard selection |
 | User → Profile / Biodata editor | Choice dropdown builder for gender, disability status, marital status and residence type; ID-based master-data selector for 15 keys | 19 fields; 2 call sites | Standard + searchable/master-data selection |
 | User → Find matches | `filterField()`: 11 ID-backed fields, mother tongue, preferred gender and marital status | 14 fields; 3 call sites | Standard + cascading filters |
-| User → Partner preferences | `prefField()`: 11 ID-backed fields and mother tongue; separate preferred marital-status field | 13 fields; 3 call sites | Standard + cascading preferences |
+| User → Partner preferences | `prefField()`: 11 ID-backed fields and mother tongue; separate preferred marital-status field | 13 fields + 1 block-reason selector; 4 call sites | Standard + cascading preferences |
 | User → Reference contacts | Country, State and City selectors | 3 fields; 3 call sites | Cascading selection |
-| **Total** | **16 source call sites** | **62 potential rendered fields** | |
+| **Total** | **17 source call sites** | **63 potential rendered fields** | |
 
-### Cascading relationships
+#| User → Find matches / profile actions | Block profile reason selector | 1 field; 1 call site | Compact selection menu |\n\n## Cascading relationships
 
 | Screen / workflow | Parent → child relationships |
 |---|---|
