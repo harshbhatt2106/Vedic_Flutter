@@ -69,10 +69,6 @@ class _AdminReportsScreenState extends State<AdminReportsScreen> {
         physics: const AlwaysScrollableScrollPhysics(),
         padding: const EdgeInsets.fromLTRB(16, 14, 16, 28),
         children: [
-          const Text('MODERATION', style: TextStyle(fontFamily: 'sans-serif', fontSize: 10, letterSpacing: 1.8, color: AppPalette.gold, fontWeight: FontWeight.w700)),
-          const SizedBox(height: 5),
-          Text('Member reports', style: Theme.of(context).textTheme.headlineMedium),
-          const SizedBox(height: 5),
           const Text('Reports submitted by members about other accounts.', style: TextStyle(fontFamily: 'sans-serif', fontSize: 12, color: AppPalette.secondary)),
           const SizedBox(height: 15),
           Container(
