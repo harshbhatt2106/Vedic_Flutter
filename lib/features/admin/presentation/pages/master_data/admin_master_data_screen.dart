@@ -36,14 +36,6 @@ class _AdminMasterDataScreenState extends State<AdminMasterDataScreen> with Sing
   @override
   Widget build(BuildContext context) {
     return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-      Padding(
-        padding: const EdgeInsets.fromLTRB(16, 14, 16, 0),
-        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          const Text('REFERENCE DATA', style: TextStyle(fontFamily: 'sans-serif', fontSize: 10, letterSpacing: 1.8, color: AppPalette.gold, fontWeight: FontWeight.w700)),
-          const SizedBox(height: 5),
-          Text('Master data', style: Theme.of(context).textTheme.headlineMedium),
-        ]),
-      ),
       TabBar(
         controller: _tabController,
         isScrollable: true,
