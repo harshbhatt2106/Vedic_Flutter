@@ -3,6 +3,7 @@ import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import '../../../../app/theme/app_theme.dart';
 import '../../../../core/api/api_client.dart';
+import '../../../../core/widgets/premium_select_field.dart';
 import 'user_photos_screen.dart';
 import '../../../../core/storage/session_store.dart';
 import 'user_contacts_mentor_screen.dart';
@@ -71,9 +72,15 @@ class _WorkspaceTabState extends State<_WorkspaceTab> {
   List<Map<String,dynamic>> items=[]; List<Map<String,dynamic>> connections=[]; Map<String,dynamic> data={};
   final a=TextEditingController(),b=TextEditingController(),c=TextEditingController(),d=TextEditingController(),e=TextEditingController();
   final Map<String,List<Map<String,dynamic>>> prefOptions={};
+  final Set<String> _loadingPreferenceOptions={};
+  final Map<String,String> _preferenceOptionErrors={};
+  final Map<String,int> _preferenceOptionTokens={};
   final Map<String,TextEditingController> prefFields={for(final k in ['minHeightFeet','minHeightInches','maxHeightFeet','maxHeightInches','religionId','casteId','subCasteId','motherTongue','educationFieldId','courseId','qualificationId','occupationId','professionId','workType','minYearlyIncome','maxYearlyIncome','countryId','stateId','cityId'])k:TextEditingController()};
   bool _discoveryOptionsLoaded=false,_discoverPreferencesLoaded=false;
   final Map<String,List<Map<String,dynamic>>> discoveryOptions={};
+  final Set<String> _loadingDiscoveryOptions={};
+  final Map<String,String> _discoveryOptionErrors={};
+  final Map<String,int> _discoveryOptionTokens={};
   final Set<String> shortlistedIds={};
   final Map<String,String> interestStatuses={};
   final Map<String,Uint8List> discoveryAvatars={};
@@ -178,17 +185,40 @@ class _WorkspaceTabState extends State<_WorkspaceTab> {
   }
   Widget filterField(String label,String key,{bool numeric=false}){
     const ids={'religionId','casteId','subCasteId','educationFieldId','courseId','qualificationId','occupationId','professionId','countryId','stateId','cityId'};
+    const parentKeys=<String,String>{'casteId':'religionId','subCasteId':'casteId','courseId':'educationFieldId','professionId':'occupationId','stateId':'countryId','cityId':'stateId'};
     if(ids.contains(key)){
-      final list=discoveryOptions[key]??const <Map<String,dynamic>>[];final current=int.tryParse(filters[key]!.text);final value=list.any((x)=>(x['id'] as num?)?.toInt()==current)?current:null;
-      return SizedBox(width:150,child:DropdownButtonFormField<int>(initialValue:value,isExpanded:true,decoration:InputDecoration(labelText:label,filled:true,isDense:true),items:list.map((x)=>DropdownMenuItem<int>(value:(x['id'] as num).toInt(),child:Text(x['name'].toString(),overflow:TextOverflow.ellipsis))).toList(),onChanged:(v)=>_changeDiscoverFilter(key,v?.toString())));
+      final list=discoveryOptions[key]??const <Map<String,dynamic>>[];
+      final current=int.tryParse(filters[key]!.text);
+      final value=list.any((x)=>(x['id'] as num?)?.toInt()==current)?current:null;
+      final parent=parentKeys[key];
+      final parentReady=parent==null||filters[parent]!.text.trim().isNotEmpty;
+      return SizedBox(width:150,child:PremiumSelectField<int>(
+        label:label,value:value,compact:true,enabled:parentReady,
+        loading:_loadingDiscoveryOptions.contains(key),errorText:_discoveryOptionErrors[key],
+        options:list.map((x)=>PremiumSelectOption<int>(value:(x['id'] as num).toInt(),label:x['name'].toString())).toList(),
+        onChanged:parentReady?(v)=>_changeDiscoverFilter(key,v?.toString()):null,
+        emptyText:_discoveryOptionErrors[key]??'No $label options are available.',
+      ));
     }
     if(key=='motherTongue'){
-      final list=discoveryOptions[key]??const <Map<String,dynamic>>[];final current=filters[key]!.text;
-      return SizedBox(width:150,child:DropdownButtonFormField<String>(initialValue:list.any((x)=>x['name']?.toString()==current)?current:null,isExpanded:true,decoration:InputDecoration(labelText:label,filled:true,isDense:true),items:list.map((x)=>DropdownMenuItem<String>(value:x['name'].toString(),child:Text(x['name'].toString(),overflow:TextOverflow.ellipsis))).toList(),onChanged:(v)=>_changeDiscoverFilter(key,v)));
+      final list=discoveryOptions[key]??const <Map<String,dynamic>>[];
+      final current=filters[key]!.text;
+      return SizedBox(width:150,child:PremiumSelectField<String>(
+        label:label,value:list.any((x)=>x['name']?.toString()==current)?current:null,compact:true,
+        loading:_loadingDiscoveryOptions.contains(key),errorText:_discoveryOptionErrors[key],
+        options:list.map((x)=>PremiumSelectOption<String>(value:x['name'].toString(),label:x['name'].toString())).toList(),
+        onChanged:(v)=>_changeDiscoverFilter(key,v),
+        emptyText:_discoveryOptionErrors[key]??'No mother tongue options are available.',
+      ));
     }
     if(key=='preferredGender'||key=='maritalStatus'){
       final choices=key=='preferredGender'?['Male','Female','Any']:[...kMaritalStatusOptions,'Any'];
-      final current=filters[key]!.text;return SizedBox(width:150,child:DropdownButtonFormField<String>(initialValue:choices.contains(current)?current:null,isExpanded:true,decoration:InputDecoration(labelText:label,filled:true,isDense:true),items:choices.map((x)=>DropdownMenuItem(value:x,child:Text(kMaritalStatusLabels[x]??x))).toList(),onChanged:(v)=>_changeDiscoverFilter(key,v)));
+      final current=filters[key]!.text;
+      return SizedBox(width:150,child:PremiumSelectField<String>(
+        label:label,value:choices.contains(current)?current:null,compact:true,
+        options:choices.map((x)=>PremiumSelectOption<String>(value:x,label:kMaritalStatusLabels[x]??x)).toList(),
+        onChanged:(v)=>_changeDiscoverFilter(key,v),
+      ));
     }
     return SizedBox(width:150,child:TextField(controller:filters[key],keyboardType:numeric?TextInputType.number:TextInputType.text,decoration:InputDecoration(labelText:label,filled:true,isDense:true)));
   }
@@ -223,8 +253,24 @@ class _WorkspaceTabState extends State<_WorkspaceTab> {
     }catch(_){}
     _discoverPreferencesLoaded=true;
   }
-  Future<void> _fetchDiscoverOptions(String key,String path)async{
-    try{final r=await widget.api.get(path,authenticated:true);final d=r['data'];discoveryOptions[key]=d is List?d.whereType<Map>().map((raw){final x=Map<String,dynamic>.from(raw);if(path.contains('/locations/countries'))return {'id':x['countryId'],'name':x['countryName']};if(path.contains('/locations/states'))return {'id':x['stateId'],'name':x['stateName']};if(path.contains('/locations/cities'))return {'id':x['cityId'],'name':x['cityName']};return x;}).toList():[];}catch(_){discoveryOptions[key]=[];}
+  Future<void> _fetchDiscoverOptions(String key,String path,{bool showLoading=false})async{
+    final token=(_discoveryOptionTokens[key]??0)+1;_discoveryOptionTokens[key]=token;
+    if(showLoading&&mounted)setState(()=>_loadingDiscoveryOptions.add(key));
+    if(showLoading)_discoveryOptionErrors.remove(key);
+    try{
+      final r=await widget.api.get(path,authenticated:true);
+      if(_discoveryOptionTokens[key]!=token)return;
+      final d=r['data'];
+      discoveryOptions[key]=d is List?d.whereType<Map>().map((raw){final x=Map<String,dynamic>.from(raw);if(path.contains('/locations/countries'))return {'id':x['countryId'],'name':x['countryName']};if(path.contains('/locations/states'))return {'id':x['stateId'],'name':x['stateName']};if(path.contains('/locations/cities'))return {'id':x['cityId'],'name':x['cityName']};return x;}).toList():[];
+      _discoveryOptionErrors.remove(key);
+    }catch(error){
+      if(_discoveryOptionTokens[key]==token){discoveryOptions[key]=[];_discoveryOptionErrors[key]=error.toString().replaceFirst('ApiException: ','');}
+    }finally{
+      if(_discoveryOptionTokens[key]==token&&mounted){
+        _loadingDiscoveryOptions.remove(key);
+        if(showLoading){setState((){});_discoverModalSetState?.call((){});}
+      }
+    }
   }
   Future<void> _loadDiscoveryOptions()async{
     for(final e in {'religionId':'/reference-data/religions','motherTongue':'/reference-data/mother-tongues','educationFieldId':'/reference-data/education-fields','qualificationId':'/reference-data/qualifications','occupationId':'/reference-data/occupations','countryId':'/locations/countries'}.entries){await _fetchDiscoverOptions(e.key,e.value);}
@@ -237,13 +283,24 @@ class _WorkspaceTabState extends State<_WorkspaceTab> {
     if(state!=null)await _fetchDiscoverOptions('cityId','/locations/cities?stateId=$state');
   }
   Future<void> _changeDiscoverFilter(String key,String? value)async{
-    filters[key]!.text=value??'';
     const clear={'religionId':['casteId','subCasteId'],'casteId':['subCasteId'],'educationFieldId':['courseId'],'occupationId':['professionId'],'countryId':['stateId','cityId'],'stateId':['cityId']};
-    for(final child in clear[key]??const <String>[]){filters[child]!.clear();discoveryOptions[child]=[];}
+    const next=<String,String>{'religionId':'casteId','casteId':'subCasteId','educationFieldId':'courseId','occupationId':'professionId','countryId':'stateId','stateId':'cityId'};
+    final child=next[key];
+    setState((){
+      filters[key]!.text=value??'';
+      for(final dependent in clear[key]??const <String>[]){
+        filters[dependent]!.clear();discoveryOptions[dependent]=[];_discoveryOptionErrors.remove(dependent);
+        _loadingDiscoveryOptions.remove(dependent);
+        _discoveryOptionTokens[dependent]=(_discoveryOptionTokens[dependent]??0)+1;
+      }
+      if(value!=null&&child!=null)_loadingDiscoveryOptions.add(child);
+    });
+    _discoverModalSetState?.call((){});
     final id=int.tryParse(value??'');
-    final next=<String,String>{'religionId':'casteId','casteId':'subCasteId','educationFieldId':'courseId','occupationId':'professionId','countryId':'stateId','stateId':'cityId'};
-    final child=next[key];if(child!=null&&id!=null){final route=switch(key){'religionId'=>'/reference-data/castes?religionId=$id','casteId'=>'/reference-data/sub-castes?casteId=$id','educationFieldId'=>'/reference-data/courses?educationFieldId=$id','occupationId'=>'/reference-data/professions?occupationId=$id','countryId'=>'/locations/states?countryId=$id',_=>'/locations/cities?stateId=$id'};await _fetchDiscoverOptions(child,route);}
-    if(mounted){setState((){});_discoverModalSetState?.call((){});}
+    if(child!=null&&id!=null){
+      final route=switch(key){'religionId'=>'/reference-data/castes?religionId=$id','casteId'=>'/reference-data/sub-castes?casteId=$id','educationFieldId'=>'/reference-data/courses?educationFieldId=$id','occupationId'=>'/reference-data/professions?occupationId=$id','countryId'=>'/locations/states?countryId=$id',_=>'/locations/cities?stateId=$id'};
+      await _fetchDiscoverOptions(child,route,showLoading:true);
+    }
   }
   String? validateDiscoverFilters(){
     final minAge=b.text.trim().isEmpty?null:int.tryParse(b.text.trim());
@@ -394,7 +451,7 @@ class _WorkspaceTabState extends State<_WorkspaceTab> {
   Future<void> _block(String userId) async {
     const reasons=['Not interested','Inappropriate content','Harassment or abusive behavior','Fake or suspicious profile','Other'];
     String selected=reasons.first;
-    final reason=await showDialog<String>(context:context,builder:(ctx)=>StatefulBuilder(builder:(ctx,setDialog)=>AlertDialog(title:const Text('Block profile'),content:Column(mainAxisSize:MainAxisSize.min,children:[const Text('You will no longer see this profile in your matches.'),const SizedBox(height:12),DropdownButtonFormField<String>(value:selected,decoration:const InputDecoration(labelText:'Reason',filled:true),items:reasons.map((x)=>DropdownMenuItem(value:x,child:Text(x))).toList(),onChanged:(v)=>setDialog(()=>selected=v??selected))]),actions:[TextButton(onPressed:()=>Navigator.pop(ctx),child:const Text('Cancel')),FilledButton(onPressed:()=>Navigator.pop(ctx,selected),child:const Text('Block'))])));
+    final reason=await showDialog<String>(context:context,builder:(ctx)=>StatefulBuilder(builder:(ctx,setDialog)=>AlertDialog(title:const Text('Block profile'),content:Column(mainAxisSize:MainAxisSize.min,children:[const Text('You will no longer see this profile in your matches.'),const SizedBox(height:12),PremiumSelectField<String>(label:'Reason',value:selected,options:reasons.map((x)=>PremiumSelectOption<String>(value:x,label:x)).toList(),onChanged:(v)=>setDialog(()=>selected=v??selected))]),actions:[TextButton(onPressed:()=>Navigator.pop(ctx),child:const Text('Cancel')),FilledButton(onPressed:()=>Navigator.pop(ctx,selected),child:const Text('Block'))])));
     if(reason==null)return;
     await run(()async{await widget.api.post('/blocks/'+userId,body:{'reason':reason},authenticated:true);setState(()=>notice='Profile blocked.');await load();});
   }
@@ -421,15 +478,45 @@ class _WorkspaceTabState extends State<_WorkspaceTab> {
   Widget prefField(String label,String key){
     if(key=='motherTongue'){
       final list=prefOptions[key]??const <Map<String,dynamic>>[];final current=prefFields[key]!.text;
-      return Padding(padding:const EdgeInsets.only(bottom:8),child:DropdownButtonFormField<String>(initialValue:list.any((x)=>x['name']?.toString()==current)?current:null,isExpanded:true,decoration:InputDecoration(labelText:label,filled:true),items:list.map((x)=>DropdownMenuItem<String>(value:x['name'].toString(),child:Text(x['name'].toString(),overflow:TextOverflow.ellipsis))).toList(),onChanged:(v)=>setState(()=>prefFields[key]!.text=v??'')));
+      return Padding(padding:const EdgeInsets.only(bottom:8),child:PremiumSelectField<String>(
+        label:label,value:list.any((x)=>x['name']?.toString()==current)?current:null,
+        loading:_loadingPreferenceOptions.contains(key),errorText:_preferenceOptionErrors[key],
+        options:list.map((x)=>PremiumSelectOption<String>(value:x['name'].toString(),label:x['name'].toString())).toList(),
+        onChanged:(v)=>setState(()=>prefFields[key]!.text=v??''),
+        emptyText:_preferenceOptionErrors[key]??'No mother tongue options are available.',
+      ));
     }
     const ids={'religionId','casteId','subCasteId','educationFieldId','courseId','qualificationId','occupationId','professionId','countryId','stateId','cityId'};
     if(!ids.contains(key))return Padding(padding:const EdgeInsets.only(bottom:8),child:TextField(controller:prefFields[key],keyboardType:key.contains('Income')?const TextInputType.numberWithOptions(decimal:true):TextInputType.text,decoration:InputDecoration(labelText:label,filled:true)));
+    const parentKeys=<String,String>{'casteId':'religionId','subCasteId':'casteId','courseId':'educationFieldId','professionId':'occupationId','stateId':'countryId','cityId':'stateId'};
+    final parent=parentKeys[key];
+    final parentReady=parent==null||prefFields[parent]!.text.trim().isNotEmpty;
     final list=prefOptions[key]??const <Map<String,dynamic>>[];final current=int.tryParse(prefFields[key]!.text);final value=list.any((x)=>(x['id'] as num?)?.toInt()==current)?current:null;
-    return Padding(padding:const EdgeInsets.only(bottom:8),child:DropdownButtonFormField<int>(initialValue:value,isExpanded:true,decoration:InputDecoration(labelText:label,filled:true),items:list.map((x)=>DropdownMenuItem<int>(value:(x['id'] as num).toInt(),child:Text(x['name'].toString(),overflow:TextOverflow.ellipsis))).toList(),onChanged:(v)=>_changePreferenceOption(key,v)));
+    return Padding(padding:const EdgeInsets.only(bottom:8),child:PremiumSelectField<int>(
+      label:label,value:value,enabled:parentReady,loading:_loadingPreferenceOptions.contains(key),errorText:_preferenceOptionErrors[key],
+      options:list.map((x)=>PremiumSelectOption<int>(value:(x['id'] as num).toInt(),label:x['name'].toString())).toList(),
+      onChanged:parentReady?(v)=>_changePreferenceOption(key,v):null,
+      emptyText:_preferenceOptionErrors[key]??'No $label options are available.',
+    ));
   }
-  Future<void> _fetchPrefOptions(String key,String path)async{
-    try{final r=await widget.api.get(path,authenticated:true);final d=r['data'];prefOptions[key]=d is List?d.whereType<Map>().map((raw){final x=Map<String,dynamic>.from(raw);if(path.contains('/locations/countries'))return {'id':x['countryId'],'name':x['countryName']};if(path.contains('/locations/states'))return {'id':x['stateId'],'name':x['stateName']};if(path.contains('/locations/cities'))return {'id':x['cityId'],'name':x['cityName']};return x;}).toList():[];}catch(_){prefOptions[key]=[];}
+  Future<void> _fetchPrefOptions(String key,String path,{bool showLoading=false})async{
+    final token=(_preferenceOptionTokens[key]??0)+1;_preferenceOptionTokens[key]=token;
+    if(showLoading&&mounted)setState(()=>_loadingPreferenceOptions.add(key));
+    if(showLoading)_preferenceOptionErrors.remove(key);
+    try{
+      final r=await widget.api.get(path,authenticated:true);
+      if(_preferenceOptionTokens[key]!=token)return;
+      final d=r['data'];
+      prefOptions[key]=d is List?d.whereType<Map>().map((raw){final x=Map<String,dynamic>.from(raw);if(path.contains('/locations/countries'))return {'id':x['countryId'],'name':x['countryName']};if(path.contains('/locations/states'))return {'id':x['stateId'],'name':x['stateName']};if(path.contains('/locations/cities'))return {'id':x['cityId'],'name':x['cityName']};return x;}).toList():[];
+      _preferenceOptionErrors.remove(key);
+    }catch(error){
+      if(_preferenceOptionTokens[key]==token){prefOptions[key]=[];_preferenceOptionErrors[key]=error.toString().replaceFirst('ApiException: ','');}
+    }finally{
+      if(_preferenceOptionTokens[key]==token&&mounted){
+        _loadingPreferenceOptions.remove(key);
+        if(showLoading)setState((){});
+      }
+    }
   }
   Future<void> _loadPreferenceOptions()async{
     final base=<String,String>{'religionId':'/reference-data/religions','motherTongue':'/reference-data/mother-tongues','qualificationId':'/reference-data/qualifications','educationFieldId':'/reference-data/education-fields','occupationId':'/reference-data/occupations','countryId':'/locations/countries'};
@@ -443,21 +530,36 @@ class _WorkspaceTabState extends State<_WorkspaceTab> {
     if(state!=null)await _fetchPrefOptions('cityId','/locations/cities?stateId=$state');
   }
   Future<void> _changePreferenceOption(String key,int? value)async{
-    prefFields[key]!.text=value?.toString()??'';
-    const clearChildren={'religionId':['casteId','subCasteId'],'casteId':['subCasteId'],'educationFieldId':['courseId'],'occupationId':['professionId'],'countryId':['stateId','cityId'],'stateId':['cityId']};
-    for(final child in clearChildren[key]??const <String>[]){prefFields[child]!.clear();prefOptions[child]=[];}
-    final next=<String,String>{'religionId':'casteId','casteId':'subCasteId','educationFieldId':'courseId','occupationId':'professionId','countryId':'stateId','stateId':'cityId'};
-    final child=next[key];if(child!=null&&value!=null){final route=switch(key){'religionId'=>'/reference-data/castes?religionId=$value','casteId'=>'/reference-data/sub-castes?casteId=$value','educationFieldId'=>'/reference-data/courses?educationFieldId=$value','occupationId'=>'/reference-data/professions?occupationId=$value','countryId'=>'/locations/states?countryId=$value',_=>'/locations/cities?stateId=$value'};await _fetchPrefOptions(child,route);}
-    if(mounted)setState((){});
+    const clear={'religionId':['casteId','subCasteId'],'casteId':['subCasteId'],'educationFieldId':['courseId'],'occupationId':['professionId'],'countryId':['stateId','cityId'],'stateId':['cityId']};
+    const next=<String,String>{'religionId':'casteId','casteId':'subCasteId','educationFieldId':'courseId','occupationId':'professionId','countryId':'stateId','stateId':'cityId'};
+    final child=next[key];
+    setState((){
+      prefFields[key]!.text=value?.toString()??'';
+      for(final dependent in clear[key]??const <String>[]){
+        prefFields[dependent]!.clear();prefOptions[dependent]=[];_preferenceOptionErrors.remove(dependent);
+        _loadingPreferenceOptions.remove(dependent);
+        _preferenceOptionTokens[dependent]=(_preferenceOptionTokens[dependent]??0)+1;
+      }
+      if(value!=null&&child!=null)_loadingPreferenceOptions.add(child);
+    });
+    if(value==null)return;
+    if(child!=null){
+      final route=switch(key){'religionId'=>'/reference-data/castes?religionId=$value','casteId'=>'/reference-data/sub-castes?casteId=$value','educationFieldId'=>'/reference-data/courses?educationFieldId=$value','occupationId'=>'/reference-data/professions?occupationId=$value','countryId'=>'/locations/states?countryId=$value',_=>'/locations/cities?stateId=$value'};
+      await _fetchPrefOptions(child,route,showLoading:true);
+    }
   }
   List<Widget> preferences()=>[
     panel(Column(children:[
 Align(alignment:Alignment.centerLeft,child:Text('Match gender: ${choice.isEmpty?'All members':'${choice} profiles'}',style:const TextStyle(color:AppPalette.secondary))),
       const SizedBox(height:10),
-      DropdownButtonFormField<String>(initialValue:marital,decoration:const InputDecoration(labelText:'Preferred marital status'),items:[
-        const DropdownMenuItem(value:'',child:Text('Any status')),
-        ...kMaritalStatusOptions.map((v)=>DropdownMenuItem(value:v,child:Text(kMaritalStatusLabels[v]??v))),
-      ],onChanged:(x)=>setState(()=>marital=x??'')),
+      PremiumSelectField<String>(
+        label:'Preferred marital status',value:marital,
+        options:[
+          const PremiumSelectOption(value:'',label:'Any status'),
+          ...kMaritalStatusOptions.map((v)=>PremiumSelectOption(value:v,label:kMaritalStatusLabels[v]??v)),
+        ],
+        onChanged:(x)=>setState(()=>marital=x??''),
+      ),
       const SizedBox(height:10),field('Minimum age',a,keyboard:TextInputType.number),field('Maximum age',b,keyboard:TextInputType.number),field('Additional requirements',c,lines:3),
       const Divider(),const Align(alignment:Alignment.centerLeft,child:Text('Height range',style:TextStyle(fontWeight:FontWeight.w700))),
       prefField('Minimum height (feet)','minHeightFeet'),prefField('Minimum height (inches)','minHeightInches'),prefField('Maximum height (feet)','maxHeightFeet'),prefField('Maximum height (inches)','maxHeightInches'),

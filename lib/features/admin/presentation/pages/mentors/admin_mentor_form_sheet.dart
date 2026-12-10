@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import 'package:image_picker/image_picker.dart';
 import '../../../../../app/theme/app_theme.dart';
 import '../../../../../core/api/api_client.dart';
+import '../../../../../core/widgets/premium_select_field.dart';
 import '../../../data/models/admin_member.dart';
 import '../../../data/models/admin_mentor_models.dart';
 
@@ -44,6 +45,8 @@ class _AdminMentorFormSheetState extends State<AdminMentorFormSheet> {
   bool _loadingCities = false;
   bool _saving = false;
   String? _formError;
+  int _stateRequestToken = 0;
+  int _cityRequestToken = 0;
 
   XFile? _selectedPhoto;
   Uint8List? _selectedPhotoBytes;
@@ -133,6 +136,8 @@ class _AdminMentorFormSheetState extends State<AdminMentorFormSheet> {
   }
 
   Future<void> _onCountryChanged(int? value) async {
+    final token = ++_stateRequestToken;
+    ++_cityRequestToken;
     setState(() {
       _countryId = value;
       _stateId = null;
@@ -140,18 +145,19 @@ class _AdminMentorFormSheetState extends State<AdminMentorFormSheet> {
       _states = [];
       _cities = [];
       _loadingStates = value != null;
+      _loadingCities = false;
       _formError = null;
     });
     if (value == null) return;
     try {
       final states = await _getStates(value);
-      if (!mounted) return;
+      if (!mounted || token != _stateRequestToken) return;
       setState(() {
         _states = states;
         _loadingStates = false;
       });
     } catch (error) {
-      if (!mounted) return;
+      if (!mounted || token != _stateRequestToken) return;
       setState(() {
         _loadingStates = false;
         _formError = error.toString().replaceFirst('ApiException: ', '');
@@ -160,6 +166,7 @@ class _AdminMentorFormSheetState extends State<AdminMentorFormSheet> {
   }
 
   Future<void> _onStateChanged(int? value) async {
+    final token = ++_cityRequestToken;
     setState(() {
       _stateId = value;
       _cityId = null;
@@ -170,13 +177,13 @@ class _AdminMentorFormSheetState extends State<AdminMentorFormSheet> {
     if (value == null) return;
     try {
       final cities = await _getCities(value);
-      if (!mounted) return;
+      if (!mounted || token != _cityRequestToken) return;
       setState(() {
         _cities = cities;
         _loadingCities = false;
       });
     } catch (error) {
-      if (!mounted) return;
+      if (!mounted || token != _cityRequestToken) return;
       setState(() {
         _loadingCities = false;
         _formError = error.toString().replaceFirst('ApiException: ', '');
@@ -303,14 +310,15 @@ class _AdminMentorFormSheetState extends State<AdminMentorFormSheet> {
     bool loading = false,
     String? disabledHint,
   }) {
-    return DropdownButtonFormField<int>(
-      key: ValueKey('$label-$value-${options.length}'),
-      initialValue: options.any((item) => item.id == value) ? value : null,
-      isExpanded: true,
-      decoration: InputDecoration(labelText: '$label *', suffixIcon: loading ? const Padding(padding: EdgeInsets.all(12), child: SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2))) : null),
-      items: options.map((item) => DropdownMenuItem<int>(value: item.id, child: Text(item.name, overflow: TextOverflow.ellipsis))).toList(),
+    return PremiumSelectField<int>(
+      label: '$label *',
+      value: value,
+      options: options.map((item) => PremiumSelectOption<int>(value: item.id, label: item.name)).toList(),
       onChanged: _saving || loading ? null : onChanged,
-      hint: Text(disabledHint ?? 'Select $label'),
+      enabled: !_saving && !loading && onChanged != null,
+      loading: loading,
+      hintText: disabledHint ?? 'Select $label',
+      emptyText: 'No $label options are available.',
     );
   }
 

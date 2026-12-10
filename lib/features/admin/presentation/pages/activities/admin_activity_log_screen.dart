@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 import '../../../../../app/theme/app_theme.dart';
 import '../../../../../core/api/api_client.dart';
+import '../../../../../core/widgets/premium_select_field.dart';
 import '../../../data/models/admin_audit_log.dart';
 
 class AdminActivityLogScreen extends StatefulWidget {
@@ -136,13 +137,17 @@ class _AdminActivityLogScreenState extends State<AdminActivityLogScreen> {
   String _month(int month) => const ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'][month - 1];
 
   Widget _filter(String label, String value, List<String> options, ValueChanged<String> onChanged) {
-    return DropdownButtonFormField<String>(
+    return PremiumSelectField<String>(
       key: ValueKey('$label-$value'),
-      initialValue: value,
-      isExpanded: true,
-      decoration: InputDecoration(labelText: label, contentPadding: const EdgeInsets.symmetric(horizontal: 11, vertical: 10)),
-      items: options.map((option) => DropdownMenuItem(value: option, child: Text(option == 'All' ? 'All $label' : _humanize(option), overflow: TextOverflow.ellipsis))).toList(),
+      label: label,
+      value: value,
+      compact: true,
+      options: options.map((option) => PremiumSelectOption<String>(
+        value: option,
+        label: option == 'All' ? 'All $label' : _humanize(option),
+      )).toList(),
       onChanged: (next) { if (next != null) setState(() => onChanged(next)); },
+      emptyText: 'No $label options are available.',
     );
   }
 

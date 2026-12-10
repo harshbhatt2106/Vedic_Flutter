@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import '../../../../../app/theme/app_icons.dart';
 import '../../../../../app/theme/app_theme.dart';
 import '../../../../../core/api/api_client.dart';
+import '../../../../../core/widgets/premium_select_field.dart';
 import '../../../data/models/admin_member.dart';
 import '../../../data/models/admin_profile_review_models.dart';
 import '../../widgets/admin_motion.dart';
@@ -393,16 +394,16 @@ class _AdminMembersScreenState extends State<AdminMembersScreen> {
               if (_mentors.isEmpty)
                 const Text('No active mentors were returned by the server.')
               else
-                DropdownButtonFormField<String>(
+                PremiumSelectField<String>(
                   key: ValueKey('mentor-${member.userId}'),
-                  initialValue: _mentors.any((mentor) => mentor['id'] == selectedMentorId) ? selectedMentorId : null,
-                  isExpanded: true,
-                  decoration: const InputDecoration(labelText: 'Select mentor'),
-                  items: _mentors.map((mentor) => DropdownMenuItem(
-                    value: mentor['id'],
-                    child: Text(mentor['name'] ?? 'Mentor', overflow: TextOverflow.ellipsis),
+                  label: 'Select mentor',
+                  value: _mentors.any((mentor) => mentor['id'] == selectedMentorId) ? selectedMentorId : null,
+                  options: _mentors.map((mentor) => PremiumSelectOption<String>(
+                    value: mentor['id'].toString(),
+                    label: mentor['name']?.toString() ?? 'Mentor',
                   )).toList(),
                   onChanged: busy ? null : (value) => setSheetState(() => selectedMentorId = value ?? ''),
+                  emptyText: 'No active mentors were returned by the server.',
                 ),
               const SizedBox(height: 14),
               if (member.mentorUserId != null && member.mentorUserId!.isNotEmpty)
@@ -507,12 +508,12 @@ class _AdminMembersScreenState extends State<AdminMembersScreen> {
   String _month(int month) => const ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'][month - 1];
 
   Widget _filter(String label, String value, List<String> options, ValueChanged<String> onChanged) {
-    return DropdownButtonFormField<String>(
+    return PremiumSelectField<String>(
       key: ValueKey('$label-$value'),
-      initialValue: value,
-      isExpanded: true,
-      decoration: InputDecoration(labelText: label, contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10)),
-      items: options.map((option) => DropdownMenuItem(value: option, child: Text(option, overflow: TextOverflow.ellipsis))).toList(),
+      label: label,
+      value: value,
+      compact: true,
+      options: options.map((option) => PremiumSelectOption<String>(value: option, label: option)).toList(),
       onChanged: (next) { if (next != null) onChanged(next); },
     );
   }
