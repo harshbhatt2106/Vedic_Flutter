@@ -103,7 +103,7 @@ class _UserReferencesScreenState extends State<UserReferencesScreen>{
       }
       if(mounted)setState((){error='Could not resolve this contact city. Select country, state and city again.';_statesLoading=false;_citiesLoading=false;});
     }catch(e){if(mounted)setState(()=>error=e.toString());}
-    finally{if(mounted)setState(()=>{busy=false;_statesLoading=false;_citiesLoading=false;});}
+    finally{if(mounted)setState((){busy=false;_statesLoading=false;_citiesLoading=false;});}
   }
   void clearForm(){++_stateRequestToken;++_cityRequestToken;setState(() { editingId=null;selectedCountryId=null;selectedStateId=null;selectedCityId=null;states=[];cities=[];_statesLoading=false;_citiesLoading=false; });name.clear();phone.clear();city.clear();relation.clear();}
   Future<void> remove(String id)async{final yes=await showDialog<bool>(context:context,builder:(ctx)=>AlertDialog(title:const Text('Delete reference?'),content:const Text('This reference contact will be removed.'),actions:[TextButton(onPressed:()=>Navigator.pop(ctx,false),child:const Text('Cancel')),FilledButton(onPressed:()=>Navigator.pop(ctx,true),child:const Text('Delete'))]));if(yes!=true)return;try{await widget.apiClient.delete('/user-references/$id',authenticated:true);await load();}catch(e){setState(()=>error=e.toString());}}
