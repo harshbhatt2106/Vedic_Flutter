@@ -118,7 +118,7 @@ class _HeroSection extends StatelessWidget {
         ]),
         const SizedBox(height: 15),
         Text(
-          'Where two\\njourneys become\\none.',
+          'Where two\njourneys become\none.',
           style: TextStyle(
             fontSize: compact ? 39 : 44,
             height: 1.03,
@@ -306,7 +306,7 @@ class _HowItWorksSection extends StatelessWidget {
   @override
   Widget build(BuildContext context) => const _LandingSection(
     eyebrow: 'A THOUGHTFUL JOURNEY',
-    title: 'A few steps towards\\nsomething meaningful.',
+    title: 'A few steps towards\nsomething meaningful.',
     description: 'A clear, considered experience that keeps your preferences and comfort in focus.',
     child: Column(children: [
       _JourneyStep(number: '01', icon: Icons.person_add_alt_1_rounded, title: 'Create your profile', detail: 'Share the details that help express who you are and what matters to you.'),
@@ -465,7 +465,7 @@ class _ClosingSection extends StatelessWidget {
     child: Column(children: [
       const Icon(Icons.spa_outlined, size: 27, color: AppPalette.champagne),
       const SizedBox(height: 12),
-      const Text('The next chapter begins\\nwith a meaningful choice.', textAlign: TextAlign.center, style: TextStyle(fontSize: 25, height: 1.15, color: AppPalette.surface, fontWeight: FontWeight.w500)),
+      const Text('The next chapter begins\nwith a meaningful choice.', textAlign: TextAlign.center, style: TextStyle(fontSize: 25, height: 1.15, color: AppPalette.surface, fontWeight: FontWeight.w500)),
       const SizedBox(height: 10),
       Text('Take the first step towards a connection shaped by what matters to you.', textAlign: TextAlign.center, style: TextStyle(fontFamily: 'sans-serif', fontSize: 10.5, height: 1.55, color: AppPalette.surface.withValues(alpha: .75))),
       const SizedBox(height: 19),
