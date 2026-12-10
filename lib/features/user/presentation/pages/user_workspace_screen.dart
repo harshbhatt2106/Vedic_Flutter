@@ -8,6 +8,7 @@ import '../../../../core/storage/session_store.dart';
 import 'user_contacts_mentor_screen.dart';
 import 'user_profile_editor_screen.dart';
 import 'payment_checkout_screen.dart';
+import '../../domain/marital_status.dart';
 import '../../data/chat_realtime_service.dart';
 
 class UserWorkspaceScreen extends StatefulWidget {
@@ -91,7 +92,19 @@ class _WorkspaceTabState extends State<_WorkspaceTab> {
         if(!_discoverPreferencesLoaded)await _loadSavedDiscoverPreferences();
         final params=<String,String>{'pageNumber':discoverPage.toString(),'pageSize':'20'};
         for(final entry in {'search':a,'minAge':b,'maxAge':c}.entries){if(entry.value.text.trim().isNotEmpty)params[entry.key]=entry.value.text.trim();}
-        for(final entry in filters.entries){if(entry.value.text.trim().isNotEmpty)params[entry.key]=entry.value.text.trim();}
+        for(final entry in filters.entries){
+          final value=entry.value.text.trim();
+          if(value.isEmpty)continue;
+          // 'Any' is a UI-only sentinel meaning "no filter" (matches Web, which
+          // omits the param entirely rather than sending the literal word).
+          if(value=='Any')continue;
+          if(entry.key=='minYearlyIncome'||entry.key=='maxYearlyIncome'){
+            final lpa=num.tryParse(value);
+            if(lpa!=null)params[entry.key]=(lpa*100000).round().toString();
+            continue;
+          }
+          params[entry.key]=value;
+        }
         final query=Uri(queryParameters:params).query;
         final r=await widget.api.get('/user-profile/discover?'+query,authenticated:true);
         final raw=r['data']; final list=raw is Map?raw['items']:raw;
@@ -174,8 +187,8 @@ class _WorkspaceTabState extends State<_WorkspaceTab> {
       return SizedBox(width:150,child:DropdownButtonFormField<String>(initialValue:list.any((x)=>x['name']?.toString()==current)?current:null,isExpanded:true,decoration:InputDecoration(labelText:label,filled:true,isDense:true),items:list.map((x)=>DropdownMenuItem<String>(value:x['name'].toString(),child:Text(x['name'].toString(),overflow:TextOverflow.ellipsis))).toList(),onChanged:(v)=>_changeDiscoverFilter(key,v)));
     }
     if(key=='preferredGender'||key=='maritalStatus'){
-      final choices=key=='preferredGender'?['Male','Female','Any']:['Never Married','Divorced','Widowed','Any'];
-      final current=filters[key]!.text;return SizedBox(width:150,child:DropdownButtonFormField<String>(initialValue:choices.contains(current)?current:null,isExpanded:true,decoration:InputDecoration(labelText:label,filled:true,isDense:true),items:choices.map((x)=>DropdownMenuItem(value:x,child:Text(x))).toList(),onChanged:(v)=>_changeDiscoverFilter(key,v)));
+      final choices=key=='preferredGender'?['Male','Female','Any']:[...kMaritalStatusOptions,'Any'];
+      final current=filters[key]!.text;return SizedBox(width:150,child:DropdownButtonFormField<String>(initialValue:choices.contains(current)?current:null,isExpanded:true,decoration:InputDecoration(labelText:label,filled:true,isDense:true),items:choices.map((x)=>DropdownMenuItem(value:x,child:Text(kMaritalStatusLabels[x]??x))).toList(),onChanged:(v)=>_changeDiscoverFilter(key,v)));
     }
     return SizedBox(width:150,child:TextField(controller:filters[key],keyboardType:numeric?TextInputType.number:TextInputType.text,decoration:InputDecoration(labelText:label,filled:true,isDense:true)));
   }
@@ -200,7 +213,11 @@ class _WorkspaceTabState extends State<_WorkspaceTab> {
       final community=values['community'];
       if(community is Map){for(final key in ['religionId','casteId','subCasteId','motherTongue']){filters[key]!.text=community[key]?.toString()??'';}}
       final career=values['career'];
-      if(career is Map){for(final key in ['educationFieldId','courseId','qualificationId','occupationId','professionId','workType','minYearlyIncome','maxYearlyIncome']){filters[key]!.text=career[key]?.toString()??'';}}
+      if(career is Map){
+        for(final key in ['educationFieldId','courseId','qualificationId','occupationId','professionId','workType']){filters[key]!.text=career[key]?.toString()??'';}
+        // Stored/sent in rupees; displayed in LPA to match Web's "(LPA)" fields.
+        for(final key in ['minYearlyIncome','maxYearlyIncome']){final rupees=(career[key] as num?);filters[key]!.text=rupees==null?'':(rupees/100000).toString();}
+      }
       final location=values['location'];
       if(location is Map){for(final key in ['countryId','stateId','cityId']){filters[key]!.text=location[key]?.toString()??'';}}
     }catch(_){}
@@ -266,7 +283,7 @@ class _WorkspaceTabState extends State<_WorkspaceTab> {
           const SizedBox(height:10),const Text('Personal preferences',style:TextStyle(fontWeight:FontWeight.w700,color:AppPalette.maroon)),
           Wrap(spacing:8,runSpacing:8,children:[filterField('Preferred gender','preferredGender'),filterField('Marital status','maritalStatus'),filterField('Min height feet','minHeightFeet',numeric:true),filterField('Min height inches','minHeightInches',numeric:true),filterField('Max height feet','maxHeightFeet',numeric:true),filterField('Max height inches','maxHeightInches',numeric:true)]),
           const SizedBox(height:10),const Text('Education & career',style:TextStyle(fontWeight:FontWeight.w700,color:AppPalette.maroon)),
-          Wrap(spacing:8,runSpacing:8,children:[filterField('Education field','educationFieldId'),filterField('Course','courseId'),filterField('Qualification','qualificationId'),filterField('Occupation','occupationId'),filterField('Profession','professionId'),filterField('Education','education'),filterField('Profession text','profession'),filterField('Work type','workType'),filterField('Min yearly income','minYearlyIncome',numeric:true),filterField('Max yearly income','maxYearlyIncome',numeric:true)]),
+          Wrap(spacing:8,runSpacing:8,children:[filterField('Education field','educationFieldId'),filterField('Course','courseId'),filterField('Qualification','qualificationId'),filterField('Work type','occupationId'),filterField('Occupation','professionId'),filterField('Education','education'),filterField('Profession text','profession'),filterField('Work type text','workType'),filterField('Min yearly income (LPA)','minYearlyIncome',numeric:true),filterField('Max yearly income (LPA)','maxYearlyIncome',numeric:true)]),
           TextButton.icon(onPressed:()async{await _loadSavedDiscoverPreferences(force:true);setModalState((){});},icon:const Icon(Icons.refresh),label:const Text('Use saved preferences')),
           const SizedBox(height:10),const Text('Location',style:TextStyle(fontWeight:FontWeight.w700,color:AppPalette.maroon)),
           Wrap(spacing:8,runSpacing:8,children:[filterField('Country','countryId'),filterField('State','stateId'),filterField('City','cityId')]),
@@ -437,28 +454,30 @@ class _WorkspaceTabState extends State<_WorkspaceTab> {
     panel(Column(children:[
 Align(alignment:Alignment.centerLeft,child:Text('Match gender: ${choice.isEmpty?'All members':'${choice} profiles'}',style:const TextStyle(color:AppPalette.secondary))),
       const SizedBox(height:10),
-      DropdownButtonFormField<String>(initialValue:marital,decoration:const InputDecoration(labelText:'Preferred marital status'),items:const [
-        DropdownMenuItem(value:'',child:Text('Any status')),
-        DropdownMenuItem(value:'Never Married',child:Text('Never Married')),
-        DropdownMenuItem(value:'Divorced',child:Text('Divorced')),
-        DropdownMenuItem(value:'Widowed',child:Text('Widowed')),
-        DropdownMenuItem(value:'Awaiting Divorce',child:Text('Awaiting Divorce')),
+      DropdownButtonFormField<String>(initialValue:marital,decoration:const InputDecoration(labelText:'Preferred marital status'),items:[
+        const DropdownMenuItem(value:'',child:Text('Any status')),
+        ...kMaritalStatusOptions.map((v)=>DropdownMenuItem(value:v,child:Text(kMaritalStatusLabels[v]??v))),
       ],onChanged:(x)=>setState(()=>marital=x??'')),
       const SizedBox(height:10),field('Minimum age',a,keyboard:TextInputType.number),field('Maximum age',b,keyboard:TextInputType.number),field('Additional requirements',c,lines:3),
       const Divider(),const Align(alignment:Alignment.centerLeft,child:Text('Height range',style:TextStyle(fontWeight:FontWeight.w700))),
       prefField('Minimum height (feet)','minHeightFeet'),prefField('Minimum height (inches)','minHeightInches'),prefField('Maximum height (feet)','maxHeightFeet'),prefField('Maximum height (inches)','maxHeightInches'),
       const Divider(),const Align(alignment:Alignment.centerLeft,child:Text('Community preferences',style:TextStyle(fontWeight:FontWeight.w700))),
-      prefField('Religion ID','religionId'),prefField('Caste ID','casteId'),prefField('Sub-caste ID','subCasteId'),prefField('Mother tongue','motherTongue'),
+      prefField('Religion','religionId'),prefField('Caste','casteId'),prefField('Sub-caste','subCasteId'),prefField('Mother tongue','motherTongue'),
       const Divider(),const Align(alignment:Alignment.centerLeft,child:Text('Education & career preferences',style:TextStyle(fontWeight:FontWeight.w700))),
-      prefField('Education field ID','educationFieldId'),prefField('Course ID','courseId'),prefField('Qualification ID','qualificationId'),prefField('Occupation ID','occupationId'),prefField('Profession ID','professionId'),prefField('Work type','workType'),prefField('Minimum yearly income','minYearlyIncome'),prefField('Maximum yearly income','maxYearlyIncome'),
+      // Web labels professionId "Occupation" and occupationId "Work Type" —
+      // field keys below are unchanged, only the on-screen labels match Web.
+      prefField('Education Level','educationFieldId'),prefField('Course / Degree','courseId'),prefField('Qualification','qualificationId'),prefField('Work Type','occupationId'),prefField('Occupation','professionId'),prefField('Work type text','workType'),prefField('Minimum yearly income (LPA)','minYearlyIncome'),prefField('Maximum yearly income (LPA)','maxYearlyIncome'),
       const Divider(),const Align(alignment:Alignment.centerLeft,child:Text('Location preferences',style:TextStyle(fontWeight:FontWeight.w700))),
-      prefField('Country ID','countryId'),prefField('State ID','stateId'),prefField('City ID','cityId'),
+      prefField('Country','countryId'),prefField('State','stateId'),prefField('City','cityId'),
       button('Save preferences',()=>run(()async{
         final lo=int.tryParse(a.text),hi=int.tryParse(b.text);
         if(lo!=null&&hi!=null&&lo>hi)throw Exception('Minimum partner age cannot exceed maximum age.');
         if((lo!=null&&lo<18)||(hi!=null&&hi<18))throw Exception('Minimum partner age is 18.');
-        final minIncome=num.tryParse(prefFields['minYearlyIncome']!.text),maxIncome=num.tryParse(prefFields['maxYearlyIncome']!.text);
-        if(minIncome!=null&&maxIncome!=null&&minIncome>maxIncome)throw Exception('Minimum income cannot exceed maximum income.');
+        final minIncomeLpa=num.tryParse(prefFields['minYearlyIncome']!.text),maxIncomeLpa=num.tryParse(prefFields['maxYearlyIncome']!.text);
+        if(minIncomeLpa!=null&&maxIncomeLpa!=null&&minIncomeLpa>maxIncomeLpa)throw Exception('Minimum income cannot exceed maximum income.');
+        // Displayed/typed in LPA to match Web; API stores plain rupees.
+        final minIncome=minIncomeLpa==null?null:(minIncomeLpa*100000).round();
+        final maxIncome=maxIncomeLpa==null?null:(maxIncomeLpa*100000).round();
         for(final key in ['minHeightFeet','maxHeightFeet']){final value=int.tryParse(prefFields[key]!.text);if(value!=null&&(value<4||value>7))throw Exception('Height in feet must be between 4 and 7.');}
         for(final key in ['minHeightInches','maxHeightInches']){final value=int.tryParse(prefFields[key]!.text);if(value!=null&&(value<0||value>11))throw Exception('Height inches must be between 0 and 11.');}
         await widget.api.put('/partner-preferences',body:{

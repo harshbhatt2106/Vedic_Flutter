@@ -27,13 +27,15 @@ class _UserAccountPrivacyScreenState extends State<UserAccountPrivacyScreen> wit
 
 class _AccountSettingsTab extends StatefulWidget{const _AccountSettingsTab({required this.api,required this.onSignOut});final ApiClient api;final Future<void> Function() onSignOut;@override State<_AccountSettingsTab> createState()=>_AccountSettingsTabState();}
 class _AccountSettingsTabState extends State<_AccountSettingsTab>{
-  bool loading=true,busy=false,usernameAvailable=false;int resendCooldown=0;Timer? resendTimer;String? error,notice;String email='',pendingEmail='',verificationId='';
+  bool loading=true,busy=false,usernameAvailable=false;int resendCooldown=0;Timer? resendTimer;String? error,notice;String email='',pendingEmail='',mobile='',verificationId='';
+  String mobileStep='idle';int mobileResendCooldown=0;Timer? mobileResendTimer;String mobileVerificationId='';
   final picker=ImagePicker();final confirmPassword=TextEditingController();
   final first=TextEditingController(),last=TextEditingController(),username=TextEditingController(),newEmail=TextEditingController(),current=TextEditingController(),newPassword=TextEditingController();
+  final newMobile=TextEditingController(),mobilePassword=TextEditingController(),mobileOtp=TextEditingController();
   @override void initState(){super.initState();load();}
-  @override void dispose(){resendTimer?.cancel();for(final c in [first,last,username,newEmail,current,newPassword,confirmPassword]){c.dispose();}
+  @override void dispose(){resendTimer?.cancel();mobileResendTimer?.cancel();for(final c in [first,last,username,newEmail,current,newPassword,confirmPassword,newMobile,mobilePassword,mobileOtp]){c.dispose();}
     super.dispose();}
-  Future<void> load()async{setState(() { loading=true; error=null; });try{final r=await widget.api.get('/account',authenticated:true);final d=r['data'];if(d is Map){first.text=d['firstName']?.toString()??'';last.text=d['lastName']?.toString()??'';username.text=d['userName']?.toString()??'';email=d['email']?.toString()??'';pendingEmail=d['pendingEmail']?.toString()??'';newEmail.text=email;}}catch(e){error=e.toString();}finally{if(mounted)setState(()=>loading=false);}}
+  Future<void> load()async{setState(() { loading=true; error=null; });try{final r=await widget.api.get('/account',authenticated:true);final d=r['data'];if(d is Map){first.text=d['firstName']?.toString()??'';last.text=d['lastName']?.toString()??'';username.text=d['userName']?.toString()??'';email=d['email']?.toString()??'';pendingEmail=d['pendingEmail']?.toString()??'';mobile=d['mobileNumber']?.toString()??'';newEmail.text=email;}}catch(e){error=e.toString();}finally{if(mounted)setState(()=>loading=false);}}
   Future<void> run(Future<void> Function() fn)async{setState(() { busy=true; error=null; notice=null; });try{await fn();}catch(e){if(mounted)setState(()=>error=e.toString().replaceFirst('ApiException: ',''));}finally{if(mounted)setState(()=>busy=false);}}
   Future<void> uploadAccountPhoto() async {
     final file=await picker.pickImage(source:ImageSource.gallery,imageQuality:88);
@@ -54,6 +56,62 @@ class _AccountSettingsTabState extends State<_AccountSettingsTab>{
       if(!mounted){timer.cancel();return;}
       if(resendCooldown<=1){timer.cancel();setState(()=>resendCooldown=0);}
       else{setState(()=>resendCooldown--);}
+    });
+  }
+  void startMobileResendCooldown(){
+    mobileResendTimer?.cancel();setState(()=>mobileResendCooldown=60);
+    mobileResendTimer=Timer.periodic(const Duration(seconds:1),(timer){
+      if(!mounted){timer.cancel();return;}
+      if(mobileResendCooldown<=1){timer.cancel();setState(()=>mobileResendCooldown=0);}
+      else{setState(()=>mobileResendCooldown--);}
+    });
+  }
+  void resetMobile(){
+    mobileResendTimer?.cancel();
+    setState((){mobileStep='idle';mobileVerificationId='';mobileResendCooldown=0;newMobile.clear();mobilePassword.clear();mobileOtp.clear();});
+  }
+  // Mirrors AccountSettingsPage.tsx's 3-step flow exactly: request (password
+  // + new number) -> OTP to the CURRENT number -> OTP to the NEW number.
+  Future<void> requestMobileChange() async {
+    await run(()async{
+      final value=newMobile.text.trim().replaceAll(RegExp(r'\D'),'');
+      if(!RegExp(r'^\d{10}$').hasMatch(value))throw Exception('Enter a valid 10-digit mobile number.');
+      if(mobilePassword.text.isEmpty)throw Exception('Enter your current password to continue.');
+      final r=await widget.api.post('/account/mobile-change',body:{'newMobileNumber':value,'currentPassword':mobilePassword.text},authenticated:true);
+      final d=r['data'];
+      mobileVerificationId=d is Map?d['verificationId']?.toString()??'':'';
+      if(mobileVerificationId.isEmpty)throw Exception('The server did not return a verification ID.');
+      newMobile.text=value;mobileOtp.clear();
+      setState(()=>mobileStep='step2');
+      startMobileResendCooldown();
+    });
+  }
+  Future<void> verifyCurrentMobileOtp() async {
+    await run(()async{
+      final otp=mobileOtp.text.trim();
+      if(otp.length!=6)throw Exception('Enter the 6-digit code sent to your current mobile number.');
+      await widget.api.post('/account/mobile-change/verify-current',body:{'verificationId':mobileVerificationId,'newMobileNumber':newMobile.text.trim(),'otp':otp},authenticated:true);
+      mobileOtp.clear();
+      setState(()=>mobileStep='step3');
+      startMobileResendCooldown();
+    });
+  }
+  Future<void> verifyNewMobileOtp() async {
+    await run(()async{
+      final otp=mobileOtp.text.trim();
+      if(otp.length!=6)throw Exception('Enter the 6-digit code sent to your new mobile number.');
+      await widget.api.post('/account/mobile-change/verify-new',body:{'verificationId':mobileVerificationId,'newMobileNumber':newMobile.text.trim(),'otp':otp},authenticated:true);
+      mobile=newMobile.text.trim();
+      resetMobile();
+      setState(()=>notice='Mobile number updated successfully.');
+    });
+  }
+  Future<void> resendMobileOtp() async {
+    if(mobileResendCooldown>0||mobileVerificationId.isEmpty)return;
+    await run(()async{
+      await widget.api.post('/account/mobile-change/resend',body:{'verificationId':mobileVerificationId,'newMobileNumber':newMobile.text.trim()},authenticated:true);
+      setState(()=>notice='A new code has been sent.');
+      startMobileResendCooldown();
     });
   }
   // Mirrors AccountSettingsPage.xaml.cs's delete flow: request OTP → prompt
@@ -157,6 +215,34 @@ class _AccountSettingsTabState extends State<_AccountSettingsTab>{
         if(session!=null){await SessionStore.instance.update(AuthSession(userId:session.userId,userName:updated,role:session.role,accessToken:session.accessToken,expiresAtUtc:session.expiresAtUtc,refreshToken:session.refreshToken,refreshTokenExpiresAtUtc:session.refreshTokenExpiresAtUtc));}
         setState((){username.text=updated;usernameAvailable=false;notice='Username updated.';});
       })),
+    ])),
+    panel(Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+      const Text('Mobile number',style:TextStyle(fontWeight:FontWeight.w700,color:AppPalette.maroon)),
+      const SizedBox(height:4),
+      if(mobileStep=='idle')...[
+        Text(mobile.isEmpty?'Not added':mobile),
+        const SizedBox(height:8),
+        Align(alignment:Alignment.centerLeft,child:TextButton(onPressed:busy?null:()=>setState((){mobileStep='step1';newMobile.text=mobile;}),child:const Text('Edit'))),
+      ],
+      if(mobileStep=='step1')...[
+        field('New 10-digit mobile number',newMobile,onChanged: (_){}),
+        field('Current password',mobilePassword,secret:true),
+        Row(children:[
+          Expanded(child:action('Send code',requestMobileChange)),
+          const SizedBox(width:8),
+          TextButton(onPressed:resetMobile,child:const Text('Cancel')),
+        ]),
+      ],
+      if(mobileStep=='step2'||mobileStep=='step3')...[
+        Text(mobileStep=='step2'?'Enter the 6-digit code sent to your current mobile number, to confirm it\'s you':'Enter the 6-digit code sent to ${newMobile.text.trim()}'),
+        field('6-digit code',mobileOtp),
+        Row(children:[
+          Expanded(child:action(busy?'Verifying...':'Verify',mobileStep=='step2'?verifyCurrentMobileOtp:verifyNewMobileOtp)),
+          const SizedBox(width:8),
+          TextButton(onPressed:resetMobile,child:const Text('Cancel')),
+        ]),
+        Align(alignment:Alignment.centerLeft,child:TextButton(onPressed:mobileResendCooldown>0?null:resendMobileOtp,child:Text(mobileResendCooldown>0?'Resend (${mobileResendCooldown}s)':'Resend code'))),
+      ],
     ])),
     panel(Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
       const Text('Change email',style:TextStyle(fontWeight:FontWeight.w700,color:AppPalette.maroon)),

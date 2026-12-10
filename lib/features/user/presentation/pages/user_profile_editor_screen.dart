@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import '../../../../app/theme/app_theme.dart';
 import '../../../../core/api/api_client.dart';
+import '../../domain/marital_status.dart';
 
 class UserProfileEditorScreen extends StatefulWidget{
   const UserProfileEditorScreen({super.key,required this.apiClient});final ApiClient apiClient;
@@ -38,7 +39,10 @@ class _UserProfileEditorScreenState extends State<UserProfileEditorScreen>{
     ],()=>saveCommunity()),
     section('Education & career',[
       field('Education','education'),field('Qualification','qualification'),field('Course','course'),field('Occupation','occupation'),field('Profession','profession'),field('Work type','workType'),
-      field('Education field','educationFieldId'),field('Qualification','qualificationId'),field('Course','courseId'),field('Occupation','occupationId'),field('Profession','professionId'),field('Yearly income','yearlyIncome',numeric:true),
+      // Web labels professionId "Occupation" and occupationId "Work Type"
+      // (its own data binding, not a Flutter choice) — field keys below are
+      // unchanged, only the on-screen labels are swapped to match Web.
+      field('Education field','educationFieldId'),field('Qualification','qualificationId'),field('Course','courseId'),field('Work type','occupationId'),field('Occupation','professionId'),field('Yearly income','yearlyIncome',numeric:true),
     ],()=>saveCareer()),
     section('Family information',[
       field('Father name','fatherName'),field('Mother name','motherName'),field('Brothers','brother'),field('Sisters','sister'),field('Married brothers count','marriedBrotherCount',numeric:true),field('Married sisters count','marriedSisterCount',numeric:true),field('Nanaji name','nanajiName'),field('Mosal surname','mosalSurname'),field('Marital status','maritalStatus'),
@@ -65,8 +69,8 @@ class _UserProfileEditorScreenState extends State<UserProfileEditorScreen>{
       if(picked!=null)setState(()=>fields[key]!.text='${picked.year.toString().padLeft(4,'0')}-${picked.month.toString().padLeft(2,'0')}-${picked.day.toString().padLeft(2,'0')}');
     }));
     if(key=='timeOfBirth')return Padding(padding:const EdgeInsets.only(bottom:8),child:TextField(controller:fields[key],readOnly:true,decoration:const InputDecoration(labelText:'Time of birth',filled:true,suffixIcon:Icon(Icons.access_time)),onTap:()async{final picked=await showTimePicker(context:context,initialTime:TimeOfDay.now());if(picked!=null)setState(()=>fields[key]!.text='${picked.hour.toString().padLeft(2,'0')}:${picked.minute.toString().padLeft(2,'0')}');}));
-    const choices=<String,List<String>>{'gender':['Male','Female','Other'],'disabilityStatus':['false','true'],'maritalStatus':['Single','Married','Divorced','Widowed'],'residenceType':['Owned','Rented','Family']};
-    if(choices.containsKey(key)){final values=choices[key]!;final current=val(key);return Padding(padding:const EdgeInsets.only(bottom:8),child:DropdownButtonFormField<String>(initialValue:values.contains(current)?current:null,isExpanded:true,decoration:InputDecoration(labelText:label,filled:true),items:values.map((v)=>DropdownMenuItem(value:v,child:Text(key=='disabilityStatus'?(v=='true'?'Yes':'No'):v))).toList(),onChanged:(v)=>setState(()=>fields[key]!.text=v??'')));}
+    const choices=<String,List<String>>{'gender':['Male','Female','Other'],'disabilityStatus':['false','true'],'maritalStatus':kMaritalStatusOptions,'residenceType':['Owned','Rented','Family','Other']};
+    if(choices.containsKey(key)){final values=choices[key]!;final current=val(key);return Padding(padding:const EdgeInsets.only(bottom:8),child:DropdownButtonFormField<String>(initialValue:values.contains(current)?current:null,isExpanded:true,decoration:InputDecoration(labelText:label,filled:true),items:values.map((v)=>DropdownMenuItem(value:v,child:Text(key=='disabilityStatus'?(v=='true'?'Yes':'No'):kMaritalStatusLabels[v]??v))).toList(),onChanged:(v)=>setState(()=>fields[key]!.text=v??'')));}
     const ids={'religionId','casteId','subCasteId','motherTongueId','qualificationId','educationFieldId','courseId','occupationId','professionId','countryId','stateId','cityId','birthCountryId','birthStateId','birthCityId'};
     if(ids.contains(key))return selectField(label,key);
     const readOnlyNames={'motherTongue','education','qualification','course','occupation','profession'};
