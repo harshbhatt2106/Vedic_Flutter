@@ -80,7 +80,7 @@ class PremiumSelectField<T> extends StatelessWidget {
       final bottomRight = renderObject.localToGlobal(renderObject.size.bottomRight(Offset.zero));
       final mediaQuery = MediaQuery.of(fieldContext);
       final horizontalInsets = mediaQuery.padding.left + mediaQuery.padding.right;
-      final availableWidth = math.max(1.0, mediaQuery.size.width - horizontalInsets - 24);
+      final availableWidth = math.max(1.0, mediaQuery.size.width - horizontalInsets - 24).toDouble();
       final menuWidth = math.min(renderObject.size.width, availableWidth);
       final position = RelativeRect.fromRect(
         Rect.fromPoints(topLeft, bottomRight),
@@ -98,7 +98,7 @@ class PremiumSelectField<T> extends StatelessWidget {
         constraints: BoxConstraints(
           minWidth: menuWidth,
           maxWidth: availableWidth,
-          maxHeight: math.min(340, mediaQuery.size.height * .55),
+          maxHeight: math.min(340.0, mediaQuery.size.height * .55).toDouble(),
         ),
         items: options.map((option) {
           final isSelected = option.value == value;
