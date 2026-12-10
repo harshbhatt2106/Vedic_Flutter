@@ -2,8 +2,40 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:vedicvivah_mobile/features/admin/data/models/admin_mentor_models.dart';
 
 void main() {
-  test('parses country, state and city options', () {
-    final option = AdminLocationOption.fromJson({'id': 12, 'name': 'Gujarat'});
+  test('parses the actual country lookup DTO', () {
+    final option = AdminLocationOption.fromJson({
+      'countryId': 12,
+      'countryName': 'India',
+      'isActive': true,
+    });
+    expect(option.id, 12);
+    expect(option.name, 'India');
+  });
+
+  test('parses the actual state lookup DTO', () {
+    final option = AdminLocationOption.fromJson({
+      'stateId': 24,
+      'countryId': 12,
+      'stateName': 'Gujarat',
+      'isActive': true,
+    });
+    expect(option.id, 24);
+    expect(option.name, 'Gujarat');
+  });
+
+  test('parses the actual city lookup DTO', () {
+    final option = AdminLocationOption.fromJson({
+      'cityId': 360,
+      'stateId': 24,
+      'cityName': 'Vadodara',
+      'isActive': true,
+    });
+    expect(option.id, 360);
+    expect(option.name, 'Vadodara');
+  });
+
+  test('preserves generic option JSON compatibility', () {
+    final option = AdminLocationOption.fromJson({'id': '12', 'name': 'Gujarat'});
     expect(option.id, 12);
     expect(option.name, 'Gujarat');
   });
