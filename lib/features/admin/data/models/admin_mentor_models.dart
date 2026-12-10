@@ -3,9 +3,31 @@ class AdminLocationOption {
   final int id;
   final String name;
 
+  static int? _readId(Map<String, dynamic> json) {
+    for (final key in const ['id', 'countryId', 'stateId', 'cityId']) {
+      final value = json[key];
+      if (value is num) return value.toInt();
+      final parsed = int.tryParse(value?.toString() ?? '');
+      if (parsed != null) return parsed;
+    }
+    return null;
+  }
+
+  static String? _readName(Map<String, dynamic> json) {
+    for (final key in const ['name', 'countryName', 'stateName', 'cityName']) {
+      final value = json[key]?.toString().trim();
+      if (value != null && value.isNotEmpty) return value;
+    }
+    return null;
+  }
+
+  /// Accepts both generic option records and the actual location lookup DTOs:
+  /// CountryDto (countryId/countryName), StateDto (stateId/stateName), and
+  /// CityDto (cityId/cityName). Keeping generic keys first preserves existing
+  /// callers that already use {id, name}.
   factory AdminLocationOption.fromJson(Map<String, dynamic> json) => AdminLocationOption(
-        id: (json['id'] as num?)?.toInt() ?? int.tryParse(json['id']?.toString() ?? '') ?? 0,
-        name: json['name']?.toString() ?? '',
+        id: _readId(json) ?? 0,
+        name: _readName(json) ?? '',
       );
 }
 
