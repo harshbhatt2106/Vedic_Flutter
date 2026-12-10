@@ -68,3 +68,28 @@ These pages remain in scope for regression checks because shared components or n
 Allowed: field presentation, selection overlay presentation, local search presentation, loading/empty/error/disabled visuals and dismissal/keyboard/scroll ergonomics.
 
 Not allowed: API paths or payloads, option sources, identifiers, dependent relationship rules, selected-value mapping, validation, persistence, submission behaviour, navigation, roles or permissions.
+
+## Shared dimension standard
+
+All fields rendered through `PremiumSelectField` now use centralized dimension constants:
+
+| Property | Standard | Compact |
+|---|---:|---:|
+| Minimum field height | 56 logical px | 50 logical px |
+| Horizontal content padding | 15 logical px | 12 logical px |
+| Selected value font | 13 logical px | 12 logical px |
+| Dropdown icon | 21 logical px | 21 logical px |
+| Corner radius | 13 logical px | 13 logical px |
+
+- Standard sizing is the default. Compact sizing remains opt-in and is reserved for genuinely dense layouts.
+- Fields take the width provided by their parent; the shared component does not impose arbitrary fixed widths. Side-by-side rows must continue to use their existing parent `Expanded` / `Flexible` constraints.
+- Anchored option menus cap their width to the safe available viewport width and their height to the smaller of 340 logical px or 55% of viewport height. Long lists continue to use the searchable, scrollable bottom sheet.
+- Error and helper messages may increase the total decorated widget height; the 56 / 50 logical px standard applies to the input field itself, not its supporting text.
+- Existing option lists, selected values, callbacks, cascading handlers, APIs, validation and submission flows are unchanged.
+
+## Dimension standardization change log
+
+- Updated the shared `PremiumSelectField` component rather than replacing individual screen implementations.
+- Added widget coverage for standard/compact minimum heights and a narrow 320 logical px viewport.
+- The inventory above remains the source-call-site inventory: 17 call sites can render 63 potential dropdown fields. The shared component change applies to each of those usages.
+- Physical-device testing at multiple Android display scales remains a separate verification step; automated widget tests have been added but must be executed in a Flutter SDK environment.
