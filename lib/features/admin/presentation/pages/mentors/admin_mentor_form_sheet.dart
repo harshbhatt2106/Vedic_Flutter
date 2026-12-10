@@ -145,6 +145,7 @@ class _AdminMentorFormSheetState extends State<AdminMentorFormSheet> {
       _states = [];
       _cities = [];
       _loadingStates = value != null;
+      _loadingCities = false;
       _formError = null;
     });
     if (value == null) return;
