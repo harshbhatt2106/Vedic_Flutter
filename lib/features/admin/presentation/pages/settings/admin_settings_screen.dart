@@ -226,10 +226,7 @@ class _AdminSettingsScreenState extends State<AdminSettingsScreen> {
         physics: const AlwaysScrollableScrollPhysics(),
         padding: const EdgeInsets.fromLTRB(16, 14, 16, 28),
         children: [
-          const Text('CONFIGURATION', style: TextStyle(fontFamily: 'sans-serif', fontSize: 10, letterSpacing: 1.8, color: AppPalette.gold, fontWeight: FontWeight.w700)),
-          const SizedBox(height: 5),
-          Text('Settings', style: Theme.of(context).textTheme.headlineMedium),
-          const SizedBox(height: 14),
+          const SizedBox(height: 4),
           if (_loading && !_loaded)
             const Padding(padding: EdgeInsets.all(30), child: Center(child: CircularProgressIndicator(color: AppPalette.maroon))),
           if (_error != null)
