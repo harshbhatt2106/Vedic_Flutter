@@ -116,7 +116,13 @@ class PremiumSelectField<T> extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final selectedOption = options.where((item) => item.value == value).firstOrNull;
+    PremiumSelectOption<T>? selectedOption;
+    for (final option in options) {
+      if (option.value == value) {
+        selectedOption = option;
+        break;
+      }
+    }
     final canOpen = _canOpen;
 
     return Builder(
