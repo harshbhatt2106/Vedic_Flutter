@@ -128,10 +128,6 @@ class _AdminPaymentHistoryScreenState extends State<AdminPaymentHistoryScreen> {
             padding: const EdgeInsets.fromLTRB(16, 14, 16, 0),
             sliver: SliverToBoxAdapter(
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                const Text('MONETIZATION', style: TextStyle(fontFamily: 'sans-serif', fontSize: 10, letterSpacing: 1.8, color: AppPalette.gold, fontWeight: FontWeight.w700)),
-                const SizedBox(height: 5),
-                Text('Payment history', style: Theme.of(context).textTheme.headlineMedium),
-                const SizedBox(height: 5),
                 const Text('Every subscription order placed through Razorpay.', style: TextStyle(fontFamily: 'sans-serif', fontSize: 12, color: AppPalette.secondary)),
                 const SizedBox(height: 14),
               ]),
