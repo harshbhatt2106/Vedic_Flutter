@@ -31,6 +31,7 @@ jobs:
       - name: Analyze Dart code
         run: flutter analyze --no-fatal-infos
       - name: Run Flutter tests
+        if: always()
         run: flutter test
       - name: Generate Android runner with the existing app ID
         run: |
@@ -63,7 +64,7 @@ jobs:
           grep -q 'applicationId = "com.vedicvivah.app"' android/app/build.gradle.kts
           grep -q 'package com.vedicvivah.app' android/app/src/main/kotlin/com/vedicvivah/app/MainActivity.kt
       - name: Commit permanent Android runner to the existing branch
-        if: github.event_name == 'push'
+        if: always() && github.event_name == 'push'
         run: |
           git add android
           if ! git diff --cached --quiet; then
@@ -73,6 +74,7 @@ jobs:
             git push origin "HEAD:${GITHUB_REF_NAME}"
           fi
       - name: Build Android debug APK
+        if: always()
         run: flutter build apk --debug
       - name: Upload debug APK
         uses: actions/upload-artifact@v4
