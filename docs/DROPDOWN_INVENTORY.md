@@ -17,10 +17,10 @@ Counts distinguish source call sites from the fields those builders can render. 
 | Page / workflow | Existing implementation | Dropdown fields / call sites | Type |
 |---|---|---:|---|
 | Admin → Members | `_filter()` plus mentor assignment field | 4 filters + 1 assignment; 2 call sites | Standard selection |
-| Admin → Mentor management | Status `DropdownButtonFormField` | 1 field; 1 call site | Standard selection |
+| Admin → Mentor management | Status `PremiumSelectField` | 1 field; 1 call site | Standard selection |
 | Admin → Add/Edit mentor | Reused `_locationDropdown()` for Country, State, City | 3 fields; 1 call site | Cascading selection |
 | Admin → Activity log | Reused `_filter()` for activity type, action, entity type and date range | 4 fields; 1 call site | Standard selection |
-| User → Profile / Biodata editor | Choice dropdown builder for gender, disability status, marital status and residence type; ID-based master-data selector for 15 keys | 19 fields; 2 call sites | Standard + searchable/master-data selection |
+| User → Profile / Biodata editor | `PremiumSelectField` choice builder for gender, disability status, marital status and residence type; ID-based master-data selector for 15 keys | 19 fields; 2 call sites | Standard + searchable/master-data selection |
 | User → Find matches | `filterField()`: 11 ID-backed fields, mother tongue, preferred gender and marital status | 14 fields; 3 call sites | Standard + cascading filters |
 | User → Partner preferences | `prefField()`: 11 ID-backed fields and mother tongue; separate preferred marital-status field | 13 fields; 3 call sites | Standard + cascading preferences |
 | User → Find matches / profile actions | Block profile reason selector | 1 field; 1 call site | Compact selection |
