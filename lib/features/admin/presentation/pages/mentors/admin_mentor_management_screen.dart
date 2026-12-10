@@ -2,6 +2,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import '../../../../../app/theme/app_theme.dart';
 import '../../../../../core/api/api_client.dart';
+import '../../../../../core/widgets/premium_select_field.dart';
 import '../../../data/models/admin_member.dart';
 import '../../../data/models/admin_mentor_models.dart';
 import 'admin_mentor_form_sheet.dart';
@@ -320,10 +321,14 @@ class _AdminMentorManagementScreenState extends State<AdminMentorManagementScree
             const SizedBox(height: 10),
             SizedBox(
               width: double.infinity,
-              child: DropdownButtonFormField<String>(
-                initialValue: _status,
-                decoration: const InputDecoration(labelText: 'Status'),
-                items: const ['All statuses', 'Active', 'Inactive'].map((s) => DropdownMenuItem(value: s, child: Text(s))).toList(),
+              child: PremiumSelectField<String>(
+                label: 'Status',
+                value: _status,
+                options: const [
+                  PremiumSelectOption(value: 'All statuses', label: 'All statuses'),
+                  PremiumSelectOption(value: 'Active', label: 'Active'),
+                  PremiumSelectOption(value: 'Inactive', label: 'Inactive'),
+                ],
                 onChanged: (value) {
                   if (value == null) return;
                   setState(() => _status = value);
