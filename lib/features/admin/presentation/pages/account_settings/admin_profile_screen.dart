@@ -79,10 +79,7 @@ class _AdminProfileScreenState extends State<AdminProfileScreen> {
         physics: const AlwaysScrollableScrollPhysics(),
         padding: const EdgeInsets.fromLTRB(16, 14, 16, 28),
         children: [
-          const Text('ACCOUNT', style: TextStyle(fontFamily: 'sans-serif', fontSize: 10, letterSpacing: 1.8, color: AppPalette.gold, fontWeight: FontWeight.w700)),
-          const SizedBox(height: 5),
-          Text('My profile', style: Theme.of(context).textTheme.headlineMedium),
-          const SizedBox(height: 14),
+          const SizedBox(height: 4),
           if (_loading && _profile == null)
             const Padding(padding: EdgeInsets.all(30), child: Center(child: CircularProgressIndicator(color: AppPalette.maroon))),
           if (!_loading && _error != null)
