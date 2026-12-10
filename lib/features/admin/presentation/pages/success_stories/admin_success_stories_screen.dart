@@ -382,42 +382,116 @@ class _StoryFormSheetState extends State<_StoryFormSheet> {
   }) {
     final query = controller.text.trim();
     final showSuggestions = query.isNotEmpty && selectedUserId == null;
-    final matches = showSuggestions ? source.where((u) => u.label.toLowerCase().contains(query.toLowerCase())).take(8).toList() : const <AdminStoryMemberOption>[];
+    final matches = showSuggestions
+        ? source.where((u) => u.label.toLowerCase().contains(query.toLowerCase())).take(8).toList()
+        : const <AdminStoryMemberOption>[];
 
-    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-      TextField(
-        controller: controller,
-        maxLength: 100,
-        inputFormatters: [FilteringTextInputFormatter.deny(_nameFilter)],
-        decoration: InputDecoration(labelText: label, hintText: 'Search $label by name…'),
-        onChanged: (_) {
-          if (selectedUserId != null) onPick(null);
-          setState(() {});
-        },
-      ),
-      if (showSuggestions)
-        Container(
-          margin: const EdgeInsets.only(top: 4),
-          constraints: const BoxConstraints(maxHeight: 180),
-          child: matches.isEmpty
-              ? Padding(padding: const EdgeInsets.symmetric(vertical: 8), child: Text(emptyText, style: const TextStyle(fontFamily: 'sans-serif', fontSize: 12, color: AppPalette.secondary)))
-              : ListView(
-                  shrinkWrap: true,
-                  children: matches
-                      .map((u) => ListTile(
-                            dense: true,
-                            title: Text(u.label, style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13)),
-                            subtitle: u.mobileNumber.isEmpty ? null : Text(u.mobileNumber, style: const TextStyle(fontSize: 11)),
-                            onTap: () {
-                              controller.text = u.label;
-                              onPick(u);
-                              setState(() {});
-                            },
-                          ))
-                      .toList(),
-                ),
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        TextField(
+          controller: controller,
+          maxLength: 100,
+          inputFormatters: [FilteringTextInputFormatter.deny(_nameFilter)],
+          decoration: InputDecoration(
+            labelText: label,
+            hintText: 'Search $label by name…',
+            prefixIcon: const Icon(Icons.person_search_outlined, color: AppPalette.gold),
+            suffixIcon: controller.text.isEmpty
+                ? null
+                : IconButton(
+                    tooltip: 'Clear name',
+                    onPressed: () {
+                      controller.clear();
+                      if (selectedUserId != null) onPick(null);
+                      setState(() {});
+                    },
+                    icon: const Icon(Icons.close_rounded),
+                  ),
+          ),
+          onChanged: (_) {
+            if (selectedUserId != null) onPick(null);
+            setState(() {});
+          },
         ),
-    ]);
+        if (selectedUserId != null)
+          Padding(
+            padding: const EdgeInsets.only(top: 3, left: 3),
+            child: Row(
+              children: [
+                const Icon(Icons.verified_rounded, size: 14, color: AppPalette.gold),
+                const SizedBox(width: 6),
+                const Text(
+                  'Linked to an existing member profile',
+                  style: TextStyle(fontFamily: 'sans-serif', fontSize: 10, color: AppPalette.secondary),
+                ),
+              ],
+            ),
+          ),
+        if (showSuggestions)
+          Container(
+            margin: const EdgeInsets.only(top: 5),
+            constraints: const BoxConstraints(maxHeight: 190),
+            decoration: BoxDecoration(
+              color: AppPalette.surface,
+              borderRadius: BorderRadius.circular(13),
+              border: Border.all(color: AppPalette.border),
+            ),
+            child: matches.isEmpty
+                ? Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 16, horizontal: 13),
+                    child: Row(
+                      children: [
+                        const Icon(Icons.search_off_rounded, size: 18, color: AppPalette.gold),
+                        const SizedBox(width: 9),
+                        Expanded(
+                          child: Text(
+                            emptyText,
+                            style: const TextStyle(fontFamily: 'sans-serif', fontSize: 11, color: AppPalette.secondary),
+                          ),
+                        ),
+                      ],
+                    ),
+                  )
+                : ListView.separated(
+                    shrinkWrap: true,
+                    padding: const EdgeInsets.symmetric(vertical: 5),
+                    keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+                    itemCount: matches.length,
+                    separatorBuilder: (_, __) => const Divider(height: 1, indent: 13, endIndent: 13, color: AppPalette.border),
+                    itemBuilder: (context, index) {
+                      final member = matches[index];
+                      return ListTile(
+                        dense: true,
+                        leading: const CircleAvatar(
+                          radius: 17,
+                          backgroundColor: AppPalette.champagne,
+                          child: Icon(Icons.person_outline_rounded, size: 18, color: AppPalette.maroon),
+                        ),
+                        title: Text(member.label, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 12, color: AppPalette.ink)),
+                        subtitle: member.mobileNumber.isEmpty
+                            ? null
+                            : Text(member.mobileNumber, style: const TextStyle(fontFamily: 'sans-serif', fontSize: 10, color: AppPalette.secondary)),
+                        trailing: const Icon(Icons.north_west_rounded, size: 16, color: AppPalette.gold),
+                        onTap: () {
+                          controller.text = member.label;
+                          onPick(member);
+                          setState(() {});
+                        },
+                      );
+                    },
+                  ),
+          ),
+        if (query.isNotEmpty && selectedUserId == null && matches.isEmpty)
+          const Padding(
+            padding: EdgeInsets.only(top: 5, left: 3),
+            child: Text(
+              'You can still save this name without linking a member profile.',
+              style: TextStyle(fontFamily: 'sans-serif', fontSize: 10, color: AppPalette.secondary),
+            ),
+          ),
+      ],
+    );
   }
 
   @override
