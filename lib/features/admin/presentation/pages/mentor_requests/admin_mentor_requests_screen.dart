@@ -130,7 +130,7 @@ class _AdminMentorRequestsScreenState extends State<AdminMentorRequestsScreen> {
           const Text('Process requests submitted by mentors and review their direct member counts.', style: TextStyle(fontFamily: 'sans-serif', fontSize: 12, color: AppPalette.secondary)),
           const SizedBox(height: 16),
           _SectionCard(
-            title: 'Mentor requests',
+            title: 'Incoming requests',
             subtitle: 'Requests are listed newest first.',
             child: Column(children: [
               TextField(
