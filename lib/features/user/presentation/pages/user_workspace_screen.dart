@@ -233,36 +233,46 @@ class _WorkspaceTabState extends State<_WorkspaceTab> {
       final value=list.any((x)=>(x['id'] as num?)?.toInt()==current)?current:null;
       final parent=parentKeys[key];
       final parentReady=parent==null||filters[parent]!.text.trim().isNotEmpty;
-      return SizedBox(width:150,child:PremiumSelectField<int>(
+      return PremiumSelectField<int>(
         label:label,value:value,compact:true,enabled:parentReady,
         loading:_loadingDiscoveryOptions.contains(key),errorText:_discoveryOptionErrors[key],
         options:list.map((x)=>PremiumSelectOption<int>(value:(x['id'] as num).toInt(),label:x['name'].toString())).toList(),
         onChanged:parentReady?(v)=>_changeDiscoverFilter(key,v?.toString()):null,
         emptyText:_discoveryOptionErrors[key]??'No $label options are available.',
-      ));
+      );
     }
     if(key=='motherTongue'){
       final list=discoveryOptions[key]??const <Map<String,dynamic>>[];
       final current=filters[key]!.text;
-      return SizedBox(width:150,child:PremiumSelectField<String>(
+      return PremiumSelectField<String>(
         label:label,value:list.any((x)=>x['name']?.toString()==current)?current:null,compact:true,
         loading:_loadingDiscoveryOptions.contains(key),errorText:_discoveryOptionErrors[key],
         options:list.map((x)=>PremiumSelectOption<String>(value:x['name'].toString(),label:x['name'].toString())).toList(),
         onChanged:(v)=>_changeDiscoverFilter(key,v),
         emptyText:_discoveryOptionErrors[key]??'No mother tongue options are available.',
-      ));
+      );
     }
     if(key=='preferredGender'||key=='maritalStatus'){
       final choices=key=='preferredGender'?['Male','Female','Any']:[...kMaritalStatusOptions,'Any'];
       final current=filters[key]!.text;
-      return SizedBox(width:150,child:PremiumSelectField<String>(
+      return PremiumSelectField<String>(
         label:label,value:choices.contains(current)?current:null,compact:true,
         options:choices.map((x)=>PremiumSelectOption<String>(value:x,label:kMaritalStatusLabels[x]??x)).toList(),
         onChanged:(v)=>_changeDiscoverFilter(key,v),
-      ));
+      );
     }
-    return SizedBox(width:150,child:TextField(controller:filters[key],keyboardType:numeric?TextInputType.number:TextInputType.text,decoration:InputDecoration(labelText:label,filled:true,isDense:true)));
+    return TextField(
+      controller:filters[key],
+      keyboardType:numeric?const TextInputType.numberWithOptions(decimal:true):TextInputType.text,
+      decoration:InputDecoration(labelText:label,filled:true,isDense:true,contentPadding:const EdgeInsets.symmetric(horizontal:12,vertical:14)),
+    );
   }
+  Widget filterGrid(List<Widget> fields)=>LayoutBuilder(builder:(context,constraints){
+    const gap=10.0;
+    final columns=constraints.maxWidth>=420?2:1;
+    final width=(constraints.maxWidth-gap*(columns-1))/columns;
+    return Wrap(spacing:gap,runSpacing:12,children:fields.map((field)=>SizedBox(width:width,child:field)).toList());
+  });
   Future<void> _loadSavedDiscoverPreferences({bool force=false})async{
     if(_discoverPreferencesLoaded&&!force)return;
     if(force){for(final controller in [a,b,c,...filters.values]){controller.clear();}selectedFilterHobbyIds.clear();selectedFilterHabitIds.clear();}
@@ -378,20 +388,20 @@ class _WorkspaceTabState extends State<_WorkspaceTab> {
     filterValidationError=null;
     await showModalBottomSheet<void>(context:context,isScrollControlled:true,useSafeArea:true,backgroundColor:AppPalette.background,builder:(ctx)=>StatefulBuilder(builder:(ctx,setModalState){
       _discoverModalSetState=setModalState;
-      return Padding(padding:EdgeInsets.fromLTRB(16,16,16,MediaQuery.of(ctx).viewInsets.bottom+16),child:SizedBox(height:MediaQuery.of(ctx).size.height*.82,child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+      final keyboardInset=MediaQuery.viewInsetsOf(ctx).bottom;\n      final screenHeight=MediaQuery.sizeOf(ctx).height;\n      final sheetHeight=(screenHeight-keyboardInset-32).clamp(300.0,screenHeight*.88).toDouble();\n      return Padding(padding:EdgeInsets.fromLTRB(16,16,16,keyboardInset+16),child:SizedBox(height:sheetHeight,child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
         Row(children:[const Expanded(child:Text('Filter matches',style:TextStyle(fontSize:20,fontWeight:FontWeight.w700,color:AppPalette.darkMaroon))),IconButton(onPressed:()=>Navigator.pop(ctx),icon:const Icon(Icons.close,color:AppPalette.darkMaroon))]),
         Expanded(child:SingleChildScrollView(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
           field('Name or keyword',a),
           Row(children:[Expanded(child:field('Minimum age',b,keyboard:TextInputType.number)),const SizedBox(width:8),Expanded(child:field('Maximum age',c,keyboard:TextInputType.number))]),
           const Text('Religion & community',style:TextStyle(fontWeight:FontWeight.w700,color:AppPalette.maroon)),
-          Wrap(spacing:8,runSpacing:8,children:[filterField('Religion','religionId'),filterField('Caste','casteId'),filterField('Sub-caste','subCasteId'),filterField('Mother tongue','motherTongue')]),
+          filterGrid([filterField('Religion','religionId'),filterField('Caste','casteId'),filterField('Sub-caste','subCasteId'),filterField('Mother tongue','motherTongue')]),
           const SizedBox(height:10),const Text('Personal preferences',style:TextStyle(fontWeight:FontWeight.w700,color:AppPalette.maroon)),
-          Wrap(spacing:8,runSpacing:8,children:[filterField('Preferred gender','preferredGender'),filterField('Marital status','maritalStatus'),filterField('Min height feet','minHeightFeet',numeric:true),filterField('Min height inches','minHeightInches',numeric:true),filterField('Max height feet','maxHeightFeet',numeric:true),filterField('Max height inches','maxHeightInches',numeric:true)]),
+          filterGrid([filterField('Preferred gender','preferredGender'),filterField('Marital status','maritalStatus'),filterField('Min height feet','minHeightFeet',numeric:true),filterField('Min height inches','minHeightInches',numeric:true),filterField('Max height feet','maxHeightFeet',numeric:true),filterField('Max height inches','maxHeightInches',numeric:true)]),
           const SizedBox(height:10),const Text('Education & career',style:TextStyle(fontWeight:FontWeight.w700,color:AppPalette.maroon)),
-          Wrap(spacing:8,runSpacing:8,children:[filterField('Education field','educationFieldId'),filterField('Course','courseId'),filterField('Qualification','qualificationId'),filterField('Work type','occupationId'),filterField('Occupation','professionId'),filterField('Education','education'),filterField('Profession text','profession'),filterField('Work type text','workType'),filterField('Min yearly income (LPA)','minYearlyIncome',numeric:true),filterField('Max yearly income (LPA)','maxYearlyIncome',numeric:true)]),
+          filterGrid([filterField('Education field','educationFieldId'),filterField('Course','courseId'),filterField('Qualification','qualificationId'),filterField('Work type','occupationId'),filterField('Occupation','professionId'),filterField('Education','education'),filterField('Profession text','profession'),filterField('Work type text','workType'),filterField('Min yearly income (LPA)','minYearlyIncome',numeric:true),filterField('Max yearly income (LPA)','maxYearlyIncome',numeric:true)]),
           TextButton.icon(onPressed:()async{await _loadSavedDiscoverPreferences(force:true);setModalState((){});},icon:const Icon(Icons.refresh,color:Color(0xFFB68A55)),label:const Text('Use saved preferences')),
           const SizedBox(height:10),const Text('Location',style:TextStyle(fontWeight:FontWeight.w700,color:AppPalette.maroon)),
-          Wrap(spacing:8,runSpacing:8,children:[filterField('Country','countryId'),filterField('State','stateId'),filterField('City','cityId')]),
+          filterGrid([filterField('Country','countryId'),filterField('State','stateId'),filterField('City','cityId')]),
           const SizedBox(height:10),const Text('Hobbies & habits',style:TextStyle(fontWeight:FontWeight.w700,color:AppPalette.maroon)),
           lifestyleChips('Hobbies',discoveryOptions['hobbyIds']??const [],selectedFilterHobbyIds,loading:_loadingDiscoveryOptions.contains('hobbyIds')),
           lifestyleChips('Habits',discoveryOptions['habitIds']??const [],selectedFilterHabitIds,loading:_loadingDiscoveryOptions.contains('habitIds')),
