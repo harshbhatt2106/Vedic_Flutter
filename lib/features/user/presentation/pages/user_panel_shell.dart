@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../../../core/widgets/brand_app_bar.dart';
 import '../../../../app/theme/app_theme.dart';
 import '../../../../app/theme/app_icons.dart';
 import '../../../../core/api/api_client.dart';
@@ -254,7 +255,7 @@ class _MandatoryPrivacyGateState extends State<_MandatoryPrivacyGate>{
   }
   @override Widget build(BuildContext context)=>PopScope(canPop:false,child:Scaffold(
     backgroundColor:AppPalette.background,
-    appBar:AppBar(title:const Text('Review required policies'),automaticallyImplyLeading:false,backgroundColor:AppPalette.background),
+    appBar:BrandAppBar(title:'Review Required Policies',automaticallyImplyLeading:false),
     body:SafeArea(child:Column(children:[
       Padding(padding:const EdgeInsets.fromLTRB(14,14,14,0),child:Row(children:[const Icon(Icons.info_outline,size:16,color:AppPalette.gold),const SizedBox(width:8),const Expanded(child:Text('Please read all required policies to the end before accepting.',style:TextStyle(color:AppPalette.secondary,fontSize:12)))])),
       Expanded(child:NotificationListener<ScrollNotification>(onNotification:(n){checkBottom();return false;},child:ListView(controller:controller,padding:const EdgeInsets.all(14),children:widget.policies.asMap().entries.map((entry)=>AdminFadeIn(delay:Duration(milliseconds:30*entry.key),child:Container(margin:const EdgeInsets.only(bottom:12),decoration:BoxDecoration(color:AppPalette.surface,borderRadius:BorderRadius.circular(16),border:Border.all(color:AppPalette.border),boxShadow:[BoxShadow(color:AppPalette.darkMaroon.withValues(alpha:.04),blurRadius:8,offset:const Offset(0,3))]),child:Padding(padding:const EdgeInsets.all(14),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Text(entry.value['title']?.toString()??'Policy',style:const TextStyle(fontWeight:FontWeight.w700,color:AppPalette.darkMaroon,fontSize:18)),const SizedBox(height:8),Text(entry.value['details']?.toString()??'')]))))).toList()))),
