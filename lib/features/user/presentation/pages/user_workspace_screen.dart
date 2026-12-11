@@ -416,7 +416,10 @@ class _WorkspaceTabState extends State<_WorkspaceTab> {
       OutlinedButton.icon(onPressed:working?null:openDiscoverFilters,icon:const Icon(Icons.tune,size:16,color:Color(0xFF8B6A9A)),label:Text(activeDiscoverFilterCount==0?'Filters':'Filters ($activeDiscoverFilterCount)')),
     ])),
     if(items.isEmpty)panel(Column(children:[const Icon(Icons.search_off_rounded,size:36,color:AppPalette.gold),const SizedBox(height:8),const Text('No profiles found. Complete your profile and try again.',textAlign:TextAlign.center)])),
-    if(items.isNotEmpty)Padding(padding:const EdgeInsets.only(bottom:8),child:Text('$totalCount verified ${totalCount==1?'profile':'profiles'} found',style:const TextStyle(color:AppPalette.secondary,fontSize:12))),
+    // Matches PartnerPreferencesPage.tsx's results heading exactly ("X profiles"),
+    // the live /preferences page — not the unused DiscoverPage.tsx, whose
+    // "X verified profiles found" copy doesn't actually ship.
+    if(items.isNotEmpty)Padding(padding:const EdgeInsets.only(bottom:8),child:Text('$totalCount ${totalCount==1?'profile':'profiles'} · verified by VedicVivah',style:const TextStyle(color:AppPalette.secondary,fontSize:12))),
     if(totalPages>1)Padding(padding:const EdgeInsets.only(bottom:10),child:Row(mainAxisAlignment:MainAxisAlignment.spaceBetween,children:[
       OutlinedButton(onPressed:working||discoverPage<=1?null:(){discoverPage--;load();},child:const Text('Previous')),
       Text('Page $discoverPage of $totalPages',style:const TextStyle(color:AppPalette.secondary)),
