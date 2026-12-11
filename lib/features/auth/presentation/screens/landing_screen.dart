@@ -45,7 +45,7 @@ class LandingScreen extends StatelessWidget {
             const SliverToBoxAdapter(child: _HowItWorksSection()),
             const SliverToBoxAdapter(child: _FeaturesSection()),
             const SliverToBoxAdapter(child: _PrivacySection()),
-            SliverToBoxAdapter(child: _ClosingSection(onBegin: () => _openRegistration(context))),
+            SliverToBoxAdapter(child: _ClosingSection(onBegin: () => _openLogin(context))),
             SliverToBoxAdapter(child: _LandingFooter(onSignIn: () => _openLogin(context))),
           ],
         ),
