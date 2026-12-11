@@ -52,7 +52,7 @@ class _UserWorkspaceScreenState extends State<UserWorkspaceScreen> with SingleTi
     appBar:BrandAppBar(
       title:const ['Find Matches','My Profile','Photos','Partner Preferences','Messages','Support','Membership','Reference Contacts','Mentor'][tabs.index],
       leading:IconButton(tooltip:'Open navigation menu',onPressed:widget.onOpenMenu,icon:const Icon(Icons.menu_rounded)),
-      bottom:TabBar(controller:tabs,isScrollable:true,labelColor:AppPalette.surface,unselectedLabelColor:AppPalette.champagne,indicatorColor:AppPalette.gold,
+      bottom:tabs.index==7?null:TabBar(controller:tabs,isScrollable:true,labelColor:AppPalette.surface,unselectedLabelColor:AppPalette.champagne,indicatorColor:AppPalette.gold,
         tabs:const [Tab(text:'Find matches'),Tab(text:'Profile'),Tab(text:'Photos'),Tab(text:'Preferences'),Tab(text:'Messages'),Tab(text:'Support'),Tab(text:'Plans'),Tab(text:'References'),Tab(text:'Mentor')]),
     ),
     body:TabBarView(controller:tabs,children:[
