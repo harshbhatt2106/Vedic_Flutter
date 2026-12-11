@@ -3,7 +3,7 @@ import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import '../../../../../core/widgets/brand_app_bar.dart';
 import '../../../../../app/theme/app_theme.dart';
-import '../widgets/user_design_system.dart';
+import '../../widgets/user_design_system.dart';
 import '../../../../../app/theme/app_icons.dart';
 import '../../../../../core/api/api_client.dart';
 import '../../../../admin/presentation/widgets/admin_motion.dart';
