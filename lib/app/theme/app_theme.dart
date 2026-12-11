@@ -32,6 +32,7 @@ class AppTheme {
         foregroundColor: AppPalette.surface,
         elevation: 0,
         scrolledUnderElevation: 0,
+        systemOverlayStyle: SystemUiOverlayStyle.light,
         centerTitle: false,
         toolbarHeight: 64,
         iconTheme: IconThemeData(color: AppPalette.surface, size: 22),
