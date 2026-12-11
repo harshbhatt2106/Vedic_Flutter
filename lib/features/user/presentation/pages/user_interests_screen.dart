@@ -124,7 +124,7 @@ class _UserInterestsScreenState extends State<UserInterestsScreen> with SingleTi
           labelColor: AppPalette.surface,
           unselectedLabelColor: AppPalette.champagne,
           indicatorColor: AppPalette.gold,
-          tabs: [Tab(text: _received.isEmpty?'Received':'Received (\${_received.where((e)=>_read(e,['status'])=='Pending').length} new)'), Tab(text: 'Sent (\${_sent.length})')],
+          tabs: [Tab(text: _received.isEmpty?'Received':'Received (${_received.where((e)=>_read(e,['status'])=='Pending').length} new)'), Tab(text: 'Sent (${_sent.length})')],
         ),
         actions: [IconButton(tooltip: 'Refresh', onPressed: _loading || _working ? null : _load, icon: const Icon(AppIcons.refresh))],
       ),
