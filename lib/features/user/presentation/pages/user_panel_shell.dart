@@ -87,7 +87,7 @@ class _UserPanelShellState extends State<UserPanelShell> {
           gradient: selected ? const LinearGradient(colors: [AppPalette.gold, AppPalette.champagne]) : null,
           color: selected ? null : AppPalette.champagne.withValues(alpha: .35),
         ),
-        child: Icon(icon, size: 17, color: selected ? AppPalette.darkMaroon : AppPalette.secondary),
+        child: Icon(icon, size: 17, color: !enabled ? AppPalette.secondary.withValues(alpha: .42) : selected ? AppPalette.darkMaroon : AppPalette.secondary),
       ),
       title: Text(title, style: TextStyle(
         color: !enabled ? AppPalette.secondary.withValues(alpha: .55) : selected ? AppPalette.darkMaroon : AppPalette.ink,
