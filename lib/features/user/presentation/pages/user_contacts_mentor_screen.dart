@@ -80,7 +80,18 @@ class _UserReferencesScreenState extends State<UserReferencesScreen>{
       emptyText:'No cities are available for this state.',
     ),
   ]);
-  Future<void> save()async{final cityId=selectedCityId??int.tryParse(city.text.trim());if(name.text.trim().isEmpty||phone.text.trim().length<7||phone.text.trim().length>15||cityId==null||relation.text.trim().isEmpty){setState(()=>error='Enter a name, valid phone number, country, state, city and relationship.');return;}if(editingId==null&&refs.length>=3){setState(()=>error='You can add a maximum of 3 reference contacts.');return;}setState(()=>busy=true);try{final body={'name':name.text.trim(),'phoneNumber':phone.text.trim(),'cityId':cityId,'relationshipWithUser':relation.text.trim()};if(editingId==null){await widget.apiClient.post('/user-references',body:body,authenticated:true);}else{await widget.apiClient.put('/user-references/$editingId',body:body,authenticated:true);}name.clear();phone.clear();city.clear();relation.clear();editingId=null;selectedCountryId=null;selectedStateId=null;selectedCityId=null;states=[];cities=[];await load();}catch(e){setState(()=>error=e.toString());}finally{if(mounted)setState((){busy=false;_statesLoading=false;_citiesLoading=false;});}}
+  // Mirrors CompleteProfilePage.tsx's handleAddReference validation exactly:
+  // relationship, name and a 10-digit phone number are required, then
+  // country/state/city, then the 3-contact cap.
+  Future<void> save()async{
+    final cityId=selectedCityId??int.tryParse(city.text.trim());
+    if(relation.text.trim().isEmpty){setState(()=>error='Please select the relationship.');return;}
+    if(name.text.trim().isEmpty){setState(()=>error='Please enter the relative name.');return;}
+    if(phone.text.trim().isEmpty){setState(()=>error='Please enter the relative contact number.');return;}
+    if(!RegExp(r'^\d{10}$').hasMatch(phone.text.trim())){setState(()=>error='Phone number must be exactly 10 digits.');return;}
+    if(selectedCountryId==null||selectedStateId==null||cityId==null){setState(()=>error='Please select country, state and city.');return;}
+    if(editingId==null&&refs.length>=3){setState(()=>error='You can add a maximum of 3 relative contacts.');return;}
+    setState(()=>busy=true);try{final body={'name':name.text.trim(),'phoneNumber':phone.text.trim(),'cityId':cityId,'relationshipWithUser':relation.text.trim()};if(editingId==null){await widget.apiClient.post('/user-references',body:body,authenticated:true);}else{await widget.apiClient.put('/user-references/$editingId',body:body,authenticated:true);}name.clear();phone.clear();city.clear();relation.clear();editingId=null;selectedCountryId=null;selectedStateId=null;selectedCityId=null;states=[];cities=[];await load();}catch(e){setState(()=>error=e.toString());}finally{if(mounted)setState((){busy=false;_statesLoading=false;_citiesLoading=false;});}}
   Future<void> edit(Map<String,dynamic> item)async{
     final cityId=(item['cityId'] as num?)?.toInt();
     ++_stateRequestToken;++_cityRequestToken;
@@ -110,6 +121,10 @@ class _UserReferencesScreenState extends State<UserReferencesScreen>{
   void clearForm(){++_stateRequestToken;++_cityRequestToken;setState(() { editingId=null;selectedCountryId=null;selectedStateId=null;selectedCityId=null;states=[];cities=[];_statesLoading=false;_citiesLoading=false; });name.clear();phone.clear();city.clear();relation.clear();}
   Future<void> remove(String id)async{final yes=await showDialog<bool>(context:context,builder:(ctx)=>AlertDialog(title:const Text('Delete reference?'),content:const Text('This reference contact will be removed.'),actions:[TextButton(onPressed:()=>Navigator.pop(ctx,false),child:const Text('Cancel')),FilledButton(onPressed:()=>Navigator.pop(ctx,true),child:const Text('Delete'))]));if(yes!=true)return;try{await widget.apiClient.delete('/user-references/$id',authenticated:true);await load();}catch(e){setState(()=>error=e.toString());}}
   Widget field(String label,TextEditingController c,{TextInputType? keyboard})=>Padding(padding:const EdgeInsets.only(bottom:8),child:TextField(controller:c,keyboardType:keyboard,decoration:InputDecoration(labelText:label,filled:true)));
+  Widget phoneField()=>Padding(padding:const EdgeInsets.only(bottom:8),child:TextField(controller:phone,keyboardType:TextInputType.phone,maxLength:10,decoration:const InputDecoration(labelText:'Phone number',filled:true,counterText:''),onChanged:(value){
+    final digits=value.replaceAll(RegExp(r'\D'),'');
+    if(digits!=value)phone.value=TextEditingValue(text:digits.length>10?digits.substring(0,10):digits,selection:TextSelection.collapsed(offset:digits.length.clamp(0,10).toInt()));
+  }));
   Widget _panel(Widget c,{int delay=0})=>AdminFadeIn(delay:Duration(milliseconds:delay),child:Container(margin:const EdgeInsets.only(bottom:12),decoration:BoxDecoration(color:AppPalette.surface,borderRadius:BorderRadius.circular(16),border:Border.all(color:AppPalette.border),boxShadow:[BoxShadow(color:AppPalette.darkMaroon.withValues(alpha:.04),blurRadius:8,offset:const Offset(0,3))]),child:Padding(padding:const EdgeInsets.all(14),child:c)));
   @override Widget build(BuildContext context){
     if(loading)return ListView(padding:const EdgeInsets.all(14),children:const [AdminShimmer(height:30,width:200,borderRadius:8),SizedBox(height:16),AdminShimmer(height:280,borderRadius:16),SizedBox(height:12),AdminShimmer(height:80,borderRadius:16)]);
@@ -122,7 +137,7 @@ class _UserReferencesScreenState extends State<UserReferencesScreen>{
     _panel(Column(children:[
       Row(children:[Icon(editingId==null?Icons.person_add_alt_1_outlined:Icons.edit_outlined,size:17,color:AppPalette.maroon),const SizedBox(width:8),Text(editingId==null?'Add a reference contact':'Edit reference contact',style:const TextStyle(fontWeight:FontWeight.w700,color:AppPalette.darkMaroon))]),
       const SizedBox(height:10),
-      field('Full name',name),field('Phone number',phone,keyboard:TextInputType.phone),locationSelectors(),field('Relationship with you',relation),
+      field('Full name',name),phoneField(),locationSelectors(),field('Relationship with you',relation),
       SizedBox(width:double.infinity,child:FilledButton(onPressed:busy||(editingId==null&&refs.length>=3)?null:save,child:Text(busy?'Please wait...':editingId==null?'Add reference':'Update reference'))),
       if(editingId!=null)TextButton(onPressed:busy?null:clearForm,child:const Text('Cancel editing')),
     ])),
