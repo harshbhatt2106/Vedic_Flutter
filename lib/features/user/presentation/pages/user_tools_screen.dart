@@ -169,6 +169,7 @@ class _UserToolsScreenState extends State<UserToolsScreen> {
       backgroundColor: AppPalette.background,
       appBar: BrandAppBar(
         title: _title,
+        icon: _emptyIcon,
         leading: IconButton(tooltip: 'Open navigation menu', onPressed: widget.onOpenMenu, icon: const Icon(Icons.menu_rounded,color:AppPalette.surface)),
         actions: [
           if (widget.kind == UserToolKind.notifications && unread > 0)

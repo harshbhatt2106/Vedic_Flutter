@@ -7,6 +7,7 @@ import '../../app/theme/app_theme.dart';
 class BrandAppBar extends AppBar {
   BrandAppBar({
     required String title,
+    IconData icon = Icons.favorite_rounded,
     Widget? leading,
     List<Widget>? actions,
     PreferredSizeWidget? bottom,
@@ -56,14 +57,7 @@ class BrandAppBar extends AppBar {
                   color: AppPalette.champagne.withValues(alpha: .16),
                   border: Border.all(color: AppPalette.gold, width: 1.1),
                 ),
-                child: const Text(
-                  'V',
-                  style: TextStyle(
-                    color: AppPalette.gold,
-                    fontSize: 15,
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
+                child: Icon(icon, color: AppPalette.gold, size: 17),
               ),
               const SizedBox(width: 10),
               Expanded(

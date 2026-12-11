@@ -4,6 +4,7 @@ import '../../../../app/theme/app_icons.dart';
 import '../../../../core/api/api_client.dart';
 import '../../domain/marital_status.dart';
 import '../../../../core/widgets/premium_select_field.dart';
+import '../../../../core/widgets/top_toast.dart';
 import '../../../admin/presentation/widgets/admin_motion.dart';
 import '../widgets/user_design_system.dart';
 
@@ -12,7 +13,7 @@ class UserProfileEditorScreen extends StatefulWidget{
   @override State<UserProfileEditorScreen> createState()=>_UserProfileEditorScreenState();
 }
 class _UserProfileEditorScreenState extends State<UserProfileEditorScreen>{
-  bool loading=true,busy=false;String? error,notice;Map<String,dynamic> profile={};
+  bool loading=true,busy=false;String? error;Map<String,dynamic> profile={};
   int photoCount=0,referenceCount=0;
   final Set<int> selectedHobbyIds={},selectedHabitIds={};
   final Map<String,List<Map<String,dynamic>>> options={};
@@ -68,7 +69,6 @@ class _UserProfileEditorScreenState extends State<UserProfileEditorScreen>{
     const SizedBox(height:12),_completionHeader(),
     const SizedBox(height:14),
     if(error!=null)_banner(error!,AppPalette.error,Icons.error_outline),
-    if(notice!=null)_banner(notice!,AppPalette.maroon,Icons.check_circle_outline),
     section('Personal information',Icons.badge_outlined,_sectionComplete(['firstName','dateOfBirth','gender']),0,[
       field('First name','firstName'),field('Last name','lastName'),field('Date of birth','dateOfBirth'),field('Gender','gender'),field('Time of birth','timeOfBirth'),
       field('Birth country','birthCountryId',numeric:true),field('Birth state','birthStateId',numeric:true),field('Birth city','birthCityId',numeric:true),
@@ -280,14 +280,20 @@ class _UserProfileEditorScreenState extends State<UserProfileEditorScreen>{
       ]),
     ),
   );
-  Future<void> load()async{setState(() { loading=true; error=null; });try{final r=await widget.apiClient.get('/user-profile',authenticated:true);final d=r['data'];if(d is Map){profile=Map<String,dynamic>.from(d);for(final k in keys){fields[k]!.text=profile[k]?.toString()??'';}if(fields['dateOfBirth']!.text.startsWith('0001-'))fields['dateOfBirth']!.clear();
+  Future<void> load()async{setState(() { loading=true; error=null; });await _fetchProfile();if(mounted)setState(()=>loading=false);}
+  // After saving a single section there is no need to show the full-page
+  // skeleton again (the user is still looking at the form they just saved) -
+  // this refetches the same data as load() but keeps the current screen
+  // visible throughout, so only the success toast is noticeable.
+  Future<void> _refreshAfterSave()async{await _fetchProfile();if(mounted)setState((){});}
+  Future<void> _fetchProfile()async{try{final r=await widget.apiClient.get('/user-profile',authenticated:true);final d=r['data'];if(d is Map){profile=Map<String,dynamic>.from(d);for(final k in keys){fields[k]!.text=profile[k]?.toString()??'';}if(fields['dateOfBirth']!.text.startsWith('0001-'))fields['dateOfBirth']!.clear();
     selectedHobbyIds.clear();selectedHabitIds.clear();
     final hobbies=profile['hobbies'];if(hobbies is List)selectedHobbyIds.addAll(hobbies.whereType<Map>().map((x)=>(x['id'] as num?)?.toInt()).whereType<int>());
     final habits=profile['habits'];if(habits is List)selectedHabitIds.addAll(habits.whereType<Map>().map((x)=>(x['id'] as num?)?.toInt()).whereType<int>());
     await loadMasterData();
     try{final pr=await widget.apiClient.get('/user-profile/photos',authenticated:true);final pd=pr['data'];photoCount=pd is List?pd.length:0;}catch(_){photoCount=0;}
     try{final rr=await widget.apiClient.get('/user-references',authenticated:true);final rd=rr['data'];referenceCount=rd is List?rd.length:0;}catch(_){referenceCount=0;}
-    }}catch(e){error=e.toString();}finally{if(mounted)setState(()=>loading=false);}}
+    }}catch(e){error=e.toString();}}
   Future<void> loadMasterData()async{
     final base=<String,String>{
       'religionId':'/reference-data/religions','motherTongueId':'/reference-data/mother-tongues',
@@ -311,7 +317,7 @@ class _UserProfileEditorScreenState extends State<UserProfileEditorScreen>{
     await fetchOptions('hobbyIds','/reference-data/hobbies');
     await fetchOptions('habitIds','/reference-data/habits');
   }
-  Future<void> run(Future<void> Function() fn)async{setState(() { busy=true; error=null; notice=null; });try{await fn();if(mounted)setState(()=>notice='Changes saved successfully.');await load();}catch(e){if(mounted)setState(()=>error=e.toString());}finally{if(mounted)setState(()=>busy=false);}}
+  Future<void> run(Future<void> Function() fn)async{setState(() { busy=true; error=null; });try{await fn();if(mounted)showTopToast(context,'Changes saved successfully.');await _refreshAfterSave();}catch(e){if(mounted)setState(()=>error=e.toString());}finally{if(mounted)setState(()=>busy=false);}}
   Future<void> savePersonal()async{
     final dob=DateTime.tryParse(val('dateOfBirth'));final now=DateTime.now();
     final minDate=DateTime(now.year-18,now.month,now.day);

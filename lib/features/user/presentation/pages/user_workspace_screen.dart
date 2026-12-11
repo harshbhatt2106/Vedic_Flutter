@@ -30,13 +30,13 @@ class UserWorkspaceScreen extends StatefulWidget {
 }
 class _UserWorkspaceScreenState extends State<UserWorkspaceScreen> with SingleTickerProviderStateMixin {
   late final TabController tabs;
-  @override void initState(){super.initState();final initial=widget.approvalRestricted?1:widget.initialTab.clamp(0,8).toInt();tabs=TabController(length:9,initialIndex:initial,vsync:this)..addListener(_handleTabChange);}
-  void _handleTabChange(){if(tabs.indexIsChanging)return;if(mounted)setState((){});widget.onWorkspaceTabChanged?.call(tabs.index);if(tabs.index==6)widget.onSubscriptionCheck?.call();}
-  @override void didUpdateWidget(covariant UserWorkspaceScreen oldWidget){super.didUpdateWidget(oldWidget);if(widget.approvalRestricted&&tabs.index!=1){tabs.animateTo(1);}else if(oldWidget.initialTab!=widget.initialTab&&!widget.approvalRestricted){tabs.animateTo(widget.initialTab.clamp(0,8).toInt());}}
+  @override void initState(){super.initState();final initial=widget.approvalRestricted?1:widget.initialTab.clamp(0,7).toInt();tabs=TabController(length:8,initialIndex:initial,vsync:this)..addListener(_handleTabChange);}
+  void _handleTabChange(){if(tabs.indexIsChanging)return;if(mounted)setState((){});widget.onWorkspaceTabChanged?.call(tabs.index);if(tabs.index==5)widget.onSubscriptionCheck?.call();}
+  @override void didUpdateWidget(covariant UserWorkspaceScreen oldWidget){super.didUpdateWidget(oldWidget);if(widget.approvalRestricted&&tabs.index!=1){tabs.animateTo(1);}else if(oldWidget.initialTab!=widget.initialTab&&!widget.approvalRestricted){tabs.animateTo(widget.initialTab.clamp(0,7).toInt());}}
   @override void dispose(){tabs.removeListener(_handleTabChange);tabs.dispose();super.dispose();}
   Widget _tab(String kind,Widget child){
-    final blocked=(widget.subscriptionExpired&&const {'discover','preferences','messages','mentor'}.contains(kind))||
-      (widget.approvalRestricted&&const {'discover','preferences','messages','plans','mentor'}.contains(kind));
+    final blocked=(widget.subscriptionExpired&&const {'discover','messages','mentor'}.contains(kind))||
+      (widget.approvalRestricted&&const {'discover','messages','plans','mentor'}.contains(kind));
     if(!blocked)return child;
     final expired=widget.subscriptionExpired;
     return Center(child:Padding(padding:const EdgeInsets.all(24),child:Column(mainAxisSize:MainAxisSize.min,children:[
@@ -50,7 +50,8 @@ class _UserWorkspaceScreenState extends State<UserWorkspaceScreen> with SingleTi
   @override Widget build(BuildContext context)=>Scaffold(
     backgroundColor:AppPalette.background,
     appBar:BrandAppBar(
-      title:const ['Find Matches','My Profile','Photos','Partner Preferences','Messages','Support','Membership','Reference Contacts','Mentor'][tabs.index],
+      title:const ['Find Matches','My Profile','Photos','Messages','Support','Membership','Reference Contacts','Mentor'][tabs.index],
+      icon:const [Icons.search_rounded,Icons.person_outline_rounded,Icons.photo_library_outlined,Icons.chat_bubble_outline_rounded,Icons.support_agent_outlined,Icons.workspace_premium_outlined,Icons.contacts_outlined,Icons.support_agent_rounded][tabs.index],
       leading:IconButton(tooltip:'Open navigation menu',onPressed:widget.onOpenMenu,icon:const Icon(Icons.menu_rounded,color:AppPalette.surface)),
 
     ),
@@ -58,7 +59,6 @@ class _UserWorkspaceScreenState extends State<UserWorkspaceScreen> with SingleTi
       _tab('discover',_WorkspaceTab(api:widget.apiClient,kind:'discover')),
       UserProfileEditorScreen(apiClient:widget.apiClient),
       UserPhotosScreen(apiClient:widget.apiClient),
-      _tab('preferences',_WorkspaceTab(api:widget.apiClient,kind:'preferences')),
       _tab('messages',_WorkspaceTab(api:widget.apiClient,kind:'messages')),
       _WorkspaceTab(api:widget.apiClient,kind:'support'),
       _tab('plans',_WorkspaceTab(api:widget.apiClient,kind:'plans')),
@@ -959,7 +959,50 @@ class _ConversationSheetState extends State<_ConversationSheet>{
   }
   Future<void> deleteMessage(String messageId)async{try{await widget.api.delete('/conversations/$id/messages/$messageId',authenticated:true);await load();}catch(e){if(mounted)setState(()=>error=e.toString());}}
   bool isOwnMessage(Map<String,dynamic> message)=>message['senderUserId']?.toString()==SessionStore.instance.current?.userId;
-  @override Widget build(BuildContext context)=>SafeArea(child:SizedBox(height:MediaQuery.of(context).size.height*.8,child:Column(children:[
+  String _bubbleTime(dynamic raw){final d=DateTime.tryParse(raw?.toString()??'')?.toLocal();if(d==null)return '';final h=d.hour%12==0?12:d.hour%12;return '$h:${d.minute.toString().padLeft(2,'0')} ${d.hour>=12?'PM':'AM'}';}
+  // WhatsApp-style bubble: own messages right-aligned on a maroon/gold
+  // background, the other side's left-aligned on a plain surface card,
+  // matching MessagesPage.tsx's .msg-bubble / mine styling.
+  Widget _messageBubble(Map<String,dynamic> m){
+    final mine=isOwnMessage(m);
+    final bubble=Container(
+      constraints: BoxConstraints(maxWidth:MediaQuery.of(context).size.width*.72),
+      padding:const EdgeInsets.symmetric(horizontal:12,vertical:9),
+      decoration:BoxDecoration(
+        color:mine?AppPalette.maroon:AppPalette.surface,
+        borderRadius:BorderRadius.only(
+          topLeft:const Radius.circular(14),
+          topRight:const Radius.circular(14),
+          bottomLeft:Radius.circular(mine?14:3),
+          bottomRight:Radius.circular(mine?3:14),
+        ),
+        border:mine?null:Border.all(color:AppPalette.border),
+        boxShadow:[BoxShadow(color:AppPalette.darkMaroon.withValues(alpha:.05),blurRadius:4,offset:const Offset(0,2))],
+      ),
+      child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+        Text(m['content']?.toString()??'',style:TextStyle(color:mine?Colors.white:AppPalette.ink,fontSize:14,height:1.35)),
+        const SizedBox(height:3),
+        Text(_bubbleTime(m['sentAtUtc']),style:TextStyle(color:mine?AppPalette.champagne:AppPalette.secondary,fontSize:10)),
+      ]),
+    );
+    return Padding(
+      padding:const EdgeInsets.symmetric(vertical:3),
+      child:Row(
+        mainAxisAlignment:mine?MainAxisAlignment.end:MainAxisAlignment.start,
+        children:[
+          GestureDetector(onLongPress:mine?()=>deleteMessage(m['id'].toString()):null,child:bubble),
+        ],
+      ),
+    );
+  }
+  // The sheet's fixed-height SizedBox does not shrink for the keyboard on
+  // its own, which left the message input hidden behind it - padding the
+  // whole sheet by the live keyboard inset (and dropping that much off the
+  // list instead) keeps the input and the send button above the keyboard.
+  @override Widget build(BuildContext context)=>AnimatedPadding(
+    duration:const Duration(milliseconds:120),
+    padding:EdgeInsets.only(bottom:MediaQuery.of(context).viewInsets.bottom),
+    child:SafeArea(child:SizedBox(height:MediaQuery.of(context).size.height*.8,child:Column(children:[
     Padding(
       padding: const EdgeInsets.symmetric(horizontal: 8),
       child: Row(children:[
@@ -971,7 +1014,7 @@ class _ConversationSheetState extends State<_ConversationSheet>{
     ),
     if(error!=null)Text(error!,style:const TextStyle(color:AppPalette.error)),
     if(messages.length>=50)TextButton(onPressed:loading?null:loadOlder,child:const Text('Load older messages')),
-    Expanded(child:loading?const Center(child:CircularProgressIndicator()):ListView(reverse:true,padding:const EdgeInsets.all(12),children:messages.reversed.map((m)=>GestureDetector(onLongPress:isOwnMessage(m)?()=>deleteMessage(m['id'].toString()):null,child:Card(color:AppPalette.surface,child:Padding(padding:const EdgeInsets.all(10),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Text(m['senderUserName']?.toString()??'',style:const TextStyle(fontSize:11,color:AppPalette.gold)),Text(m['content']?.toString()??''),if(isOwnMessage(m))const Text('Long press to delete your message',style:TextStyle(fontSize:9,color:AppPalette.secondary))]))))).toList())),
+    Expanded(child:loading?const Center(child:CircularProgressIndicator()):ListView(reverse:true,padding:const EdgeInsets.symmetric(horizontal:10,vertical:12),children:messages.reversed.map((m)=>_messageBubble(m)).toList())),
     Padding(padding:const EdgeInsets.all(10),child:Row(children:[Expanded(child:TextField(controller:text,decoration:const InputDecoration(hintText:'Write a message'))),IconButton(onPressed:sending?null:send,icon:const Icon(Icons.send,color:AppPalette.maroon))])),
-  ])));
+  ]))));
 }

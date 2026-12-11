@@ -72,7 +72,7 @@ class _AdminShimmerState extends State<AdminShimmer> with SingleTickerProviderSt
   @override
   void initState() {
     super.initState();
-    _controller = AnimationController(vsync: this, duration: const Duration(milliseconds: 1100))..repeat();
+    _controller = AnimationController(vsync: this, duration: const Duration(milliseconds: 1500))..repeat();
   }
 
   @override
@@ -86,18 +86,25 @@ class _AdminShimmerState extends State<AdminShimmer> with SingleTickerProviderSt
     return AnimatedBuilder(
       animation: _controller,
       builder: (context, _) {
-        final t = _controller.value;
+        // easeInOut, not a linear sweep, so the highlight settles at each
+        // end instead of visibly snapping back at the start of every loop.
+        final t = Curves.easeInOut.transform(_controller.value);
         return Container(
           height: widget.height,
           width: widget.width,
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(widget.borderRadius),
-            border: Border.all(color: AppPalette.border),
             gradient: LinearGradient(
-              begin: Alignment(-1 + 2 * t, 0),
-              end: Alignment(1 + 2 * t, 0),
-              colors: [AppPalette.surface, AppPalette.champagne.withValues(alpha: .55), AppPalette.surface],
-              stops: const [0.2, 0.5, 0.8],
+              begin: Alignment(-1.6 + 3.2 * t, -0.2),
+              end: Alignment(-0.6 + 3.2 * t, 0.2),
+              colors: [
+                AppPalette.champagne.withValues(alpha: .38),
+                AppPalette.surface,
+                AppPalette.champagne.withValues(alpha: .62),
+                AppPalette.surface,
+                AppPalette.champagne.withValues(alpha: .38),
+              ],
+              stops: const [0, 0.35, 0.5, 0.65, 1],
             ),
           ),
         );

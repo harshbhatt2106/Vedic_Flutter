@@ -149,6 +149,7 @@ class _PaymentCheckoutScreenState extends State<PaymentCheckoutScreen> {
       backgroundColor: AppPalette.background,
       appBar: BrandAppBar(
         title: 'Membership Checkout',
+        icon: Icons.workspace_premium_rounded,
         leading: IconButton(tooltip: 'Close checkout', onPressed: () => Navigator.of(context).pop(false), icon: const Icon(Icons.close_rounded,color:AppPalette.darkMaroon)),
       ),
       body: Stack(children: [

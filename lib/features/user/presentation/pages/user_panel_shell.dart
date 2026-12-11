@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import '../../../../core/widgets/brand_app_bar.dart';
-import '../../../../core/widgets/brand_sidebar_logo.dart';
 import '../../../../app/theme/app_theme.dart';
 import '../../../../app/theme/app_icons.dart';
 import '../../../../core/api/api_client.dart';
@@ -64,7 +63,7 @@ class _UserPanelShellState extends State<UserPanelShell> {
       widget.apiClient.put('/notifications/$notificationId/read',body:{},authenticated:true).then((_){}).catchError((_){});
     }
     final target=switch(tap.type?.toLowerCase()){
-      'newmessage'=>14,
+      'newmessage'=>13,
       'profileapproved'||'profilerejected'=>11,
       _=>1,
     };
@@ -118,22 +117,26 @@ class _UserPanelShellState extends State<UserPanelShell> {
     required bool selected,
     bool enabled = true,
     required VoidCallback onTap,
+    Color color = AppPalette.maroon,
   }) => Padding(
     padding: const EdgeInsets.symmetric(vertical: 1),
     child: ListTile(
-      leading: SizedBox(
-        width: 28,
-        child: Align(
-          alignment: Alignment.centerLeft,
-          child: Icon(
-            icon,
-            size: 20,
-            color: !enabled
-                ? AppPalette.secondary.withValues(alpha: .38)
-                : selected
-                    ? AppPalette.darkMaroon
-                    : AppPalette.secondary,
-          ),
+      leading: Container(
+        width: 32,
+        height: 32,
+        alignment: Alignment.center,
+        decoration: BoxDecoration(
+          shape: BoxShape.circle,
+          color: !enabled
+              ? AppPalette.secondary.withValues(alpha: .08)
+              : color.withValues(alpha: selected ? .22 : .13),
+        ),
+        child: Icon(
+          icon,
+          size: 18,
+          color: !enabled
+              ? AppPalette.secondary.withValues(alpha: .38)
+              : color,
         ),
       ),
       title: Text(title, style: TextStyle(
@@ -170,8 +173,6 @@ class _UserPanelShellState extends State<UserPanelShell> {
           color: AppPalette.darkMaroon,
         ),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          const BrandSidebarLogo(),
-          const SizedBox(height: 4),
           const Text('YOUR PERSONAL SPACE', style: TextStyle(
             color: AppPalette.champagne, fontSize: 10,
             letterSpacing: 1.5, fontWeight: FontWeight.w600,
@@ -186,26 +187,25 @@ class _UserPanelShellState extends State<UserPanelShell> {
         ]),
       ),
       Expanded(child: ListView(padding: const EdgeInsets.fromLTRB(10, 12, 10, 16), children: [
-        _drawerItem(icon: Icons.home_outlined, title: 'Dashboard', selected: _index == 0, onTap: () => _selectPanel(0)),
-        _drawerItem(icon: Icons.notifications_none_rounded, title: 'Notifications', selected: _index == 1, enabled: !_approvalRestricted, onTap: () => _selectPanel(1)),
-        _drawerItem(icon: Icons.favorite_border_rounded, title: 'Shortlisted Profiles', selected: _index == 2, enabled: !_approvalRestricted, onTap: () => _selectPanel(2)),
-        _drawerItem(icon: Icons.block_outlined, title: 'Blocked Users', selected: _index == 3, enabled: !_approvalRestricted, onTap: () => _selectPanel(3)),
-        _drawerItem(icon: Icons.flag_outlined, title: 'My Reports', selected: _index == 4, enabled: !_approvalRestricted, onTap: () => _selectPanel(4)),
-        _drawerItem(icon: Icons.favorite_outline_rounded, title: 'Interests', selected: _index == 5, enabled: !_approvalRestricted, onTap: () => _selectPanel(5)),
+        _drawerItem(icon: Icons.home_outlined, title: 'Dashboard', selected: _index == 0, onTap: () => _selectPanel(0), color: AppPalette.maroon),
+        _drawerItem(icon: Icons.notifications_none_rounded, title: 'Notifications', selected: _index == 1, enabled: !_approvalRestricted, onTap: () => _selectPanel(1), color: AppPalette.gold),
+        _drawerItem(icon: Icons.favorite_border_rounded, title: 'Shortlisted Profiles', selected: _index == 2, enabled: !_approvalRestricted, onTap: () => _selectPanel(2), color: const Color(0xFF9B5368)),
+        _drawerItem(icon: Icons.block_outlined, title: 'Blocked Users', selected: _index == 3, enabled: !_approvalRestricted, onTap: () => _selectPanel(3), color: AppPalette.error),
+        _drawerItem(icon: Icons.flag_outlined, title: 'My Reports', selected: _index == 4, enabled: !_approvalRestricted, onTap: () => _selectPanel(4), color: const Color(0xFFBF6A02)),
+        _drawerItem(icon: Icons.favorite_outline_rounded, title: 'Interests', selected: _index == 5, enabled: !_approvalRestricted, onTap: () => _selectPanel(5), color: const Color(0xFFAD5B79)),
         _sectionLabel('MY WORKSPACE'),
-        _drawerItem(icon: Icons.search_rounded, title: 'Find Matches', selected: _index == 6 && _workspaceInitialTab == 0, enabled: !_approvalRestricted, onTap: () => _selectPanel(6, workspaceTab: 0)),
-        _drawerItem(icon: Icons.person_outline_rounded, title: 'My Profile / Biodata', selected: _index == 6 && _workspaceInitialTab == 1, onTap: () => _selectPanel(6, workspaceTab: 1)),
-        _drawerItem(icon: Icons.photo_library_outlined, title: 'Photos', selected: _index == 6 && _workspaceInitialTab == 2, enabled: !_approvalRestricted, onTap: () => _selectPanel(6, workspaceTab: 2)),
-        _drawerItem(icon: Icons.tune_rounded, title: 'Partner Preferences', selected: _index == 6 && _workspaceInitialTab == 3, enabled: !_approvalRestricted, onTap: () => _selectPanel(6, workspaceTab: 3)),
-        _drawerItem(icon: Icons.chat_bubble_outline_rounded, title: 'Chat / Messages', selected: _index == 6 && _workspaceInitialTab == 4, enabled: !_approvalRestricted, onTap: () => _selectPanel(6, workspaceTab: 4)),
-        _drawerItem(icon: Icons.support_agent_outlined, title: 'Support', selected: _index == 6 && _workspaceInitialTab == 5, enabled: !_approvalRestricted, onTap: () => _selectPanel(6, workspaceTab: 5)),
-        _drawerItem(icon: Icons.workspace_premium_outlined, title: 'Subscription', selected: _index == 6 && _workspaceInitialTab == 6, enabled: !_approvalRestricted, onTap: () => _selectPanel(6, workspaceTab: 6)),
-        _drawerItem(icon: Icons.contacts_outlined, title: 'Reference Contacts', selected: _index == 6 && _workspaceInitialTab == 7, enabled: !_approvalRestricted, onTap: () => _selectPanel(6, workspaceTab: 7)),
-        _drawerItem(icon: Icons.support_agent_rounded, title: 'Mentor', selected: _index == 6 && _workspaceInitialTab == 8, enabled: !_approvalRestricted, onTap: () => _selectPanel(6, workspaceTab: 8)),
+        _drawerItem(icon: Icons.search_rounded, title: 'Find Matches', selected: _index == 6 && _workspaceInitialTab == 0, enabled: !_approvalRestricted, onTap: () => _selectPanel(6, workspaceTab: 0), color: const Color(0xFF5276A5)),
+        _drawerItem(icon: Icons.person_outline_rounded, title: 'My Profile / Biodata', selected: _index == 6 && _workspaceInitialTab == 1, onTap: () => _selectPanel(6, workspaceTab: 1), color: AppPalette.gold),
+        _drawerItem(icon: Icons.photo_library_outlined, title: 'Photos', selected: _index == 6 && _workspaceInitialTab == 2, enabled: !_approvalRestricted, onTap: () => _selectPanel(6, workspaceTab: 2), color: const Color(0xFF547A78)),
+        _drawerItem(icon: Icons.chat_bubble_outline_rounded, title: 'Chat / Messages', selected: _index == 6 && _workspaceInitialTab == 3, enabled: !_approvalRestricted, onTap: () => _selectPanel(6, workspaceTab: 3), color: const Color(0xFF477F91)),
+        _drawerItem(icon: Icons.support_agent_outlined, title: 'Support', selected: _index == 6 && _workspaceInitialTab == 4, enabled: !_approvalRestricted, onTap: () => _selectPanel(6, workspaceTab: 4), color: const Color(0xFF477F91)),
+        _drawerItem(icon: Icons.workspace_premium_outlined, title: 'Subscription', selected: _index == 6 && _workspaceInitialTab == 5, enabled: !_approvalRestricted, onTap: () => _selectPanel(6, workspaceTab: 5), color: AppPalette.gold),
+        _drawerItem(icon: Icons.contacts_outlined, title: 'Reference Contacts', selected: _index == 6 && _workspaceInitialTab == 6, enabled: !_approvalRestricted, onTap: () => _selectPanel(6, workspaceTab: 6), color: const Color(0xFF8B6A9A)),
+        _drawerItem(icon: Icons.support_agent_rounded, title: 'Mentor', selected: _index == 6 && _workspaceInitialTab == 7, enabled: !_approvalRestricted, onTap: () => _selectPanel(6, workspaceTab: 7), color: const Color(0xFF8B6A9A)),
         const Divider(height: 24, color: AppPalette.border),
-        _drawerItem(icon: Icons.privacy_tip_outlined, title: 'Account & Privacy', selected: _index == 7, onTap: () => _selectPanel(7)),
+        _drawerItem(icon: Icons.privacy_tip_outlined, title: 'Account & Privacy', selected: _index == 7, onTap: () => _selectPanel(7), color: const Color(0xFF547A78)),
         const Divider(height: 24, color: AppPalette.border),
-        _drawerItem(icon: AppIcons.signOut, title: 'Sign out', selected: false, onTap: () { Navigator.of(context).pop(); widget.onSignOut(); }),
+        _drawerItem(icon: AppIcons.signOut, title: 'Sign out', selected: false, onTap: () { Navigator.of(context).pop(); widget.onSignOut(); }, color: AppPalette.error),
       ])),
     ])),
   );
@@ -255,7 +255,7 @@ class _UserPanelShellState extends State<UserPanelShell> {
       UserToolsScreen(apiClient: widget.apiClient, kind: UserToolKind.shortlist, onOpenMenu: _openSidebar, onFindMatches: () => _navigateFromDashboard(10)),
       UserToolsScreen(apiClient: widget.apiClient, kind: UserToolKind.blocked, onOpenMenu: _openSidebar),
       UserToolsScreen(apiClient: widget.apiClient, kind: UserToolKind.reports, onOpenMenu: _openSidebar),
-      UserInterestsScreen(apiClient: widget.apiClient, onOpenChat: ()=>_navigateFromDashboard(14), onOpenMenu: _openSidebar, onFindMatches: ()=>_navigateFromDashboard(10)),
+      UserInterestsScreen(apiClient: widget.apiClient, onOpenChat: ()=>_navigateFromDashboard(13), onOpenMenu: _openSidebar, onFindMatches: ()=>_navigateFromDashboard(10)),
       UserWorkspaceScreen(apiClient: widget.apiClient, initialTab: _workspaceInitialTab, subscriptionExpired: _subscriptionExpired, approvalRestricted: _approvalRestricted, onSubscriptionCheck: (){_loadAccountAccess();}, onOpenMenu: _openSidebar, onWorkspaceTabChanged: (tab){if(mounted&&_workspaceInitialTab!=tab)setState(()=>_workspaceInitialTab=tab);}),
       UserAccountPrivacyScreen(apiClient: widget.apiClient, onSignOut: widget.onSignOut, onOpenMenu: _openSidebar),
     ];
@@ -314,7 +314,7 @@ class _MandatoryPrivacyGateState extends State<_MandatoryPrivacyGate>{
   }
   @override Widget build(BuildContext context)=>PopScope(canPop:false,child:Scaffold(
     backgroundColor:AppPalette.background,
-    appBar:BrandAppBar(title:'Review Required Policies',automaticallyImplyLeading:false),
+    appBar:BrandAppBar(title:'Review Required Policies',icon:Icons.policy_outlined,automaticallyImplyLeading:false),
     body:SafeArea(child:Column(children:[
       Padding(padding:const EdgeInsets.fromLTRB(14,14,14,0),child:Row(children:[const Icon(Icons.info_outline,size:16,color:AppPalette.gold),const SizedBox(width:8),const Expanded(child:Text('Please read all required policies to the end before accepting.',style:TextStyle(color:AppPalette.secondary,fontSize:12)))])),
       Expanded(child:NotificationListener<ScrollNotification>(onNotification:(n){checkBottom();return false;},child:ListView(controller:controller,padding:const EdgeInsets.all(14),children:widget.policies.asMap().entries.map((entry)=>AdminFadeIn(delay:Duration(milliseconds:30*entry.key),child:Container(margin:const EdgeInsets.only(bottom:12),decoration:BoxDecoration(color:AppPalette.surface,borderRadius:BorderRadius.circular(16),border:Border.all(color:AppPalette.border),boxShadow:[BoxShadow(color:AppPalette.darkMaroon.withValues(alpha:.04),blurRadius:8,offset:const Offset(0,3))]),child:Padding(padding:const EdgeInsets.all(14),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Text(entry.value['title']?.toString()??'Policy',style:const TextStyle(fontWeight:FontWeight.w700,color:AppPalette.darkMaroon,fontSize:18)),const SizedBox(height:8),Text(entry.value['details']?.toString()??'')]))))).toList()))),

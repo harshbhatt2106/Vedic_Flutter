@@ -166,6 +166,7 @@ class _UserDashboardScreenState extends State<UserDashboardScreen>{
  Widget _sectionLink(String label,VoidCallback onTap)=>TextButton(onPressed:onTap,child:Row(mainAxisSize:MainAxisSize.min,children:[Text(label,style:const TextStyle(fontSize:12,fontWeight:FontWeight.w600)),const SizedBox(width:3),const Icon(Icons.arrow_forward_rounded,size:13)]));
  PreferredSizeWidget _appBar()=>BrandAppBar(
    title:'Dashboard',
+   icon:Icons.space_dashboard_rounded,
    leading:IconButton(tooltip:'Open navigation menu',onPressed:widget.onOpenMenu,icon:const Icon(Icons.menu_rounded,color:AppPalette.surface)),
    actions:[
      IconButton(tooltip:'Refresh dashboard',onPressed:_load,icon:const Icon(AppIcons.refresh,color:AppPalette.champagne)),
@@ -276,7 +277,7 @@ class _UserDashboardScreenState extends State<UserDashboardScreen>{
      (title:'Find matches',icon:AppIcons.search,color:AppPalette.maroon,target:10),
      (title:'Edit biodata',icon:AppIcons.myProfile,color:AppPalette.gold,target:11),
      (title:'Interests',icon:AppIcons.successStories,color:const Color(0xFF9B5368),target:5),
-     (title:'Messages',icon:Icons.chat_bubble_outline_rounded,color:const Color(0xFF547A78),target:14),
+     (title:'Messages',icon:Icons.chat_bubble_outline_rounded,color:const Color(0xFF547A78),target:13),
    ];
    return Wrap(spacing:gap,runSpacing:gap,children:actions.map((action)=>SizedBox(width:width,child:Material(color:AppPalette.surface,borderRadius:BorderRadius.circular(12),child:InkWell(
      onTap:()=>widget.onNavigate(action.target),borderRadius:BorderRadius.circular(12),
