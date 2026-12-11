@@ -89,15 +89,17 @@ class _UserDashboardScreenState extends State<UserDashboardScreen>{
    'About me':['aboutMe'],
  };
  List<String> get _missingSections{final p=_profile;final out=<String>[];
-   if(p==null)return _sections.keys.toList();
-   for(final entry in _sections.entries){if(!_filled(p,entry.value))out.add(entry.key);}
+   for(final entry in _sections.entries){if(p==null||!_filled(p,entry.value))out.add(entry.key);}
+   // The completion meter has ten requirements: eight biodata sections,
+   // three verified references, and at least one profile photo.
    if(_referenceCount<3)out.add('Reference contacts (3 required)');
    if(_photos.isEmpty)out.add('Photos');
    return out;
  }
  int get _done=>10-_missingSections.length;
  int _age(dynamic raw){final d=DateTime.tryParse(raw?.toString()??'');if(d==null)return 0;final now=DateTime.now();var a=now.year-d.year;if(now.month<d.month||(now.month==d.month&&now.day<d.day))a--;return a;}
- String get _name{final n='${_profile?['firstName']??''} ${_profile?['lastName']??''}'.trim();return n.isEmpty?widget.session.userName:n;}
+ String get _name{final n='${_profile?['firstName']??''} ${_profile?['lastName']??''}'.trim();final fallback=widget.session.userName.trim();return n.isEmpty?(fallback.isEmpty?'VedicVivah member':fallback):n;}
+ String get _initial=>_name.trim().isEmpty?'V':_name.trim()[0].toUpperCase();
  String get _greeting{final h=DateTime.now().hour;return h<12?'GOOD MORNING':h<17?'GOOD AFTERNOON':'GOOD EVENING';}
  String _ago(dynamic raw){final d=DateTime.tryParse(raw?.toString()??'');if(d==null)return '';final m=DateTime.now().difference(d.toLocal()).inMinutes;if(m<1)return 'Just now';if(m<60)return '$m m ago';final h=(m/60).round();if(h<24)return '$h h ago';return '${(h/24).round()}d ago';}
  @override Widget build(BuildContext context){
@@ -143,7 +145,7 @@ class _UserDashboardScreenState extends State<UserDashboardScreen>{
  return Container(padding:const EdgeInsets.all(20),decoration:BoxDecoration(borderRadius:BorderRadius.circular(22),gradient:const LinearGradient(colors:[AppPalette.darkMaroon,AppPalette.maroon],begin:Alignment.topLeft,end:Alignment.bottomRight),boxShadow:[BoxShadow(color:AppPalette.darkMaroon.withValues(alpha:.15),blurRadius:20,offset:const Offset(0,9))]),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
  Row(children:[
    Stack(clipBehavior:Clip.none,children:[
-     Container(width:56,height:56,clipBehavior:Clip.antiAlias,decoration:BoxDecoration(shape:BoxShape.circle,color:AppPalette.champagne.withValues(alpha:.18),border:Border.all(color:AppPalette.gold)),child:_primaryPhotoBytes!=null?Image.memory(_primaryPhotoBytes!,fit:BoxFit.cover):Center(child:Text(_name[0].toUpperCase(),style:const TextStyle(color:AppPalette.champagne,fontSize:24)))),
+     Container(width:56,height:56,clipBehavior:Clip.antiAlias,decoration:BoxDecoration(shape:BoxShape.circle,color:AppPalette.champagne.withValues(alpha:.18),border:Border.all(color:AppPalette.gold)),child:_primaryPhotoBytes!=null?Image.memory(_primaryPhotoBytes!,fit:BoxFit.cover):Center(child:Text(_initial,style:const TextStyle(color:AppPalette.champagne,fontSize:24)))),
      if(_photos.isEmpty)Positioned(right:-4,bottom:-4,child:InkWell(onTap:()=>widget.onNavigate(12),borderRadius:BorderRadius.circular(20),child:Container(padding:const EdgeInsets.all(5),decoration:const BoxDecoration(shape:BoxShape.circle,color:AppPalette.gold),child:const Icon(Icons.add_a_photo_rounded,size:13,color:AppPalette.darkMaroon)))),
    ]),
    const SizedBox(width:12),Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Text(_name,style:const TextStyle(color:Colors.white,fontSize:20,fontWeight:FontWeight.w600)),if(sub.isNotEmpty)Text(sub,style:const TextStyle(color:AppPalette.champagne,fontSize:11,fontFamily:'sans-serif'))]))]),
