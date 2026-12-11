@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../../../../core/widgets/brand_app_bar.dart';
+import '../../../../core/widgets/brand_sidebar_logo.dart';
 import '../../../../app/theme/app_theme.dart';
 import '../../../../app/theme/app_icons.dart';
 import '../../../../core/api/api_client.dart';
@@ -114,7 +115,7 @@ class _UserPanelShellState extends State<UserPanelShell> {
           ),
         ),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          const Icon(Icons.favorite_rounded, color: AppPalette.gold, size: 25),
+          const BrandSidebarLogo(),
           const SizedBox(height: 10),
           const Text('VedicVivah', style: TextStyle(
             color: Colors.white, fontSize: 23, fontWeight: FontWeight.w700,
