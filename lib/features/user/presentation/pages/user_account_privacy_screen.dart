@@ -1,8 +1,8 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
-import '../../../../core/widgets/brand_app_bar.dart';
 import 'package:image_picker/image_picker.dart';
 import '../../../../app/theme/app_theme.dart';
+import '../../../../core/widgets/brand_app_bar.dart';
 import '../../../../app/theme/app_icons.dart';
 import '../../../../core/api/api_client.dart';
 import '../../../../core/storage/session_store.dart';
