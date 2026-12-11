@@ -79,11 +79,14 @@ class _UserProfileEditorScreenState extends State<UserProfileEditorScreen>{
       field('Religion','religionId'),field('Caste','casteId'),field('Sub-caste','subCasteId'),field('Community','community'),field('Mother tongue','motherTongueId'),
     ],()=>saveCommunity()),
     section('Education & career',Icons.school_outlined,_sectionComplete(['qualificationId','courseId','educationFieldId','occupationId','professionId']),2,[
-      field('Education','education'),field('Qualification','qualification'),field('Course','course'),field('Occupation','occupation'),field('Profession','profession'),field('Work type','workType'),
-      // Web labels professionId "Occupation" and occupationId "Work Type"
-      // (its own data binding, not a Flutter choice) — field keys below are
-      // unchanged, only the on-screen labels are swapped to match Web.
-      field('Education field','educationFieldId'),field('Qualification','qualificationId'),field('Course','courseId'),field('Work type','occupationId'),field('Occupation','professionId'),field('Yearly income','yearlyIncome',numeric:true),
+      // Mirrors CompleteProfilePage.tsx's education section exactly: 5 select
+      // fields only (Education Level, Course/Degree, Specialization,
+      // Occupation, Work Type). The plain-text education/qualification/
+      // course/occupation/profession/workType strings are write-only copies
+      // Web derives from these same selections (see nameFields below) and
+      // never shows as separate inputs — rendering them here too was
+      // duplicating every one of these fields on screen.
+      field('Education level','qualificationId'),field('Course / degree','courseId'),field('Specialization','educationFieldId'),field('Occupation','professionId'),field('Work type','occupationId'),field('Yearly income','yearlyIncome',numeric:true),
     ],()=>saveCareer()),
     section('Family information',Icons.family_restroom_outlined,_sectionComplete(['fatherName','motherName','maritalStatus']),3,[
       field('Father name','fatherName'),field('Mother name','motherName'),field('Brothers','brother'),field('Sisters','sister'),field('Married brothers count','marriedBrotherCount',numeric:true),field('Married sisters count','marriedSisterCount',numeric:true),field('Nanaji name','nanajiName'),field('Mosal surname','mosalSurname'),field('Marital status','maritalStatus'),
