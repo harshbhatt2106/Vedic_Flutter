@@ -5,6 +5,7 @@ import '../../../../app/theme/app_theme.dart';
 import '../../../../app/theme/app_icons.dart';
 import '../../../../core/api/api_client.dart';
 import '../../../admin/presentation/widgets/admin_motion.dart';
+import '../widgets/user_design_system.dart';
 
 enum UserToolKind { notifications, shortlist, blocked, reports }
 
@@ -168,7 +169,7 @@ class _UserToolsScreenState extends State<UserToolsScreen> {
       backgroundColor: AppPalette.background,
       appBar: BrandAppBar(
         title: _title,
-        leading: IconButton(tooltip: 'Open navigation menu', onPressed: widget.onOpenMenu, icon: const Icon(Icons.menu_rounded,color:AppPalette.darkMaroon)),
+        leading: IconButton(tooltip: 'Open navigation menu', onPressed: widget.onOpenMenu, icon: const Icon(Icons.menu_rounded,color:AppPalette.surface)),
         actions: [
           if (widget.kind == UserToolKind.notifications && unread > 0)
             Padding(
@@ -193,29 +194,29 @@ class _UserToolsScreenState extends State<UserToolsScreen> {
               TextButton(onPressed: _load, child: const Text('Retry')),
             ])))
           : _items.isEmpty
-            ? Center(child: Padding(padding: const EdgeInsets.all(28), child: Column(mainAxisSize:MainAxisSize.min,children:[
-                Icon(_emptyIcon,size:40,color:AppPalette.gold),
-                const SizedBox(height:12),
-                Text(switch (widget.kind) {
-                  UserToolKind.notifications => 'You are all caught up.',
-                  UserToolKind.shortlist => 'No profiles shortlisted yet',
-                  UserToolKind.blocked => 'No blocked users',
-                  UserToolKind.reports => 'No reports submitted',
-                }, textAlign: TextAlign.center, style: const TextStyle(color: AppPalette.darkMaroon, fontWeight: FontWeight.w700, fontSize: 16)),
-                const SizedBox(height:6),
-                Text(switch (widget.kind) {
-                  UserToolKind.notifications => 'New updates will appear here.',
-                  UserToolKind.shortlist => 'Go to Partner Preferences and tap the heart on a profile you want to save.',
-                  UserToolKind.blocked => 'Users you block will appear here.',
-                  UserToolKind.reports => 'Profiles you report will appear here.',
-                }, textAlign: TextAlign.center, style: const TextStyle(color: AppPalette.secondary)),
-                if(widget.kind==UserToolKind.shortlist)Padding(padding:const EdgeInsets.only(top:16),child:FilledButton(onPressed:widget.onFindMatches,child:const Text('Find matches'))),
-              ])))
+            // Copy mirrors Web's ShortlistPage/BlockedUsersPage/MyReportsPage
+            // empty states exactly.
+            ? UserEmptyState(
+                icon:_emptyIcon,
+                title:switch(widget.kind){
+                  UserToolKind.notifications=>'You are all caught up',
+                  UserToolKind.shortlist=>'No profiles shortlisted yet',
+                  UserToolKind.blocked=>'No blocked users',
+                  UserToolKind.reports=>'No reports submitted',
+                },
+                message:switch(widget.kind){
+                  UserToolKind.notifications=>'New updates will appear here.',
+                  UserToolKind.shortlist=>'Go to Partner Preferences and tap the heart on a profile you want to save.',
+                  UserToolKind.blocked=>'Users you block will appear here.',
+                  UserToolKind.reports=>'Profiles you report will appear here.',
+                },
+                action:widget.kind==UserToolKind.shortlist?FilledButton(onPressed:widget.onFindMatches,child:const Text('Find matches')):null,
+              )
             : RefreshIndicator(
                 color: AppPalette.maroon,
                 onRefresh: _load,
                 child: ListView.separated(
-                  padding: const EdgeInsets.all(14),
+                  padding: const EdgeInsets.fromLTRB(18,18,18,30),
                   itemCount: _items.length,
                   separatorBuilder: (_, __) => const SizedBox(height: 10),
                   itemBuilder: (context, index) => AdminFadeIn(delay:Duration(milliseconds:25*index),child:_card(_items[index])),
@@ -262,9 +263,9 @@ class _UserToolsScreenState extends State<UserToolsScreen> {
     return Material(color:Colors.transparent,child:InkWell(
       borderRadius: BorderRadius.circular(16),
       onTap: widget.kind == UserToolKind.shortlist ? () => _viewShortlistedProfile(item) : unreadNotif ? () => _action(item) : null,
-      child: Container(
-        decoration: BoxDecoration(color: AppPalette.surface, borderRadius: BorderRadius.circular(16), border: Border.all(color: unreadNotif?AppPalette.gold.withValues(alpha:.5):AppPalette.border), boxShadow: [BoxShadow(color: AppPalette.darkMaroon.withValues(alpha: .04), blurRadius: 8, offset: const Offset(0, 3))]),
-        padding: const EdgeInsets.all(12),
+      child: UserSurfaceCard(
+        padding:const EdgeInsets.all(14),
+        borderColor:unreadNotif?AppPalette.gold.withValues(alpha:.6):AppPalette.border,
         child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Container(width:42,height:42,clipBehavior:Clip.antiAlias,decoration:BoxDecoration(shape:BoxShape.circle,color:tone.withValues(alpha:.12)),child:avatar!=null?Image.memory(avatar,fit:BoxFit.cover):Icon(icon,color:tone,size:19)),
           const SizedBox(width:12),
@@ -274,14 +275,12 @@ class _UserToolsScreenState extends State<UserToolsScreen> {
             if(aboutMe.isNotEmpty)Padding(padding:const EdgeInsets.only(top:4),child:Text(aboutMe,maxLines:2,overflow:TextOverflow.ellipsis,style:const TextStyle(color:AppPalette.ink,fontSize:12))),
             if(date.isNotEmpty)Padding(padding:const EdgeInsets.only(top:2),child:Text(date,style:const TextStyle(color:AppPalette.secondary,fontSize:10))),
           ])),
-          if(canAct)Padding(padding:const EdgeInsets.only(left:6),child:Material(
-            color:(widget.kind==UserToolKind.notifications?const Color(0xFF287A55):AppPalette.error).withValues(alpha:.12),
-            shape:const CircleBorder(),
-            child:IconButton(
-              onPressed: _working ? null : () => _action(item),
-              icon: Icon(widget.kind == UserToolKind.notifications ? AppIcons.taskDone : Icons.close_rounded, size:18, color: widget.kind==UserToolKind.notifications?const Color(0xFF287A55):AppPalette.error),
-            ),
-          )),
+          if(canAct)IconButton(
+            tooltip:widget.kind==UserToolKind.notifications?'Mark as read':'Remove item',
+            visualDensity:VisualDensity.compact,
+            onPressed:_working?null:()=>_action(item),
+            icon:Icon(widget.kind==UserToolKind.notifications?AppIcons.taskDone:Icons.close_rounded,size:19,color:widget.kind==UserToolKind.notifications?const Color(0xFF287A55):AppPalette.error),
+          ),
         ]),
       ),
     ));

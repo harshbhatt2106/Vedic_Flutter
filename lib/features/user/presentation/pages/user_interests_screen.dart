@@ -6,6 +6,7 @@ import '../../../../app/theme/app_theme.dart';
 import '../../../../app/theme/app_icons.dart';
 import '../../../../core/api/api_client.dart';
 import '../../../admin/presentation/widgets/admin_motion.dart';
+import '../widgets/user_design_system.dart';
 
 class UserInterestsScreen extends StatefulWidget {
   const UserInterestsScreen({super.key, required this.apiClient, required this.onOpenChat, required this.onOpenMenu, required this.onFindMatches});
@@ -119,7 +120,7 @@ class _UserInterestsScreenState extends State<UserInterestsScreen> with SingleTi
       backgroundColor: AppPalette.background,
       appBar: BrandAppBar(
         title: 'Interests',
-        leading: IconButton(tooltip: 'Open navigation menu', onPressed: widget.onOpenMenu, icon: const Icon(Icons.menu_rounded,color:AppPalette.darkMaroon)),
+        leading: IconButton(tooltip: 'Open navigation menu', onPressed: widget.onOpenMenu, icon: const Icon(Icons.menu_rounded,color:AppPalette.surface)),
         bottom: TabBar(
           controller: _tabs,
           labelColor: AppPalette.surface,
@@ -140,18 +141,17 @@ class _UserInterestsScreenState extends State<UserInterestsScreen> with SingleTi
               TextButton(onPressed: _load, child: const Text('Retry')),
             ])))
           : items.isEmpty
-            ? Center(child: Padding(padding:const EdgeInsets.all(24),child:Column(mainAxisSize:MainAxisSize.min,children:[
-                Icon(receivedTab?Icons.inbox_outlined:Icons.outbox_outlined,size:40,color:AppPalette.gold),
-                const SizedBox(height:10),
-                Text(receivedTab ? 'No interests received yet.' : 'Browse Find matches and send an interest to someone you like.', style: const TextStyle(color: AppPalette.secondary), textAlign: TextAlign.center),
-                const SizedBox(height:14),
-                FilledButton.icon(onPressed: widget.onFindMatches, icon: const Icon(Icons.favorite, size:16,color:Color(0xFFAD5B79)), label: const Text('Find matches')),
-              ])))
+            ? UserEmptyState(
+                icon:receivedTab?Icons.inbox_outlined:Icons.outbox_outlined,
+                title:receivedTab?'No interests received yet':'Your sent interests will appear here',
+                message:receivedTab?'When someone expresses interest in your profile, you will see it here.':'Explore compatible profiles and send an introduction when you find someone suitable.',
+                action:FilledButton.icon(onPressed:widget.onFindMatches,icon:const Icon(Icons.search_rounded,size:16),label:const Text('Find matches')),
+              )
             : RefreshIndicator(
                 color: AppPalette.maroon,
                 onRefresh: _load,
                 child: ListView.separated(
-                  padding: const EdgeInsets.all(14),
+                  padding: const EdgeInsets.fromLTRB(18,18,18,30),
                   itemCount: items.length,
                   separatorBuilder: (_, __) => const SizedBox(height: 10),
                   itemBuilder: (context, index) => AdminFadeIn(delay:Duration(milliseconds:25*index),child:_card(items[index], receivedTab)),
@@ -186,30 +186,23 @@ class _UserInterestsScreenState extends State<UserInterestsScreen> with SingleTi
       if(received)actions.add(_chip('Reject connection',Icons.link_off_rounded,AppPalette.error,_working?null:()=>_act(item,'reject')));
     }
     final statusColor=status=='Accepted'?const Color(0xFF287A55):status=='Rejected'?AppPalette.error:AppPalette.gold;
-    return Container(
-      decoration: BoxDecoration(color: AppPalette.surface, borderRadius: BorderRadius.circular(16), border: Border.all(color: AppPalette.border), boxShadow: [BoxShadow(color: AppPalette.darkMaroon.withValues(alpha: .04), blurRadius: 8, offset: const Offset(0, 3))]),
-      child: Padding(
-        padding: const EdgeInsets.all(14),
-        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Row(children: [
-            Container(width:44,height:44,decoration:BoxDecoration(shape:BoxShape.circle,gradient: _avatars[_read(item,['userId'])]==null?const LinearGradient(colors:[AppPalette.gold,AppPalette.champagne]):null),clipBehavior:Clip.antiAlias,child:_avatars[_read(item,['userId'])]==null?Center(child:Text(name.isEmpty?'V':name[0].toUpperCase(),style:const TextStyle(color:AppPalette.darkMaroon,fontWeight:FontWeight.w700))):Image.memory(_avatars[_read(item,['userId'])]!,fit:BoxFit.cover)),
-            const SizedBox(width: 12),
-            Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text(name.isEmpty ? 'VedicVivah member' : name, style: const TextStyle(fontWeight: FontWeight.w600, color: AppPalette.darkMaroon)),
-              if (details.isNotEmpty) Text(details, style: const TextStyle(fontSize: 12, color: AppPalette.secondary)),
-              if (status == 'Accepted')
-                Text(_read(item, ['contactNumber']).isEmpty ? 'Contact number unavailable.' : 'Contact: ${_read(item, ['contactNumber'])}', style: const TextStyle(fontSize: 12, color: AppPalette.maroon, fontWeight: FontWeight.w600))
-              else if (status == 'Pending' || status == 'Rejected')
-                const Text('Contact visible after accept', style: TextStyle(fontSize: 11, color: AppPalette.secondary, fontStyle: FontStyle.italic)),
-            ])),
-            Container(padding:const EdgeInsets.symmetric(horizontal:9,vertical:4),decoration:BoxDecoration(color:statusColor.withValues(alpha:.12),borderRadius:BorderRadius.circular(20)),child:Text(status, style: TextStyle(fontSize: 11, color: statusColor, fontWeight: FontWeight.w700))),
-          ]),
-          if (actions.isNotEmpty) Padding(
-            padding: const EdgeInsets.only(top: 12),
-            child: Wrap(alignment:WrapAlignment.end,spacing:8,runSpacing:8,children:actions),
-          ),
+    return UserSurfaceCard(
+      padding:const EdgeInsets.all(14),
+      child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+        Row(crossAxisAlignment:CrossAxisAlignment.start,children:[
+          Container(width:48,height:58,decoration:BoxDecoration(color:AppPalette.background,borderRadius:BorderRadius.circular(7),border:Border.all(color:AppPalette.border)),clipBehavior:Clip.antiAlias,child:_avatars[_read(item,['userId'])]==null?Center(child:Text(name.isEmpty?'V':name[0].toUpperCase(),style:const TextStyle(color:AppPalette.maroon,fontSize:18,fontWeight:FontWeight.w700))):Image.memory(_avatars[_read(item,['userId'])]!,fit:BoxFit.cover)),
+          const SizedBox(width:12),
+          Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+            Text(name.isEmpty?'VedicVivah member':name,maxLines:1,overflow:TextOverflow.ellipsis,style:const TextStyle(fontSize:14,fontWeight:FontWeight.w700,color:AppPalette.darkMaroon)),
+            if(details.isNotEmpty)Padding(padding:const EdgeInsets.only(top:4),child:Text(details,style:const TextStyle(fontSize:11,height:1.4,color:AppPalette.secondary))),
+            if(status=='Accepted')Padding(padding:const EdgeInsets.only(top:6),child:Text(_read(item,['contactNumber']).isEmpty?'Contact number unavailable.':'Contact: ${_read(item,['contactNumber'])}',style:const TextStyle(fontSize:11,color:AppPalette.maroon,fontWeight:FontWeight.w600)))
+            else if(status=='Pending'||status=='Rejected')const Padding(padding:EdgeInsets.only(top:6),child:Text('Contact visible after accept',style:TextStyle(fontSize:10,color:AppPalette.secondary,fontStyle:FontStyle.italic))),
+          ])),
+          const SizedBox(width:8),
+          UserStatusPill(label:status,color:statusColor),
         ]),
-      ),
+        if(actions.isNotEmpty)Padding(padding:const EdgeInsets.only(top:13),child:Wrap(alignment:WrapAlignment.end,spacing:8,runSpacing:8,children:actions)),
+      ]),
     );
   }
   Widget _chip(String label,IconData icon,Color color,VoidCallback? onTap)=>Material(

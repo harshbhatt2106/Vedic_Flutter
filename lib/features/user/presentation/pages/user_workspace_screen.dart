@@ -15,6 +15,7 @@ import 'user_profile_editor_screen.dart';
 import 'payment_checkout_screen.dart';
 import '../../domain/marital_status.dart';
 import '../../data/chat_realtime_service.dart';
+import '../widgets/user_design_system.dart';
 
 class UserWorkspaceScreen extends StatefulWidget {
   const UserWorkspaceScreen({super.key, required this.apiClient, this.initialTab = 0, this.subscriptionExpired = false, this.approvalRestricted = false, this.onSubscriptionCheck, required this.onOpenMenu, this.onWorkspaceTabChanged});
@@ -50,7 +51,7 @@ class _UserWorkspaceScreenState extends State<UserWorkspaceScreen> with SingleTi
     backgroundColor:AppPalette.background,
     appBar:BrandAppBar(
       title:const ['Find Matches','My Profile','Photos','Partner Preferences','Messages','Support','Membership','Reference Contacts','Mentor'][tabs.index],
-      leading:IconButton(tooltip:'Open navigation menu',onPressed:widget.onOpenMenu,icon:const Icon(Icons.menu_rounded,color:AppPalette.darkMaroon)),
+      leading:IconButton(tooltip:'Open navigation menu',onPressed:widget.onOpenMenu,icon:const Icon(Icons.menu_rounded,color:AppPalette.surface)),
 
     ),
     body:TabBarView(controller:tabs,physics:const NeverScrollableScrollPhysics(),children:[
@@ -196,7 +197,10 @@ class _WorkspaceTabState extends State<_WorkspaceTab> {
   Widget field(String label,TextEditingController controller,{int lines=1,TextInputType? keyboard})=>Padding(
     padding:const EdgeInsets.only(bottom:11),
     child:TextField(controller:controller,maxLines:lines,keyboardType:keyboard,decoration:InputDecoration(labelText:label,filled:true)));
-  Widget panel(Widget child,{int delay=0})=>AdminFadeIn(delay:Duration(milliseconds:delay),child:Container(margin:const EdgeInsets.only(bottom:10),decoration:BoxDecoration(color:AppPalette.surface,borderRadius:BorderRadius.circular(16),border:Border.all(color:AppPalette.border),boxShadow:[BoxShadow(color:AppPalette.darkMaroon.withValues(alpha:.04),blurRadius:8,offset:const Offset(0,3))]),child:Padding(padding:const EdgeInsets.all(14),child:child)));
+  Widget panel(Widget child,{int delay=0})=>AdminFadeIn(
+    delay:Duration(milliseconds:delay),
+    child:UserSurfaceCard(margin:const EdgeInsets.only(bottom:10),padding:const EdgeInsets.all(15),child:child),
+  );
   Widget button(String label,VoidCallback fn)=>SizedBox(width:double.infinity,child:FilledButton(onPressed:working?null:fn,child:working?const SizedBox(width:18,height:18,child:CircularProgressIndicator(strokeWidth:2)):Text(label)));
   Widget _banner(String text,Color color,IconData icon)=>Container(margin:const EdgeInsets.only(bottom:10),padding:const EdgeInsets.all(12),decoration:BoxDecoration(color:color.withValues(alpha:.08),borderRadius:BorderRadius.circular(12),border:Border.all(color:color.withValues(alpha:.25))),child:Row(children:[Icon(icon,color:color,size:19),const SizedBox(width:9),Expanded(child:Text(text,style:TextStyle(color:color,fontSize:12)))]));
   Widget get alerts=>Column(children:[if(error!=null)_banner(error!,AppPalette.error,Icons.error_outline),if(notice!=null)_banner(notice!,const Color(0xFF287A55),AppIcons.taskDone)]);
@@ -213,8 +217,8 @@ class _WorkspaceTabState extends State<_WorkspaceTab> {
     }).toList()),
   ]));
   @override Widget build(BuildContext context){
-    if(loading)return ListView(padding:const EdgeInsets.all(15),children: const [AdminShimmer(height:28,width:160,borderRadius:8),SizedBox(height:16),AdminShimmer(height:120,borderRadius:16),SizedBox(height:12),AdminShimmer(height:120,borderRadius:16),SizedBox(height:12),AdminShimmer(height:120,borderRadius:16)]);
-    return RefreshIndicator(color:AppPalette.maroon,onRefresh:refresh,child:ListView(padding:const EdgeInsets.all(15),children:[
+    if(loading)return ListView(padding:const EdgeInsets.fromLTRB(18,18,18,30),children: const [AdminShimmer(height:28,width:160,borderRadius:8),SizedBox(height:16),AdminShimmer(height:120,borderRadius:16),SizedBox(height:12),AdminShimmer(height:120,borderRadius:16),SizedBox(height:12),AdminShimmer(height:120,borderRadius:16)]);
+    return RefreshIndicator(color:AppPalette.maroon,onRefresh:refresh,child:ListView(padding:const EdgeInsets.fromLTRB(18,18,18,30),children:[
       alerts,
       if(widget.kind=='discover')...discover(),
       if(widget.kind=='profile')...profile(),
@@ -233,36 +237,46 @@ class _WorkspaceTabState extends State<_WorkspaceTab> {
       final value=list.any((x)=>(x['id'] as num?)?.toInt()==current)?current:null;
       final parent=parentKeys[key];
       final parentReady=parent==null||filters[parent]!.text.trim().isNotEmpty;
-      return SizedBox(width:150,child:PremiumSelectField<int>(
+      return PremiumSelectField<int>(
         label:label,value:value,compact:true,enabled:parentReady,
         loading:_loadingDiscoveryOptions.contains(key),errorText:_discoveryOptionErrors[key],
         options:list.map((x)=>PremiumSelectOption<int>(value:(x['id'] as num).toInt(),label:x['name'].toString())).toList(),
         onChanged:parentReady?(v)=>_changeDiscoverFilter(key,v?.toString()):null,
         emptyText:_discoveryOptionErrors[key]??'No $label options are available.',
-      ));
+      );
     }
     if(key=='motherTongue'){
       final list=discoveryOptions[key]??const <Map<String,dynamic>>[];
       final current=filters[key]!.text;
-      return SizedBox(width:150,child:PremiumSelectField<String>(
+      return PremiumSelectField<String>(
         label:label,value:list.any((x)=>x['name']?.toString()==current)?current:null,compact:true,
         loading:_loadingDiscoveryOptions.contains(key),errorText:_discoveryOptionErrors[key],
         options:list.map((x)=>PremiumSelectOption<String>(value:x['name'].toString(),label:x['name'].toString())).toList(),
         onChanged:(v)=>_changeDiscoverFilter(key,v),
         emptyText:_discoveryOptionErrors[key]??'No mother tongue options are available.',
-      ));
+      );
     }
     if(key=='preferredGender'||key=='maritalStatus'){
       final choices=key=='preferredGender'?['Male','Female','Any']:[...kMaritalStatusOptions,'Any'];
       final current=filters[key]!.text;
-      return SizedBox(width:150,child:PremiumSelectField<String>(
+      return PremiumSelectField<String>(
         label:label,value:choices.contains(current)?current:null,compact:true,
         options:choices.map((x)=>PremiumSelectOption<String>(value:x,label:kMaritalStatusLabels[x]??x)).toList(),
         onChanged:(v)=>_changeDiscoverFilter(key,v),
-      ));
+      );
     }
-    return SizedBox(width:150,child:TextField(controller:filters[key],keyboardType:numeric?TextInputType.number:TextInputType.text,decoration:InputDecoration(labelText:label,filled:true,isDense:true)));
+    return TextField(
+      controller:filters[key],
+      keyboardType:numeric?const TextInputType.numberWithOptions(decimal:true):TextInputType.text,
+      decoration:InputDecoration(labelText:label,filled:true,isDense:true,contentPadding:const EdgeInsets.symmetric(horizontal:12,vertical:14)),
+    );
   }
+  Widget filterGrid(List<Widget> fields)=>LayoutBuilder(builder:(context,constraints){
+    const gap=10.0;
+    final columns=constraints.maxWidth>=420?2:1;
+    final width=(constraints.maxWidth-gap*(columns-1))/columns;
+    return Wrap(spacing:gap,runSpacing:12,children:fields.map((field)=>SizedBox(width:width,child:field)).toList());
+  });
   Future<void> _loadSavedDiscoverPreferences({bool force=false})async{
     if(_discoverPreferencesLoaded&&!force)return;
     if(force){for(final controller in [a,b,c,...filters.values]){controller.clear();}selectedFilterHobbyIds.clear();selectedFilterHabitIds.clear();}
@@ -378,20 +392,23 @@ class _WorkspaceTabState extends State<_WorkspaceTab> {
     filterValidationError=null;
     await showModalBottomSheet<void>(context:context,isScrollControlled:true,useSafeArea:true,backgroundColor:AppPalette.background,builder:(ctx)=>StatefulBuilder(builder:(ctx,setModalState){
       _discoverModalSetState=setModalState;
-      return Padding(padding:EdgeInsets.fromLTRB(16,16,16,MediaQuery.of(ctx).viewInsets.bottom+16),child:SizedBox(height:MediaQuery.of(ctx).size.height*.82,child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+      final keyboardInset=MediaQuery.viewInsetsOf(ctx).bottom;
+      final screenHeight=MediaQuery.sizeOf(ctx).height;
+      final sheetHeight=(screenHeight-keyboardInset-32).clamp(300.0,screenHeight*.88).toDouble();
+      return Padding(padding:EdgeInsets.fromLTRB(16,16,16,keyboardInset+16),child:SizedBox(height:sheetHeight,child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
         Row(children:[const Expanded(child:Text('Filter matches',style:TextStyle(fontSize:20,fontWeight:FontWeight.w700,color:AppPalette.darkMaroon))),IconButton(onPressed:()=>Navigator.pop(ctx),icon:const Icon(Icons.close,color:AppPalette.darkMaroon))]),
         Expanded(child:SingleChildScrollView(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
           field('Name or keyword',a),
           Row(children:[Expanded(child:field('Minimum age',b,keyboard:TextInputType.number)),const SizedBox(width:8),Expanded(child:field('Maximum age',c,keyboard:TextInputType.number))]),
           const Text('Religion & community',style:TextStyle(fontWeight:FontWeight.w700,color:AppPalette.maroon)),
-          Wrap(spacing:8,runSpacing:8,children:[filterField('Religion','religionId'),filterField('Caste','casteId'),filterField('Sub-caste','subCasteId'),filterField('Mother tongue','motherTongue')]),
+          filterGrid([filterField('Religion','religionId'),filterField('Caste','casteId'),filterField('Sub-caste','subCasteId'),filterField('Mother tongue','motherTongue')]),
           const SizedBox(height:10),const Text('Personal preferences',style:TextStyle(fontWeight:FontWeight.w700,color:AppPalette.maroon)),
-          Wrap(spacing:8,runSpacing:8,children:[filterField('Preferred gender','preferredGender'),filterField('Marital status','maritalStatus'),filterField('Min height feet','minHeightFeet',numeric:true),filterField('Min height inches','minHeightInches',numeric:true),filterField('Max height feet','maxHeightFeet',numeric:true),filterField('Max height inches','maxHeightInches',numeric:true)]),
+          filterGrid([filterField('Preferred gender','preferredGender'),filterField('Marital status','maritalStatus'),filterField('Min height feet','minHeightFeet',numeric:true),filterField('Min height inches','minHeightInches',numeric:true),filterField('Max height feet','maxHeightFeet',numeric:true),filterField('Max height inches','maxHeightInches',numeric:true)]),
           const SizedBox(height:10),const Text('Education & career',style:TextStyle(fontWeight:FontWeight.w700,color:AppPalette.maroon)),
-          Wrap(spacing:8,runSpacing:8,children:[filterField('Education field','educationFieldId'),filterField('Course','courseId'),filterField('Qualification','qualificationId'),filterField('Work type','occupationId'),filterField('Occupation','professionId'),filterField('Education','education'),filterField('Profession text','profession'),filterField('Work type text','workType'),filterField('Min yearly income (LPA)','minYearlyIncome',numeric:true),filterField('Max yearly income (LPA)','maxYearlyIncome',numeric:true)]),
+          filterGrid([filterField('Education field','educationFieldId'),filterField('Course','courseId'),filterField('Qualification','qualificationId'),filterField('Work type','occupationId'),filterField('Occupation','professionId'),filterField('Education','education'),filterField('Profession text','profession'),filterField('Work type text','workType'),filterField('Min yearly income (LPA)','minYearlyIncome',numeric:true),filterField('Max yearly income (LPA)','maxYearlyIncome',numeric:true)]),
           TextButton.icon(onPressed:()async{await _loadSavedDiscoverPreferences(force:true);setModalState((){});},icon:const Icon(Icons.refresh,color:Color(0xFFB68A55)),label:const Text('Use saved preferences')),
           const SizedBox(height:10),const Text('Location',style:TextStyle(fontWeight:FontWeight.w700,color:AppPalette.maroon)),
-          Wrap(spacing:8,runSpacing:8,children:[filterField('Country','countryId'),filterField('State','stateId'),filterField('City','cityId')]),
+          filterGrid([filterField('Country','countryId'),filterField('State','stateId'),filterField('City','cityId')]),
           const SizedBox(height:10),const Text('Hobbies & habits',style:TextStyle(fontWeight:FontWeight.w700,color:AppPalette.maroon)),
           lifestyleChips('Hobbies',discoveryOptions['hobbyIds']??const [],selectedFilterHobbyIds,loading:_loadingDiscoveryOptions.contains('hobbyIds')),
           lifestyleChips('Habits',discoveryOptions['habitIds']??const [],selectedFilterHabitIds,loading:_loadingDiscoveryOptions.contains('habitIds')),
@@ -407,12 +424,32 @@ class _WorkspaceTabState extends State<_WorkspaceTab> {
     _discoverModalSetState=null;
   }
   List<Widget> discover()=>[
-    panel(Row(children:[
-      const Icon(AppIcons.search,size:18,color:AppPalette.gold),const SizedBox(width:8),
-      const Expanded(child:Text('Find profiles that match your preferences.',style:TextStyle(color:AppPalette.secondary,fontSize:12))),
-      OutlinedButton.icon(onPressed:working?null:openDiscoverFilters,icon:const Icon(Icons.tune,size:16,color:Color(0xFF8B6A9A)),label:Text(activeDiscoverFilterCount==0?'Filters':'Filters ($activeDiscoverFilterCount)')),
-    ])),
-    if(items.isEmpty)panel(Column(children:[const Icon(Icons.search_off_rounded,size:36,color:AppPalette.gold),const SizedBox(height:8),const Text('No profiles found. Complete your profile and try again.',textAlign:TextAlign.center)])),
+    const UserSectionHeader(title:'Find your match',subtitle:'Discover profiles aligned with your preferences.'),
+    panel(LayoutBuilder(builder:(context,constraints){
+      final filterButton=OutlinedButton.icon(
+        onPressed:working?null:openDiscoverFilters,
+        icon:const Icon(Icons.tune_rounded,size:16),
+        label:Text(activeDiscoverFilterCount==0?'Refine search':'Filters ($activeDiscoverFilterCount)'),
+      );
+      if(constraints.maxWidth<350)return Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
+        const Text('Explore compatible profiles',style:TextStyle(color:AppPalette.secondary,fontSize:12)),
+        const SizedBox(height:10),filterButton,
+      ]);
+      return Row(children:[
+        const Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+          Text('Your discovery list',style:TextStyle(color:AppPalette.darkMaroon,fontSize:14,fontWeight:FontWeight.w700)),
+          SizedBox(height:3),
+          Text('Refine by community, lifestyle and location.',style:TextStyle(color:AppPalette.secondary,fontSize:10)),
+        ])),
+        const SizedBox(width:8),filterButton,
+      ]);
+    })),
+    if(items.isEmpty)UserEmptyState(
+      icon:Icons.search_off_rounded,
+      title:'No profiles found yet',
+      message:'Try adjusting your filters or complete more of your biodata to improve your recommendations.',
+      action:OutlinedButton.icon(onPressed:working?null:openDiscoverFilters,icon:const Icon(Icons.tune_rounded,size:16),label:const Text('Adjust filters')),
+    ),
     // Matches PartnerPreferencesPage.tsx's results heading exactly ("X profiles"),
     // the live /preferences page — not the unused DiscoverPage.tsx, whose
     // "X verified profiles found" copy doesn't actually ship.
@@ -431,15 +468,19 @@ class _WorkspaceTabState extends State<_WorkspaceTab> {
        final shortlisted=shortlistedIds.contains(id);
        return AdminFadeIn(delay:Duration(milliseconds:25*entry.key),child:panel(Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
          Row(children:[
-           Stack(clipBehavior:Clip.none,children:[
-             Container(width:50,height:50,decoration:BoxDecoration(shape:BoxShape.circle,gradient:avatar==null?const LinearGradient(colors:[AppPalette.gold,AppPalette.champagne]):null),clipBehavior:Clip.antiAlias,child:avatar==null?Center(child:Text(name.isEmpty?'V':name[0].toUpperCase(),style:const TextStyle(color:AppPalette.darkMaroon,fontWeight:FontWeight.w700,fontSize:18))):Image.memory(avatar,fit:BoxFit.cover)),
-             // Every Discover result is an approved, visible profile, so Web
-             // shows this badge unconditionally on every card (DiscoverPage.tsx).
-             Positioned(right:-2,bottom:-2,child:Container(padding:const EdgeInsets.all(2),decoration:const BoxDecoration(shape:BoxShape.circle,color:AppPalette.surface),child:const Icon(Icons.check_circle,size:15,color:Color(0xFF287A55)))),
-           ]),
-           const SizedBox(width:10),
-           Expanded(child:Text(name.isEmpty?'VedicVivah member':name,style:const TextStyle(fontWeight:FontWeight.w700,color:AppPalette.darkMaroon,fontSize:16))),
-           if(status.isNotEmpty)Container(padding:const EdgeInsets.symmetric(horizontal:8,vertical:4),decoration:BoxDecoration(color:(status=='Accepted'?const Color(0xFF287A55):AppPalette.gold).withValues(alpha:.12),borderRadius:BorderRadius.circular(20)),child:Text(status,style:TextStyle(fontSize:10,fontWeight:FontWeight.w700,color:status=='Accepted'?const Color(0xFF287A55):AppPalette.gold))),
+           Container(
+             width:48,height:62,
+             decoration:BoxDecoration(color:AppPalette.background,borderRadius:BorderRadius.circular(7),border:Border.all(color:AppPalette.border)),
+             clipBehavior:Clip.antiAlias,
+             child:avatar==null?Center(child:Text(name.isEmpty?'V':name[0].toUpperCase(),style:const TextStyle(color:AppPalette.maroon,fontWeight:FontWeight.w700,fontSize:19))):Image.memory(avatar,fit:BoxFit.cover),
+           ),
+           const SizedBox(width:12),
+           Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+             Text(name.isEmpty?'VedicVivah member':name,maxLines:1,overflow:TextOverflow.ellipsis,style:const TextStyle(fontWeight:FontWeight.w700,color:AppPalette.darkMaroon,fontSize:15)),
+             const SizedBox(height:5),
+             const UserStatusPill(label:'VERIFIED',color:Color(0xFF287A55)),
+             if(status.isNotEmpty)Padding(padding:const EdgeInsets.only(top:5),child:UserStatusPill(label:status.toUpperCase(),color:status=='Accepted'?const Color(0xFF287A55):AppPalette.gold)),
+           ])),
          ]),
          if(details.isNotEmpty)Padding(padding:const EdgeInsets.only(top:6),child:Text(details,style:const TextStyle(color:AppPalette.secondary,fontSize:12))),
          if((p['aboutMe']??'').toString().isNotEmpty)Padding(padding:const EdgeInsets.only(top:4),child:Text(p['aboutMe'].toString(),maxLines:2,overflow:TextOverflow.ellipsis)),
@@ -683,8 +724,10 @@ class _WorkspaceTabState extends State<_WorkspaceTab> {
     });
   }
   List<Widget> preferences()=>[
-    panel(Column(children:[
-Align(alignment:Alignment.centerLeft,child:Text('Match gender: ${choice.isEmpty?'All members':'${choice} profiles'}',style:const TextStyle(color:AppPalette.secondary))),
+    const UserSectionHeader(title:'Partner preferences',subtitle:'Set the qualities and values that matter most to you.'),
+    panel(Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+      sectionLabel('BASIC PREFERENCES'),
+      Text('Match gender: ${choice.isEmpty?'All members':'${choice} profiles'}',style:const TextStyle(color:AppPalette.secondary,fontSize:12)),
       const SizedBox(height:10),
       PremiumSelectField<String>(
         label:'Preferred marital status',value:marital,
@@ -695,28 +738,50 @@ Align(alignment:Alignment.centerLeft,child:Text('Match gender: ${choice.isEmpty?
         onChanged:(x)=>setState(()=>marital=x??''),
       ),
       const SizedBox(height:10),
-      if(adminAgeGapEnabled)Padding(padding:const EdgeInsets.only(bottom:11),child:Text('Age is matched automatically for all members; there is no age filter to set here.',style:TextStyle(color:AppPalette.secondary,fontSize:12,fontStyle:FontStyle.italic)))
-      else Row(children:[Expanded(child:field('Minimum age',a,keyboard:TextInputType.number)),const SizedBox(width:8),Expanded(child:field('Maximum age',b,keyboard:TextInputType.number))]),
+      if(adminAgeGapEnabled)
+        const Padding(padding:EdgeInsets.only(bottom:10),child:Text('Age is matched automatically for all members.',style:TextStyle(color:AppPalette.secondary,fontSize:11,fontStyle:FontStyle.italic)))
+      else Row(children:[Expanded(child:field('Minimum age',a,keyboard:TextInputType.number)),const SizedBox(width:10),Expanded(child:field('Maximum age',b,keyboard:TextInputType.number))]),
       field('Additional requirements',c,lines:3),
-      if(activePreferenceChips.isNotEmpty)Padding(padding:const EdgeInsets.only(bottom:8),child:Wrap(spacing:8,runSpacing:8,children:activePreferenceChips.map((chip)=>Chip(label:Text(chip.$1,style:const TextStyle(fontSize:11)),onDeleted:()=>setState(chip.$2),deleteIconColor:AppPalette.secondary,backgroundColor:AppPalette.champagne.withValues(alpha:.35))).toList())),
-      const Divider(),sectionLabel('Height range'),
-      prefField('Minimum height (feet)','minHeightFeet'),prefField('Minimum height (inches)','minHeightInches'),prefField('Maximum height (feet)','maxHeightFeet'),prefField('Maximum height (inches)','maxHeightInches'),
-      const Divider(),sectionLabel('Community preferences'),
-      prefField('Religion','religionId'),prefField('Caste','casteId'),prefField('Sub-caste','subCasteId'),prefField('Mother tongue','motherTongue'),
-      const Divider(),sectionLabel('Education & career preferences'),
-      // Web labels professionId "Occupation" and occupationId "Work Type" —
-      // field keys below are unchanged, only the on-screen labels match Web.
-      prefField('Education Level','educationFieldId'),prefField('Course / Degree','courseId'),prefField('Qualification','qualificationId'),prefField('Work Type','occupationId'),prefField('Occupation','professionId'),prefField('Work type text','workType'),prefField('Minimum yearly income (LPA)','minYearlyIncome'),prefField('Maximum yearly income (LPA)','maxYearlyIncome'),
-      const Divider(),sectionLabel('Location preferences'),
-      prefField('Country','countryId'),prefField('State','stateId'),prefField('City','cityId'),
-      const Divider(),sectionLabel('Hobbies & habits preferences'),
+      if(activePreferenceChips.isNotEmpty)Padding(padding:const EdgeInsets.only(bottom:8),child:Wrap(spacing:7,runSpacing:7,children:activePreferenceChips.map((chip)=>Chip(label:Text(chip.$1,style:const TextStyle(fontSize:10)),onDeleted:()=>setState(chip.$2),deleteIconColor:AppPalette.secondary,backgroundColor:AppPalette.background,side:const BorderSide(color:AppPalette.border))).toList())),
+    ])),
+    panel(Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+      sectionLabel('HEIGHT & COMMUNITY'),
+      prefField('Minimum height (feet)','minHeightFeet'),
+      prefField('Minimum height (inches)','minHeightInches'),
+      prefField('Maximum height (feet)','maxHeightFeet'),
+      prefField('Maximum height (inches)','maxHeightInches'),
+      const Divider(height:22),
+      prefField('Religion','religionId'),
+      prefField('Caste','casteId'),
+      prefField('Sub-caste','subCasteId'),
+      prefField('Mother tongue','motherTongue'),
+    ])),
+    panel(Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+      sectionLabel('EDUCATION & CAREER'),
+      // Field keys and API mapping intentionally remain unchanged.
+      prefField('Education Level','educationFieldId'),
+      prefField('Course / Degree','courseId'),
+      prefField('Qualification','qualificationId'),
+      prefField('Work Type','occupationId'),
+      prefField('Occupation','professionId'),
+      prefField('Work type text','workType'),
+      prefField('Minimum yearly income (LPA)','minYearlyIncome'),
+      prefField('Maximum yearly income (LPA)','maxYearlyIncome'),
+    ])),
+    panel(Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+      sectionLabel('LOCATION & LIFESTYLE'),
+      prefField('Country','countryId'),
+      prefField('State','stateId'),
+      prefField('City','cityId'),
+      const Divider(height:22),
       lifestyleChips('Hobbies',prefOptions['hobbyIds']??const [],selectedPrefHobbyIds,loading:_loadingPreferenceOptions.contains('hobbyIds')),
       lifestyleChips('Habits',prefOptions['habitIds']??const [],selectedPrefHabitIds,loading:_loadingPreferenceOptions.contains('habitIds')),
-      button('Save preferences',()=>run(_savePartnerPreferences)),
-      const SizedBox(height:8),
-      SizedBox(width:double.infinity,child:OutlinedButton.icon(onPressed:working?null:_resetPartnerPreferences,icon:const Icon(Icons.restart_alt_rounded,size:16,color:Color(0xFFB68A55)),label:const Text('Reset'))),
     ])),
-    panel(const Text('Existing advanced community, career, height and location preference values are retained when saving this form.',style:TextStyle(color:AppPalette.secondary,fontSize:12))),
+    panel(Column(children:[
+      button('Save preferences',()=>run(_savePartnerPreferences)),
+      const SizedBox(height:7),
+      SizedBox(width:double.infinity,child:OutlinedButton.icon(onPressed:working?null:_resetPartnerPreferences,icon:const Icon(Icons.restart_alt_rounded,size:16),label:const Text('Reset preferences'))),
+    ])),
   ];
   Future<void> searchConnections()async{
     if(!mounted)return;
@@ -734,13 +799,13 @@ Align(alignment:Alignment.centerLeft,child:Text('Match gender: ${choice.isEmpty?
   List<Widget> messages()=>[
     field('Search conversations',a),
     panel(Column(children:[field('Search accepted connections',b),button('Find connections',searchConnections)])),
-    ...connections.map((u)=>panel(ListTile(contentPadding:EdgeInsets.zero,leading:const CircleAvatar(backgroundColor:AppPalette.champagne,child:Icon(Icons.person,color:AppPalette.maroon)),title:Text('${u['firstName']??''} ${u['lastName']??''}'),subtitle:Text([u['profession'],u['cityName']].where((x)=>x!=null&&x.toString().isNotEmpty).join(' · ')),trailing:TextButton.icon(onPressed:working?null:()=>startChat(u),icon:const Icon(Icons.chat_bubble_outline_rounded,size:15,color:Color(0xFF477F91)),label:const Text('Message'))))),
+    ...connections.map((u)=>panel(Row(children:[const Icon(Icons.person_outline_rounded,size:21,color:AppPalette.gold),const SizedBox(width:11),Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Text('${u['firstName']??''} ${u['lastName']??''}',style:const TextStyle(fontWeight:FontWeight.w600,color:AppPalette.darkMaroon)),Text([u['profession'],u['cityName']].where((x)=>x!=null&&x.toString().isNotEmpty).join(' · '),maxLines:1,overflow:TextOverflow.ellipsis,style:const TextStyle(fontSize:11,color:AppPalette.secondary))])),TextButton.icon(onPressed:working?null:()=>startChat(u),icon:const Icon(Icons.chat_bubble_outline_rounded,size:15),label:const Text('Message'))]))),
     if(items.where((c)=>(c['otherUserName']??'').toString().toLowerCase().contains(a.text.toLowerCase())).isEmpty)panel(Column(children:[const Icon(Icons.chat_bubble_outline_rounded,size:34,color:AppPalette.gold),const SizedBox(height:8),const Text('No conversations found.')])),
     ...items.where((c)=>(c['otherUserName']??'').toString().toLowerCase().contains(a.text.toLowerCase())).toList().asMap().entries.map((entry){
       final c=entry.value;final unread=((c['unreadCount'] as num?)?.toInt()??0)>0;
       final avatar=conversationAvatars[(c['otherUserId']??'').toString()];
       return AdminFadeIn(delay:Duration(milliseconds:20*entry.key),child:panel(InkWell(onTap:()=>openConversation(c),borderRadius:BorderRadius.circular(12),child:Row(children:[
-        Container(width:44,height:44,decoration:BoxDecoration(shape:BoxShape.circle,gradient:avatar==null?const LinearGradient(colors:[AppPalette.gold,AppPalette.champagne]):null),clipBehavior:Clip.antiAlias,child:avatar==null?const Icon(Icons.person,color:AppPalette.darkMaroon):Image.memory(avatar,fit:BoxFit.cover)),
+        Container(width:46,height:54,decoration:BoxDecoration(color:AppPalette.background,borderRadius:BorderRadius.circular(6),border:Border.all(color:AppPalette.border)),clipBehavior:Clip.antiAlias,child:avatar==null?const Icon(Icons.person_outline_rounded,color:AppPalette.maroon):Image.memory(avatar,fit:BoxFit.cover)),
         const SizedBox(width:12),
         Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
           Text(c['otherUserName']?.toString()??'Member',style: TextStyle(fontWeight:unread?FontWeight.w700:FontWeight.w600,color:AppPalette.darkMaroon)),
@@ -785,7 +850,7 @@ Align(alignment:Alignment.centerLeft,child:Text('Match gender: ${choice.isEmpty?
   String _dateLabel(dynamic raw){final date=DateTime.tryParse(raw?.toString()??'');if(date==null)return 'Not available';return '${date.day.toString().padLeft(2,'0')}/${date.month.toString().padLeft(2,'0')}/${date.year}';}
   List<Widget> plans()=>[
     panel(Row(children:[
-      Container(padding:const EdgeInsets.all(9),decoration:const BoxDecoration(shape:BoxShape.circle,gradient:LinearGradient(colors:[AppPalette.gold,AppPalette.champagne])),child:const Icon(Icons.workspace_premium_outlined,size:18,color:AppPalette.darkMaroon)),
+      const Icon(Icons.workspace_premium_outlined,size:22,color:AppPalette.gold),
       const SizedBox(width:12),
       Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
         Text(data.isEmpty?'No current subscription.':'Current plan: ${data['planName']??'Free'} · ${data['isExpired']==true?'Expired':'Active'}',style:const TextStyle(fontWeight:FontWeight.w700,color:AppPalette.darkMaroon)),
@@ -799,11 +864,11 @@ Align(alignment:Alignment.centerLeft,child:Text('Match gender: ${choice.isEmpty?
       final isCurrent=(data['planName']?.toString()??'')==(p['name']?.toString()??'')&&data['isExpired']!=true&&(data['planName']??'').toString().isNotEmpty;
       return AdminFadeIn(delay:Duration(milliseconds:30*entry.key),child:Container(
         margin:const EdgeInsets.only(bottom:10),
-        decoration:BoxDecoration(color:AppPalette.surface,borderRadius:BorderRadius.circular(18),border:Border.all(color:isCurrent?AppPalette.gold:AppPalette.border,width:isCurrent?2:1),boxShadow:[BoxShadow(color:AppPalette.darkMaroon.withValues(alpha:.05),blurRadius:10,offset:const Offset(0,4))]),
+        decoration:BoxDecoration(color:AppPalette.surface,borderRadius:BorderRadius.circular(14),border:Border.all(color:isCurrent?AppPalette.gold:AppPalette.border,width:isCurrent?1.5:1)),
         child:Padding(padding:const EdgeInsets.all(16),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
           Row(children:[
             Expanded(child:Text(p['name']?.toString()??'Plan',style:const TextStyle(fontSize:18,fontWeight:FontWeight.w700,color:AppPalette.darkMaroon))),
-            if(isCurrent)Container(padding:const EdgeInsets.symmetric(horizontal:9,vertical:4),decoration:BoxDecoration(color:AppPalette.gold.withValues(alpha:.15),borderRadius:BorderRadius.circular(20)),child:const Text('Current plan',style:TextStyle(fontSize:10,fontWeight:FontWeight.w700,color:AppPalette.darkMaroon))),
+            if(isCurrent)const UserStatusPill(label:'CURRENT PLAN',color:AppPalette.gold),
           ]),
           const SizedBox(height:4),
           Text('₹'+(p['price']??'').toString()+' / '+(p['durationMonths']??'').toString()+' months',style:const TextStyle(color:AppPalette.gold,fontWeight:FontWeight.w700,fontSize:15)),
@@ -898,7 +963,7 @@ class _ConversationSheetState extends State<_ConversationSheet>{
     Padding(
       padding: const EdgeInsets.symmetric(horizontal: 8),
       child: Row(children:[
-        Container(width:32,height:32,decoration:BoxDecoration(shape:BoxShape.circle,gradient:widget.avatar==null?const LinearGradient(colors:[AppPalette.gold,AppPalette.champagne]):null),clipBehavior:Clip.antiAlias,child:widget.avatar==null?const Icon(Icons.person,color:AppPalette.darkMaroon,size:18):Image.memory(widget.avatar!,fit:BoxFit.cover)),
+        Container(width:34,height:42,decoration:BoxDecoration(color:AppPalette.background,borderRadius:BorderRadius.circular(5),border:Border.all(color:AppPalette.border)),clipBehavior:Clip.antiAlias,child:widget.avatar==null?const Icon(Icons.person_outline_rounded,color:AppPalette.maroon,size:18):Image.memory(widget.avatar!,fit:BoxFit.cover)),
         const SizedBox(width:8),
         Expanded(child:Text(widget.conversation['otherUserName']?.toString()??'Conversation',style:const TextStyle(fontWeight:FontWeight.w600))),
         IconButton(tooltip:'Close conversation',onPressed:()=>Navigator.pop(context),icon:const Icon(Icons.close,color:AppPalette.darkMaroon)),

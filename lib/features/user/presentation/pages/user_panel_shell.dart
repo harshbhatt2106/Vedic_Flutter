@@ -119,7 +119,7 @@ class _UserPanelShellState extends State<UserPanelShell> {
     bool enabled = true,
     required VoidCallback onTap,
   }) => Padding(
-    padding: const EdgeInsets.symmetric(vertical: 2),
+    padding: const EdgeInsets.symmetric(vertical: 1),
     child: ListTile(
       leading: SizedBox(
         width: 28,
@@ -148,6 +148,8 @@ class _UserPanelShellState extends State<UserPanelShell> {
       selectedTileColor: AppPalette.champagne.withValues(alpha: .4),
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
       contentPadding: const EdgeInsets.symmetric(horizontal: 14),
+      visualDensity: const VisualDensity(vertical: -1),
+      minVerticalPadding: 9,
       onTap: enabled ? onTap : null,
     ),
   );
@@ -163,26 +165,18 @@ class _UserPanelShellState extends State<UserPanelShell> {
     child: SafeArea(child: Column(children: [
       Container(
         width: double.infinity,
-        padding: const EdgeInsets.fromLTRB(20, 22, 20, 20),
+        padding: const EdgeInsets.fromLTRB(20, 18, 20, 18),
         decoration: const BoxDecoration(
-          gradient: LinearGradient(
-            colors: [AppPalette.darkMaroon, AppPalette.maroon],
-            begin: Alignment.topLeft,
-            end: Alignment.bottomRight,
-          ),
+          color: AppPalette.darkMaroon,
         ),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           const BrandSidebarLogo(),
-          const SizedBox(height: 10),
-          const Text('VedicVivah', style: TextStyle(
-            color: Colors.white, fontSize: 23, fontWeight: FontWeight.w700,
-          )),
-          const SizedBox(height: 3),
+          const SizedBox(height: 4),
           const Text('YOUR PERSONAL SPACE', style: TextStyle(
             color: AppPalette.champagne, fontSize: 10,
             letterSpacing: 1.5, fontWeight: FontWeight.w600,
           )),
-          const SizedBox(height: 16),
+          const SizedBox(height: 14),
           Row(children: [
             Container(width: 38, height: 38, decoration: BoxDecoration(shape: BoxShape.circle, color: Colors.white.withValues(alpha: .12), border: Border.all(color: AppPalette.gold.withValues(alpha: .6))),
               child: Center(child: Text(widget.session.userName.isNotEmpty ? widget.session.userName[0].toUpperCase() : 'V', style: const TextStyle(color: AppPalette.gold, fontWeight: FontWeight.w700, fontSize: 15)))),

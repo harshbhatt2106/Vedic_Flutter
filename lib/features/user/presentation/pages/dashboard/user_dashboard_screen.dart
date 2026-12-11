@@ -3,6 +3,7 @@ import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import '../../../../../core/widgets/brand_app_bar.dart';
 import '../../../../../app/theme/app_theme.dart';
+import '../../widgets/user_design_system.dart';
 import '../../../../../app/theme/app_icons.dart';
 import '../../../../../core/api/api_client.dart';
 import '../../../../admin/presentation/widgets/admin_motion.dart';
@@ -112,201 +113,227 @@ class _UserDashboardScreenState extends State<UserDashboardScreen>{
  static const _months=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
  String _shortMonthYear(DateTime d)=>'${_months[d.month-1]} ${d.year}';
  String _ago(dynamic raw){final d=DateTime.tryParse(raw?.toString()??'');if(d==null)return '';final m=DateTime.now().difference(d.toLocal()).inMinutes;if(m<1)return 'Just now';if(m<60)return '$m m ago';final h=(m/60).round();if(h<24)return '$h h ago';return '${(h/24).round()}d ago';}
- @override Widget build(BuildContext context){
- final p=_profile;final done=_done;final percent=done*10;final unread=_unreadCount;
- if(_loading)return Scaffold(backgroundColor:AppPalette.background,appBar:_appBar(),body:_skeleton());
- return Scaffold(backgroundColor:AppPalette.background,appBar:_appBar(),
- body:RefreshIndicator(color:AppPalette.maroon,onRefresh:_load,child:ListView(padding:const EdgeInsets.fromLTRB(18,8,18,34),children:[
- if(_error!=null)_errorCard(),
- if(_myStory!=null)_myStoryBanner(_myStory!),
- if(_stories.isNotEmpty)_successStories(),const SizedBox(height:15),
- AdminFadeIn(delay:const Duration(milliseconds:30),child:_hero(p)),const SizedBox(height:15),
- AdminFadeIn(delay:const Duration(milliseconds:60),child:_strength(percent,done)),const SizedBox(height:15),
- AdminFadeIn(delay:const Duration(milliseconds:90),child:LayoutBuilder(builder:(context,constraints){
-   final width=constraints.maxWidth;
-   final ratio=width<360?1.08:width<420?1.2:width<620?1.35:1.55;
-   return GridView.extent(
-     maxCrossAxisExtent:250,
-     shrinkWrap:true,
-     physics:const NeverScrollableScrollPhysics(),
-     mainAxisSpacing:12,
-     crossAxisSpacing:12,
-     childAspectRatio:ratio,
-     children:[
-       _stat('MATCHES FOR YOU',_matchCount,AppIcons.search,()=>widget.onNavigate(10),const Color(0xFF8B2942)),
-       _stat('SHORTLISTED',_shortlist.length,AppIcons.successStories,()=>widget.onNavigate(2),const Color(0xFFAD5B79)),
-       _stat('UNREAD UPDATES',unread,Icons.notifications_none_rounded,()=>widget.onNavigate(1),const Color(0xFFB68A55)),
-       _stat('PHOTOS UPLOADED',_photos.length,Icons.photo_camera_outlined,()=>widget.onNavigate(12),const Color(0xFF477F91)),
-     ],
-   );
- })),
- const SizedBox(height:14),AdminFadeIn(delay:const Duration(milliseconds:110),child:_quickActions()),
- const SizedBox(height:23),_heading('Latest updates','See all',()=>widget.onNavigate(1)),const SizedBox(height:9),AdminFadeIn(delay:const Duration(milliseconds:130),child:_notificationsCard()),
- const SizedBox(height:22),_heading('Your shortlist','Open',()=>widget.onNavigate(2)),const SizedBox(height:9),AdminFadeIn(delay:const Duration(milliseconds:150),child:_shortlistCard()),
- ])));
- }
- PreferredSizeWidget _appBar()=>BrandAppBar(
-   title:'Dashboard',
-   leading:IconButton(tooltip:'Open navigation menu',onPressed:widget.onOpenMenu,icon:const Icon(Icons.menu_rounded,color:AppPalette.darkMaroon)),
-   actions:[
-     IconButton(tooltip:'Refresh dashboard',onPressed:_load,icon:const Icon(AppIcons.refresh,color:Color(0xFFB68A55))),
-     IconButton(tooltip:'Sign out',onPressed:widget.onSignOut,icon:const Icon(AppIcons.signOut,color:Color(0xFF9B4D5D))),
-   ],
- );
- Widget _skeleton()=>ListView(padding:const EdgeInsets.fromLTRB(18,14,18,34),children:const [
-   AdminShimmer(height:150,borderRadius:22),SizedBox(height:15),
-   AdminShimmer(height:90,borderRadius:17),SizedBox(height:15),
-   AdminShimmer(height:120,borderRadius:17),SizedBox(height:14),
-   AdminShimmer(height:70,borderRadius:17),SizedBox(height:22),
-   AdminShimmer(height:140,borderRadius:17),
- ]);
- Widget _hero(Map<String,dynamic>? p){
- final complete=p?['isProfileComplete']==true;final status=p?['approvalStatus']?.toString()??'Pending';
- final age=p?['dateOfBirth']==null?null:_age(p?['dateOfBirth']);
- final sub=[if(age!=null&&age>0)'$age yrs',p?['profession']?.toString(),p?['cityName']?.toString()].where((x)=>x!=null&&x.isNotEmpty).join(' · ');
- final label=p==null||!complete?'BIODATA INCOMPLETE':status=='Approved'?'PROFILE LIVE':status=='Rejected'?'CHANGES REQUESTED':'UNDER REVIEW';
- return Container(padding:const EdgeInsets.all(20),decoration:BoxDecoration(borderRadius:BorderRadius.circular(22),gradient:const LinearGradient(colors:[AppPalette.darkMaroon,AppPalette.maroon],begin:Alignment.topLeft,end:Alignment.bottomRight),boxShadow:[BoxShadow(color:AppPalette.darkMaroon.withValues(alpha:.15),blurRadius:20,offset:const Offset(0,9))]),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
- Row(children:[
-   Stack(clipBehavior:Clip.none,children:[
-     Container(width:56,height:56,clipBehavior:Clip.antiAlias,decoration:BoxDecoration(shape:BoxShape.circle,color:AppPalette.champagne.withValues(alpha:.18),border:Border.all(color:AppPalette.gold)),child:_primaryPhotoBytes!=null?Image.memory(_primaryPhotoBytes!,fit:BoxFit.cover):Center(child:Text(_initial,style:const TextStyle(color:AppPalette.champagne,fontSize:24)))),
-     if(_photos.isEmpty)Positioned(right:-4,bottom:-4,child:InkWell(onTap:()=>widget.onNavigate(12),borderRadius:BorderRadius.circular(20),child:Container(padding:const EdgeInsets.all(5),decoration:const BoxDecoration(shape:BoxShape.circle,color:AppPalette.gold),child:const Icon(Icons.add_a_photo_rounded,size:13,color:AppPalette.darkMaroon)))),
-   ]),
-   const SizedBox(width:12),Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
-     Text(_greeting,style:const TextStyle(color:AppPalette.champagne,fontSize:11,fontWeight:FontWeight.w700,letterSpacing:1.4,fontFamily:'sans-serif')),
-     const SizedBox(height:3),
-     Text(_name,style:const TextStyle(color:Colors.white,fontSize:20,fontWeight:FontWeight.w600)),
-     if(sub.isNotEmpty)Text(sub,style:const TextStyle(color:AppPalette.champagne,fontSize:11,fontFamily:'sans-serif')),
-   ]))]),
- const SizedBox(height:15),Container(padding:const EdgeInsets.symmetric(horizontal:11,vertical:7),decoration:BoxDecoration(color:Colors.white.withValues(alpha:.13),borderRadius:BorderRadius.circular(24)),child:Text(label,style:const TextStyle(color:AppPalette.champagne,fontSize:10,fontWeight:FontWeight.w700,letterSpacing:1,fontFamily:'sans-serif'))),
- if(status=='Rejected'&&(p?['rejectionReason']?.toString().isNotEmpty??false))Padding(padding:const EdgeInsets.only(top:10),child:Text('Reason: ${p?['rejectionReason']}',style:const TextStyle(color:Colors.white70,fontSize:12))),
- const SizedBox(height:16),Wrap(spacing:10,runSpacing:10,children:[
-   ElevatedButton(onPressed:()=>widget.onNavigate(10),style:ElevatedButton.styleFrom(backgroundColor:AppPalette.gold,foregroundColor:AppPalette.darkMaroon),child:const Row(mainAxisSize:MainAxisSize.min,children:[Text('Find matches'),SizedBox(width:6),Icon(Icons.arrow_forward_rounded,size:16)])),
-   OutlinedButton(onPressed:()=>widget.onNavigate(11),style:OutlinedButton.styleFrom(foregroundColor:Colors.white,side:const BorderSide(color:Colors.white54)),child:const Text('View my biodata')),
- ]),
- ]));
- }
- Widget _myStoryBanner(Map<String,dynamic> story){final date=DateTime.tryParse(story['marriedOn']?.toString()??'');
-  return AdminFadeIn(child:Container(margin:const EdgeInsets.only(bottom:15),padding:const EdgeInsets.all(16),decoration:BoxDecoration(borderRadius:BorderRadius.circular(18),gradient:const LinearGradient(colors:[AppPalette.gold,AppPalette.champagne]),boxShadow:[BoxShadow(color:AppPalette.gold.withValues(alpha:.3),blurRadius:16,offset:const Offset(0,6))]),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
-    const Text('A VEDICVIVAH CELEBRATION',style:TextStyle(color:AppPalette.darkMaroon,fontSize:10,fontWeight:FontWeight.w700,letterSpacing:1.4)),
-    const SizedBox(height:6),
-    Text('Congratulations ${story['husbandName']??''} & ${story['wifeName']??''}!',style:const TextStyle(color:AppPalette.darkMaroon,fontWeight:FontWeight.w700,fontSize:16)),
-    if((story['message']??'').toString().isNotEmpty)Padding(padding:const EdgeInsets.only(top:4),child:Text(story['message'].toString(),style:const TextStyle(color: Color(0xFF5B4330),fontSize:12))),
-    if(date!=null)Padding(padding:const EdgeInsets.only(top:4),child:Text(_shortMonthYear(date),style:const TextStyle(color:AppPalette.darkMaroon,fontSize:11,fontWeight:FontWeight.w600))),
-  ])));
- }
- Widget _successStories()=>Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
-  const Text('VEDICVIVAH CELEBRATIONS',style:TextStyle(color:AppPalette.gold,fontSize:10,fontWeight:FontWeight.w700,letterSpacing:1.5)),
-  const SizedBox(height:8),
-  ..._stories.take(3).map((raw){final story=raw is Map?raw:<String,dynamic>{};final date=DateTime.tryParse(story['marriedOn']?.toString()??'');return _panel(Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
-    Text('Congratulations to ${story['husbandName']??'Our members'} & ${story['wifeName']??''}!',style:const TextStyle(color:AppPalette.darkMaroon,fontWeight:FontWeight.w700,fontSize:15)),
-    if((story['message']??'').toString().isNotEmpty)Text(story['message'].toString(),style:const TextStyle(color:AppPalette.secondary,fontSize:12)),
-    if(date!=null)Text('${date.month.toString().padLeft(2,'0')}/${date.year}',style:const TextStyle(color:AppPalette.gold,fontSize:11)),
-  ]));}),
-  const SizedBox(height:8),
- ]);
- Widget _strength(int percent,int done){final missing=_missingSections;final complete=missing.isEmpty;
-  return _panel(Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
- Row(children:[const Expanded(child:Text('BIODATA STRENGTH',style:TextStyle(color:AppPalette.gold,fontSize:11,fontWeight:FontWeight.w700,letterSpacing:1.4,fontFamily:'sans-serif'))),Text('$percent%',style:const TextStyle(color:AppPalette.maroon,fontSize:22,fontWeight:FontWeight.w700))]),
- const SizedBox(height:10),ClipRRect(borderRadius:BorderRadius.circular(20),child:TweenAnimationBuilder<double>(tween:Tween(begin:0,end:percent/100),duration:const Duration(milliseconds:600),curve:Curves.easeOutCubic,builder:(_,value,__)=>LinearProgressIndicator(value:value,minHeight:8,backgroundColor:AppPalette.champagne,color:AppPalette.maroon))),
- const SizedBox(height:9),Text(complete?'Complete & ready':'$done of ${_sections.length+2} sections complete',style:const TextStyle(color:AppPalette.ink,fontSize:14,fontWeight:FontWeight.w600,fontFamily:'sans-serif')),
- const SizedBox(height:3),Text(complete?'Families can see a full picture of you.':'Complete profiles receive more genuine interest.',style:const TextStyle(color:AppPalette.secondary,fontSize:12,fontFamily:'sans-serif')),
- if(complete)Padding(padding:const EdgeInsets.only(top:10),child:Row(children:const[Icon(Icons.check_circle_rounded,size:17,color:Color(0xFF356B4A)),SizedBox(width:6),Text('All sections complete',style:TextStyle(color:Color(0xFF356B4A),fontSize:13,fontWeight:FontWeight.w600))]))
- else Padding(padding:const EdgeInsets.only(top:10),child:Wrap(spacing:6,runSpacing:6,children:[
-   ...missing.take(4).map((name)=>ActionChip(
-     onPressed:()=>widget.onNavigate(11),
-     backgroundColor:AppPalette.champagne.withValues(alpha:.5),
-     side:BorderSide(color:AppPalette.gold.withValues(alpha:.4)),
-     label:Text(name,style:const TextStyle(fontSize:11,color:AppPalette.darkMaroon,fontWeight:FontWeight.w600)),
-     labelPadding:const EdgeInsets.symmetric(horizontal:2),
-   )),
-   if(missing.length>4)Padding(padding:const EdgeInsets.symmetric(vertical:6),child:Text('+${missing.length-4} more to complete',style:const TextStyle(color:AppPalette.secondary,fontSize:11))),
- ])),
- ]));
- }
- Widget _stat(String title,int value,IconData icon,VoidCallback onTap,Color accent)=>Material(
-   color:Colors.transparent,
-   child:InkWell(
-     onTap:onTap,
-     borderRadius:BorderRadius.circular(18),
-     child:Ink(
-       decoration:BoxDecoration(
-         color:AppPalette.surface,
-         borderRadius:BorderRadius.circular(18),
-         border:Border.all(color:accent.withValues(alpha:.22)),
-         boxShadow:[BoxShadow(color:AppPalette.darkMaroon.withValues(alpha:.055),blurRadius:14,offset:const Offset(0,5))],
-       ),
-       child:Padding(
-         padding:const EdgeInsets.all(13),
-         child:Column(
-           crossAxisAlignment:CrossAxisAlignment.start,
-           mainAxisAlignment:MainAxisAlignment.spaceBetween,
-           children:[
-             Row(children:[
-               Container(
-                 width:36,height:36,
-                 decoration:BoxDecoration(color:accent.withValues(alpha:.12),borderRadius:BorderRadius.circular(12)),
-                 child:Icon(icon,color:accent,size:19),
-               ),
-               const Spacer(),
-               Icon(Icons.arrow_outward_rounded,size:15,color:accent.withValues(alpha:.72)),
-             ]),
-             Column(
-               crossAxisAlignment:CrossAxisAlignment.start,
-               mainAxisSize:MainAxisSize.min,
-               children:[
-                 AnimatedSwitcher(
-                   duration:const Duration(milliseconds:250),
-                   child:Text(
-                     value.toString(),
-                     key:ValueKey(value),
-                     maxLines:1,
-                     overflow:TextOverflow.ellipsis,
-                     style:const TextStyle(color:AppPalette.darkMaroon,fontSize:25,fontWeight:FontWeight.w700,height:1.05,),
-                   ),
-                 ),
-                 const SizedBox(height:5),
-                 Text(
-                   title,
-                   maxLines:2,
-                   overflow:TextOverflow.ellipsis,
-                   style:const TextStyle(color:AppPalette.secondary,fontSize:10,fontWeight:FontWeight.w700,letterSpacing:.55,height:1.2,fontFamily:'sans-serif'),
-                 ),
-               ],
-             ),
-           ],
-         ),
+ @override
+ Widget build(BuildContext context) {
+   final p=_profile;
+   final done=_done;
+   final percent=done*10;
+   if(_loading)return Scaffold(backgroundColor:AppPalette.background,appBar:_appBar(),body:_skeleton());
+   return Scaffold(
+     backgroundColor:AppPalette.background,
+     appBar:_appBar(),
+     body:RefreshIndicator(
+       color:AppPalette.maroon,
+       onRefresh:_load,
+       child:ListView(
+         padding:const EdgeInsets.fromLTRB(18,18,18,36),
+         children:[
+           if(_error!=null)_errorCard(),
+           if(_myStory!=null)_myStoryBanner(_myStory!),
+           if(_stories.isNotEmpty)_successStories(),
+           _hero(p),
+           const SizedBox(height:14),
+           _strength(percent,done),
+           const SizedBox(height:22),
+           const UserSectionHeader(title:'Your activity',subtitle:'A quick view of your VedicVivah journey'),
+           LayoutBuilder(builder:(context,constraints){
+             final columns=constraints.maxWidth<350?1:2;
+             final gap=10.0;
+             final width=(constraints.maxWidth-gap*(columns-1))/columns;
+             final stats=[
+               _stat('MATCHES FOR YOU',_matchCount,AppIcons.search,()=>widget.onNavigate(10),AppPalette.maroon),
+               _stat('SHORTLISTED',_shortlist.length,AppIcons.successStories,()=>widget.onNavigate(2),const Color(0xFF9B5368)),
+               _stat('UNREAD UPDATES',_unreadCount,Icons.notifications_none_rounded,()=>widget.onNavigate(1),AppPalette.gold),
+               _stat('PHOTOS UPLOADED',_photos.length,Icons.photo_camera_outlined,()=>widget.onNavigate(12),const Color(0xFF547A78)),
+             ];
+             return Wrap(spacing:gap,runSpacing:gap,children:stats.map((item)=>SizedBox(width:width,child:item)).toList());
+           }),
+           const SizedBox(height:22),
+           const UserSectionHeader(title:'Your next steps',subtitle:'Continue building a complete introduction'),
+           _quickActions(),
+           const SizedBox(height:24),
+           UserSectionHeader(title:'Latest updates',subtitle:'Recent activity on your account',trailing:_sectionLink('See all',()=>widget.onNavigate(1))),
+           _notificationsCard(),
+           const SizedBox(height:22),
+           UserSectionHeader(title:'Your shortlist',subtitle:'Profiles you have saved for later',trailing:_sectionLink('Open',()=>widget.onNavigate(2))),
+           _shortlistCard(),
+         ],
        ),
      ),
-   ),
+   );
+ }
+ // Mirrors DashboardPage.tsx's "See all"/"Open" panel-head links.
+ Widget _sectionLink(String label,VoidCallback onTap)=>TextButton(onPressed:onTap,child:Row(mainAxisSize:MainAxisSize.min,children:[Text(label,style:const TextStyle(fontSize:12,fontWeight:FontWeight.w600)),const SizedBox(width:3),const Icon(Icons.arrow_forward_rounded,size:13)]));
+ PreferredSizeWidget _appBar()=>BrandAppBar(
+   title:'Dashboard',
+   leading:IconButton(tooltip:'Open navigation menu',onPressed:widget.onOpenMenu,icon:const Icon(Icons.menu_rounded,color:AppPalette.surface)),
+   actions:[
+     IconButton(tooltip:'Refresh dashboard',onPressed:_load,icon:const Icon(AppIcons.refresh,color:AppPalette.champagne)),
+     IconButton(tooltip:'Sign out',onPressed:widget.onSignOut,icon:const Icon(AppIcons.signOut,color:AppPalette.champagne)),
+   ],
  );
- Widget _quickActions()=>_panel(Wrap(spacing:8,runSpacing:8,children:[
-  OutlinedButton.icon(onPressed:()=>widget.onNavigate(10),icon:Icon(AppIcons.search,size:17,color:const Color(0xFF5276A5)),label:const Text('Find matches')),
-  OutlinedButton.icon(onPressed:()=>widget.onNavigate(11),icon:Icon(AppIcons.myProfile,size:17,color:const Color(0xFF477F91)),label:const Text('Edit biodata')),
-  OutlinedButton.icon(onPressed:()=>widget.onNavigate(5),icon:Icon(AppIcons.successStories,size:17,color:const Color(0xFFAD5B79)),label:const Text('Interests')),
-  OutlinedButton.icon(onPressed:()=>widget.onNavigate(14),icon:const Icon(Icons.chat_bubble_outline_rounded,size:17,color:Color(0xFF477F91)),label:const Text('Messages')),
- ]));
- Widget _heading(String title,String linkLabel,VoidCallback onLink)=>Row(children:[
-   Expanded(child:Text(title,style:const TextStyle(color:AppPalette.darkMaroon,fontSize:21,fontWeight:FontWeight.w600))),
-   TextButton(onPressed:onLink,child:Row(mainAxisSize:MainAxisSize.min,children:[Text(linkLabel,style:const TextStyle(fontSize:13,fontWeight:FontWeight.w600)),const SizedBox(width:3),const Icon(Icons.arrow_forward_rounded,size:15)])),
+ Widget _skeleton()=>ListView(padding:const EdgeInsets.fromLTRB(18,18,18,34),children:const [
+   AdminShimmer(height:24,width:150,borderRadius:5),SizedBox(height:12),
+   AdminShimmer(height:126,borderRadius:15),SizedBox(height:14),
+   AdminShimmer(height:82,borderRadius:14),SizedBox(height:20),
+   AdminShimmer(height:100,borderRadius:14),SizedBox(height:20),
+   AdminShimmer(height:120,borderRadius:14),
  ]);
+ Widget _hero(Map<String,dynamic>? p){
+   final complete=p?['isProfileComplete']==true;
+   final status=p?['approvalStatus']?.toString()??'Pending';
+   final age=p?['dateOfBirth']==null?null:_age(p?['dateOfBirth']);
+   final sub=[if(age!=null&&age>0)'$age yrs',p?['profession']?.toString(),p?['cityName']?.toString()].where((x)=>x!=null&&x.isNotEmpty).join(' · ');
+   final label=p==null||!complete?'BIODATA INCOMPLETE':status=='Approved'?'PROFILE LIVE':status=='Rejected'?'CHANGES REQUESTED':'UNDER REVIEW';
+   final statusColor=status=='Approved'?const Color(0xFF9CC9A7):status=='Rejected'?const Color(0xFFFFB4A8):AppPalette.champagne;
+   return Container(
+     padding:const EdgeInsets.all(17),
+     decoration:BoxDecoration(color:AppPalette.darkMaroon,borderRadius:BorderRadius.circular(16),border:Border.all(color:AppPalette.gold.withValues(alpha:.65))),
+     child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+       Row(crossAxisAlignment:CrossAxisAlignment.start,children:[
+         Container(width:58,height:68,decoration:BoxDecoration(color:AppPalette.surface,borderRadius:BorderRadius.circular(8),border:Border.all(color:AppPalette.gold,width:1.2)),clipBehavior:Clip.antiAlias,child:_primaryPhotoBytes!=null?Image.memory(_primaryPhotoBytes!,fit:BoxFit.cover):Center(child:Text(_initial,style:const TextStyle(color:AppPalette.darkMaroon,fontSize:25,fontWeight:FontWeight.w600)))),
+         const SizedBox(width:14),
+         Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+           // Mirrors DashboardPage.tsx's hero greeting eyebrow - kept only
+           // here (not duplicated above the hero) so the name isn't shown twice.
+           Text(_greeting,style:const TextStyle(color:AppPalette.champagne,fontSize:10,fontWeight:FontWeight.w700,letterSpacing:1.4,fontFamily:'sans-serif')),
+           const SizedBox(height:3),
+           Text(_name,maxLines:1,overflow:TextOverflow.ellipsis,style:const TextStyle(color:Colors.white,fontSize:18,fontWeight:FontWeight.w600)),
+           if(sub.isNotEmpty)Padding(padding:const EdgeInsets.only(top:4),child:Text(sub,maxLines:2,overflow:TextOverflow.ellipsis,style:const TextStyle(color:AppPalette.champagne,fontSize:11,height:1.4,fontFamily:'sans-serif'))),
+           const SizedBox(height:10),
+           UserStatusPill(label:label,color:statusColor),
+           if(status=='Rejected'&&(p?['rejectionReason']?.toString().isNotEmpty??false))Padding(padding:const EdgeInsets.only(top:8),child:Text('Reason: ${p?['rejectionReason']}',style:const TextStyle(color:Colors.white70,fontSize:11))),
+         ])),
+         if(_photos.isEmpty)IconButton(tooltip:'Add profile photo',visualDensity:VisualDensity.compact,onPressed:()=>widget.onNavigate(12),icon:const Icon(Icons.add_a_photo_outlined,color:AppPalette.champagne,size:19)),
+       ]),
+       // Mirrors DashboardPage.tsx's hero action buttons (Find matches / View my biodata).
+       const SizedBox(height:14),
+       Wrap(spacing:10,runSpacing:10,children:[
+         ElevatedButton(onPressed:()=>widget.onNavigate(10),style:ElevatedButton.styleFrom(backgroundColor:AppPalette.gold,foregroundColor:AppPalette.darkMaroon),child:const Row(mainAxisSize:MainAxisSize.min,children:[Text('Find matches'),SizedBox(width:6),Icon(Icons.arrow_forward_rounded,size:16)])),
+         OutlinedButton(onPressed:()=>widget.onNavigate(11),style:OutlinedButton.styleFrom(foregroundColor:Colors.white,side:const BorderSide(color:Colors.white54)),child:const Text('View my biodata')),
+       ]),
+     ]),
+   );
+ }
+ Widget _myStoryBanner(Map<String,dynamic> story){
+   final date=DateTime.tryParse(story['marriedOn']?.toString()??'');
+   return UserSurfaceCard(margin:const EdgeInsets.only(bottom:14),borderColor:AppPalette.gold,child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+     const Text('A VEDICVIVAH CELEBRATION',style:TextStyle(color:AppPalette.gold,fontSize:10,fontWeight:FontWeight.w700,letterSpacing:1.4)),
+     const SizedBox(height:7),
+     Text('Congratulations ${story['husbandName']??''} & ${story['wifeName']??''}!',style:const TextStyle(color:AppPalette.darkMaroon,fontWeight:FontWeight.w700,fontSize:16)),
+     if((story['message']??'').toString().isNotEmpty)Padding(padding:const EdgeInsets.only(top:5),child:Text(story['message'].toString(),style:const TextStyle(color:AppPalette.secondary,fontSize:12,height:1.45))),
+     // Mirrors toLocaleDateString('en-IN', { month: 'short', year: 'numeric' }), e.g. "Dec 2026".
+     if(date!=null)Padding(padding:const EdgeInsets.only(top:6),child:Text(_shortMonthYear(date),style:const TextStyle(color:AppPalette.gold,fontSize:11,fontWeight:FontWeight.w600))),
+   ]));
+ }
+ Widget _successStories()=>Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+   const UserSectionHeader(title:'VedicVivah celebrations',subtitle:'Stories of meaningful connections'),
+   ..._stories.take(3).map((raw){
+     final story=raw is Map?raw:<String,dynamic>{};
+     final date=DateTime.tryParse(story['marriedOn']?.toString()??'');
+     return UserSurfaceCard(margin:const EdgeInsets.only(bottom:9),padding:const EdgeInsets.all(14),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+       Text('Congratulations to ${story['husbandName']??'Our members'} & ${story['wifeName']??''}!',style:const TextStyle(color:AppPalette.darkMaroon,fontWeight:FontWeight.w700,fontSize:14)),
+       if((story['message']??'').toString().isNotEmpty)Padding(padding:const EdgeInsets.only(top:4),child:Text(story['message'].toString(),style:const TextStyle(color:AppPalette.secondary,fontSize:12))),
+       if(date!=null)Padding(padding:const EdgeInsets.only(top:5),child:Text('${date.month.toString().padLeft(2,'0')}/${date.year}',style:const TextStyle(color:AppPalette.gold,fontSize:11))),
+     ]));
+   }),
+   const SizedBox(height:6),
+ ]);
+ Widget _strength(int percent,int done){
+   final missing=_missingSections;final complete=missing.isEmpty;
+   return UserSurfaceCard(padding:const EdgeInsets.all(15),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+     Row(children:[const Expanded(child:Text('BIODATA STRENGTH',style:TextStyle(color:AppPalette.gold,fontSize:10,fontWeight:FontWeight.w700,letterSpacing:1.3,fontFamily:'sans-serif'))),Text('$percent%',style:const TextStyle(color:AppPalette.darkMaroon,fontSize:22,fontWeight:FontWeight.w700))]),
+     const SizedBox(height:10),
+     ClipRRect(borderRadius:BorderRadius.circular(5),child:TweenAnimationBuilder<double>(tween:Tween(begin:0,end:percent/100),duration:const Duration(milliseconds:600),curve:Curves.easeOutCubic,builder:(_,value,__)=>LinearProgressIndicator(value:value,minHeight:6,backgroundColor:AppPalette.champagne,color:AppPalette.maroon))),
+     const SizedBox(height:8),
+     // Mirrors DashboardPage.tsx's 100%-complete state: heading/subtext switch
+     // to "Complete & ready" with a check confirmation instead of the chip list.
+     Text(complete?'Complete & ready':'$done of ${_sections.length+2} sections complete',style:const TextStyle(color:AppPalette.ink,fontSize:13,fontWeight:FontWeight.w600,fontFamily:'sans-serif')),
+     const SizedBox(height:3),
+     Text(complete?'Families can see a full picture of you.':'Complete profiles receive more genuine interest.',style:const TextStyle(color:AppPalette.secondary,fontSize:11,fontFamily:'sans-serif')),
+     if(complete)Padding(padding:const EdgeInsets.only(top:11),child:Row(children:const[Icon(Icons.check_circle_rounded,size:16,color:Color(0xFF356B4A)),SizedBox(width:6),Text('All sections complete',style:TextStyle(color:Color(0xFF356B4A),fontSize:12,fontWeight:FontWeight.w600))]))
+     else Padding(padding:const EdgeInsets.only(top:11),child:Wrap(spacing:7,runSpacing:7,children:[
+       ...missing.take(4).map((name)=>ActionChip(onPressed:()=>widget.onNavigate(11),backgroundColor:AppPalette.background,side:const BorderSide(color:AppPalette.border),label:Text(name,style:const TextStyle(fontSize:10,color:AppPalette.darkMaroon,fontWeight:FontWeight.w600)),labelPadding:const EdgeInsets.symmetric(horizontal:2))),
+       if(missing.length>4)Padding(padding:const EdgeInsets.symmetric(vertical:7),child:Text('+ ${missing.length-4} more',style:const TextStyle(color:AppPalette.secondary,fontSize:10))),
+     ])),
+   ]));
+ }
+ Widget _stat(String title,int value,IconData icon,VoidCallback onTap,Color accent)=>Material(color:Colors.transparent,child:InkWell(
+   onTap:onTap,borderRadius:BorderRadius.circular(13),
+   child:Ink(decoration:BoxDecoration(color:AppPalette.surface,borderRadius:BorderRadius.circular(13),border:Border.all(color:AppPalette.border)),child:Padding(
+     padding:const EdgeInsets.symmetric(horizontal:13,vertical:12),
+     child:Row(children:[
+       Icon(icon,size:21,color:accent),const SizedBox(width:12),
+       Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,mainAxisSize:MainAxisSize.min,children:[
+         AnimatedSwitcher(duration:const Duration(milliseconds:220),child:Text(value.toString(),key:ValueKey(value),style:const TextStyle(color:AppPalette.darkMaroon,fontSize:23,fontWeight:FontWeight.w700,height:1.05))),
+         const SizedBox(height:4),Text(title,maxLines:2,overflow:TextOverflow.ellipsis,style:const TextStyle(color:AppPalette.secondary,fontSize:9,fontWeight:FontWeight.w700,letterSpacing:.45,height:1.2,fontFamily:'sans-serif')),
+       ])),const Icon(Icons.arrow_forward_ios_rounded,size:12,color:AppPalette.secondary),
+     ]),
+   ))));
+ Widget _quickActions()=>LayoutBuilder(builder:(context,constraints){
+   final columns=constraints.maxWidth<350?1:2;final gap=9.0;final width=(constraints.maxWidth-gap*(columns-1))/columns;
+   final actions=<({String title,IconData icon,Color color,int target})>[
+     (title:'Find matches',icon:AppIcons.search,color:AppPalette.maroon,target:10),
+     (title:'Edit biodata',icon:AppIcons.myProfile,color:AppPalette.gold,target:11),
+     (title:'Interests',icon:AppIcons.successStories,color:const Color(0xFF9B5368),target:5),
+     (title:'Messages',icon:Icons.chat_bubble_outline_rounded,color:const Color(0xFF547A78),target:14),
+   ];
+   return Wrap(spacing:gap,runSpacing:gap,children:actions.map((action)=>SizedBox(width:width,child:Material(color:AppPalette.surface,borderRadius:BorderRadius.circular(12),child:InkWell(
+     onTap:()=>widget.onNavigate(action.target),borderRadius:BorderRadius.circular(12),
+     child:Container(padding:const EdgeInsets.symmetric(horizontal:12,vertical:13),decoration:BoxDecoration(borderRadius:BorderRadius.circular(12),border:Border.all(color:AppPalette.border)),child:Row(children:[
+       Icon(action.icon,size:19,color:action.color),const SizedBox(width:9),Expanded(child:Text(action.title,maxLines:1,overflow:TextOverflow.ellipsis,style:const TextStyle(color:AppPalette.darkMaroon,fontSize:12,fontWeight:FontWeight.w600))),const Icon(Icons.arrow_forward_ios_rounded,size:11,color:AppPalette.secondary),
+     ])),
+   )))).toList());
+ });
  Widget _notificationsCard(){
+   // Mirrors DashboardPage.tsx: a failed fetch shows a distinct message instead
+   // of silently rendering the same copy as a genuine empty result.
    if(_notificationsFailed)return _empty('Updates are unavailable right now.');
    if(_notifications.isEmpty)return _empty("You're all caught up. Review decisions and other updates appear here.");
-   return _panel(Column(children:_notifications.take(4).map((raw){final x=raw as Map<String,dynamic>;return ListTile(dense:true,onTap:()=>widget.onNavigate(1),leading:Icon(x['isRead']==true?Icons.notifications_none_rounded:Icons.notifications_active_outlined,color:AppPalette.gold),title:Text(x['title']?.toString()??'Update',style:const TextStyle(fontSize:13,color:AppPalette.ink,fontWeight:FontWeight.w600)),subtitle:Text(x['message']?.toString()??'',maxLines:2,overflow:TextOverflow.ellipsis,style:const TextStyle(fontSize:11,color:AppPalette.secondary)),trailing:Text(_ago(x['createdAtUtc']),style:const TextStyle(fontSize:10,color:AppPalette.secondary)));}).toList()));
+   return UserSurfaceCard(padding:const EdgeInsets.symmetric(horizontal:14,vertical:4),child:Column(children:
+     _notifications.take(4).toList().asMap().entries.map((entry){
+       final x=entry.value as Map<String,dynamic>;
+       return Column(children:[
+         Padding(padding:const EdgeInsets.symmetric(vertical:11),child:Row(crossAxisAlignment:CrossAxisAlignment.start,children:[
+           Icon(x['isRead']==true?Icons.notifications_none_rounded:Icons.notifications_active_outlined,size:18,color:x['isRead']==true?AppPalette.secondary:AppPalette.gold),
+           const SizedBox(width:11),
+           Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+             Text(x['title']?.toString()??'Update',style:const TextStyle(fontSize:13,color:AppPalette.ink,fontWeight:FontWeight.w600)),
+             if((x['message']??'').toString().isNotEmpty)Padding(padding:const EdgeInsets.only(top:3),child:Text(x['message'].toString(),maxLines:2,overflow:TextOverflow.ellipsis,style:const TextStyle(fontSize:11,height:1.4,color:AppPalette.secondary))),
+             Padding(padding:const EdgeInsets.only(top:4),child:Text(_ago(x['createdAtUtc']),style:const TextStyle(fontSize:10,color:AppPalette.gold,fontFamily:'sans-serif'))),
+           ])),
+         ])),
+         if(entry.key<_notifications.take(4).length-1)const Divider(height:1,color:AppPalette.border),
+       ]);
+     }).toList(),
+   ));
  }
  Widget _shortlistCard(){
    if(_shortlistFailed)return _empty('Your shortlist is unavailable right now.');
    if(_shortlist.isEmpty)return _empty('Tap the heart on any profile to save it here for later.');
-   return _panel(Column(children:_shortlist.take(4).map((raw){
-     final x=raw as Map<String,dynamic>;
-     final name='${x['firstName']??''} ${x['lastName']??''}'.trim();
-     final age=x['dateOfBirth']==null?null:_age(x['dateOfBirth']);
-     final nameWithAge=name.isEmpty?'VedicVivah member':(age!=null&&age>0?'$name, $age':name);
-     final detail=[x['profession'],x['cityName']].where((v)=>v!=null&&v.toString().isNotEmpty).join(' · ');
-     return ListTile(dense:true,onTap:()=>widget.onNavigate(2),leading:Container(width:40,height:40,decoration:const BoxDecoration(shape:BoxShape.circle,gradient:LinearGradient(colors:[AppPalette.gold,AppPalette.champagne])),child:Center(child:Text(name.isEmpty?'V':name[0].toUpperCase(),style:const TextStyle(color:AppPalette.darkMaroon,fontWeight:FontWeight.w700)))),title:Text(nameWithAge,style:const TextStyle(fontSize:13,color:AppPalette.ink,fontWeight:FontWeight.w600)),subtitle:Text(detail.isEmpty?'VedicVivah member':detail,style:const TextStyle(fontSize:11,color:AppPalette.secondary)),trailing:const Icon(Icons.favorite_rounded,color:AppPalette.maroon,size:17));
-   }).toList()));
+   return UserSurfaceCard(padding:const EdgeInsets.symmetric(horizontal:14,vertical:4),child:Column(children:
+     _shortlist.take(4).toList().asMap().entries.map((entry){
+       final x=entry.value as Map<String,dynamic>;
+       final name='${x['firstName']??''} ${x['lastName']??''}'.trim();
+       // Mirrors DashboardPage.tsx's list item: age suffix, and a
+       // "VedicVivah member" fallback when profession/city are both empty.
+       final age=x['dateOfBirth']==null?null:_age(x['dateOfBirth']);
+       final nameWithAge=name.isEmpty?'VedicVivah member':(age!=null&&age>0?'$name, $age':name);
+       final detail=[x['profession'],x['cityName']].where((v)=>v!=null&&v.toString().isNotEmpty).join(' · ');
+       return Column(children:[
+         InkWell(onTap:()=>widget.onNavigate(2),child:Padding(padding:const EdgeInsets.symmetric(vertical:10),child:Row(children:[
+           Container(width:36,height:40,alignment:Alignment.center,decoration:BoxDecoration(color:AppPalette.background,border:Border.all(color:AppPalette.border),borderRadius:BorderRadius.circular(7)),child:Text(name.isEmpty?'V':name[0].toUpperCase(),style:const TextStyle(color:AppPalette.maroon,fontWeight:FontWeight.w700))),
+           const SizedBox(width:11),
+           Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+             Text(nameWithAge,style:const TextStyle(fontSize:13,color:AppPalette.ink,fontWeight:FontWeight.w600)),
+             Text(detail.isEmpty?'VedicVivah member':detail,maxLines:1,overflow:TextOverflow.ellipsis,style:const TextStyle(fontSize:11,color:AppPalette.secondary)),
+           ])),const Icon(Icons.favorite_border_rounded,color:AppPalette.maroon,size:17),
+         ]))),
+         if(entry.key<_shortlist.take(4).length-1)const Divider(height:1,color:AppPalette.border),
+       ]);
+     }).toList(),
+   ));
  }
- Widget _empty(String message)=>_panel(Row(children:[const Icon(Icons.auto_awesome_outlined,color:AppPalette.gold),const SizedBox(width:10),Expanded(child:Text(message,style:const TextStyle(color:AppPalette.secondary,fontSize:12,height:1.4,fontFamily:'sans-serif')))]));
- Widget _panel(Widget child,{EdgeInsets padding=const EdgeInsets.all(16)})=>Container(padding:padding,decoration:BoxDecoration(color:AppPalette.surface,borderRadius:BorderRadius.circular(17),border:Border.all(color:AppPalette.border),boxShadow:[BoxShadow(color:AppPalette.darkMaroon.withValues(alpha:.04),blurRadius:10,offset:const Offset(0,3))]),child:child);
+ Widget _empty(String message)=>UserSurfaceCard(child:Row(children:[const Icon(Icons.auto_awesome_outlined,color:AppPalette.gold,size:19),const SizedBox(width:10),Expanded(child:Text(message,style:const TextStyle(color:AppPalette.secondary,fontSize:12,height:1.45,fontFamily:'sans-serif')))]));
  Widget _errorCard()=>Container(margin:const EdgeInsets.only(bottom:12),padding:const EdgeInsets.all(13),decoration:BoxDecoration(color:AppPalette.error.withValues(alpha:.07),borderRadius:BorderRadius.circular(13),border:Border.all(color:AppPalette.error.withValues(alpha:.25))),child:Row(children:[const Icon(Icons.error_outline,color:AppPalette.error),const SizedBox(width:8),Expanded(child:Text(_error!,style:const TextStyle(color:AppPalette.error,fontSize:12))),TextButton(onPressed:_load,child:const Text('Retry'))]));
 }
