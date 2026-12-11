@@ -159,6 +159,11 @@ class PremiumSelectField<T> extends StatelessWidget {
               isEmpty: selectedOption == null,
               decoration: InputDecoration(
                 labelText: label,
+                // Without this, an empty field rests its label at the same
+                // spot as hintText instead of floating above it - the two
+                // strings (e.g. "Religion" and "Select Religion") rendered
+                // on top of each other read as overlapping/garbled text.
+                floatingLabelBehavior: FloatingLabelBehavior.always,
                 hintText: hintText ?? 'Select $label',
                 helperText: helperText,
                 errorText: errorText,
@@ -169,12 +174,22 @@ class PremiumSelectField<T> extends StatelessWidget {
                       ? PremiumSelectDimensions.compactHeight
                       : PremiumSelectDimensions.standardHeight,
                 ),
-                contentPadding: EdgeInsets.symmetric(
-                  horizontal: compact
-                      ? PremiumSelectDimensions.compactHorizontalPadding
-                      : PremiumSelectDimensions.horizontalPadding,
-                  vertical: compact ? 12 : 13,
-                ),
+                // The floating label needs more room above the value than
+                // below it once it moves out of the way on selection - equal
+                // top/bottom padding left too little headroom in compact
+                // mode and the label sat on top of the selected value's
+                // text instead of floating clear of it.
+                contentPadding: compact
+                    ? const EdgeInsets.fromLTRB(
+                        PremiumSelectDimensions.compactHorizontalPadding,
+                        18,
+                        PremiumSelectDimensions.compactHorizontalPadding,
+                        8,
+                      )
+                    : EdgeInsets.symmetric(
+                        horizontal: PremiumSelectDimensions.horizontalPadding,
+                        vertical: 13,
+                      ),
                 suffixIconConstraints: const BoxConstraints(minWidth: 44, minHeight: 44),
                 suffixIcon: loading
                     ? const Padding(

@@ -398,14 +398,18 @@ class _WorkspaceTabState extends State<_WorkspaceTab> {
       return Padding(padding:EdgeInsets.fromLTRB(16,16,16,keyboardInset+16),child:SizedBox(height:sheetHeight,child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
         Row(children:[const Expanded(child:Text('Filter matches',style:TextStyle(fontSize:20,fontWeight:FontWeight.w700,color:AppPalette.darkMaroon))),IconButton(onPressed:()=>Navigator.pop(ctx),icon:const Icon(Icons.close,color:AppPalette.darkMaroon))]),
         Expanded(child:SingleChildScrollView(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
-          field('Name or keyword',a),
+          // No free-text name/keyword search on Web's PartnerPreferencesPage -
+          // every filter there is a structured field, so this one was extra.
           Row(children:[Expanded(child:field('Minimum age',b,keyboard:TextInputType.number)),const SizedBox(width:8),Expanded(child:field('Maximum age',c,keyboard:TextInputType.number))]),
           const Text('Religion & community',style:TextStyle(fontWeight:FontWeight.w700,color:AppPalette.maroon)),
           filterGrid([filterField('Religion','religionId'),filterField('Caste','casteId'),filterField('Sub-caste','subCasteId'),filterField('Mother tongue','motherTongue')]),
           const SizedBox(height:10),const Text('Personal preferences',style:TextStyle(fontWeight:FontWeight.w700,color:AppPalette.maroon)),
           filterGrid([filterField('Preferred gender','preferredGender'),filterField('Marital status','maritalStatus'),filterField('Min height feet','minHeightFeet',numeric:true),filterField('Min height inches','minHeightInches',numeric:true),filterField('Max height feet','maxHeightFeet',numeric:true),filterField('Max height inches','maxHeightInches',numeric:true)]),
           const SizedBox(height:10),const Text('Education & career',style:TextStyle(fontWeight:FontWeight.w700,color:AppPalette.maroon)),
-          filterGrid([filterField('Education field','educationFieldId'),filterField('Course','courseId'),filterField('Qualification','qualificationId'),filterField('Work type','occupationId'),filterField('Occupation','professionId'),filterField('Education','education'),filterField('Profession text','profession'),filterField('Work type text','workType'),filterField('Min yearly income (LPA)','minYearlyIncome',numeric:true),filterField('Max yearly income (LPA)','maxYearlyIncome',numeric:true)]),
+          // Mirrors PartnerPreferencesPage.tsx's 5 career selects exactly -
+          // education/profession/workType are write-only strings Web derives
+          // from these same selections, never separate filter inputs.
+          filterGrid([filterField('Education level','qualificationId'),filterField('Course / degree','courseId'),filterField('Specialization','educationFieldId'),filterField('Occupation','professionId'),filterField('Work type','occupationId'),filterField('Min yearly income (LPA)','minYearlyIncome',numeric:true),filterField('Max yearly income (LPA)','maxYearlyIncome',numeric:true)]),
           TextButton.icon(onPressed:()async{await _loadSavedDiscoverPreferences(force:true);setModalState((){});},icon:const Icon(Icons.refresh,color:Color(0xFFB68A55)),label:const Text('Use saved preferences')),
           const SizedBox(height:10),const Text('Location',style:TextStyle(fontWeight:FontWeight.w700,color:AppPalette.maroon)),
           filterGrid([filterField('Country','countryId'),filterField('State','stateId'),filterField('City','cityId')]),
