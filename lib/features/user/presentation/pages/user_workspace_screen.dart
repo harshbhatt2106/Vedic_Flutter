@@ -52,18 +52,16 @@ class _UserWorkspaceScreenState extends State<UserWorkspaceScreen> with SingleTi
     appBar:BrandAppBar(
       title:const ['Find Matches','My Profile','Photos','Partner Preferences','Messages','Support','Membership','Reference Contacts','Mentor'][tabs.index],
       leading:IconButton(tooltip:'Open navigation menu',onPressed:widget.onOpenMenu,icon:const Icon(Icons.menu_rounded,color:AppPalette.darkMaroon)),
-      bottom:tabs.index==7?null:TabBar(controller:tabs,isScrollable:true,labelColor:widget.approvalRestricted?AppPalette.champagne:AppPalette.surface,unselectedLabelColor:widget.approvalRestricted?AppPalette.secondary:AppPalette.champagne,indicatorColor:AppPalette.gold,
-        onTap:widget.approvalRestricted?(index){if(index!=1){tabs.animateTo(1);ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Your profile is under review. Other sections unlock after approval.')));}}:null,
-        tabs:const [Tab(text:'Find matches'),Tab(text:'Profile'),Tab(text:'Photos'),Tab(text:'Preferences'),Tab(text:'Messages'),Tab(text:'Support'),Tab(text:'Plans'),Tab(text:'References'),Tab(text:'Mentor')]),
+
     ),
-    body:TabBarView(controller:tabs,physics:widget.approvalRestricted?const NeverScrollableScrollPhysics():null,children:[
-      _tab('discover',_WorkspaceTab(api:widget.apiClient,kind:'discover',onOpenMenu:widget.onOpenMenu)),
+    body:TabBarView(controller:tabs,physics:const NeverScrollableScrollPhysics(),children:[
+      _tab('discover',_WorkspaceTab(api:widget.apiClient,kind:'discover')),
       UserProfileEditorScreen(apiClient:widget.apiClient),
       UserPhotosScreen(apiClient:widget.apiClient),
-      _tab('preferences',_WorkspaceTab(api:widget.apiClient,kind:'preferences',onOpenMenu:widget.onOpenMenu)),
-      _tab('messages',_WorkspaceTab(api:widget.apiClient,kind:'messages',onOpenMenu:widget.onOpenMenu)),
-      _WorkspaceTab(api:widget.apiClient,kind:'support',onOpenMenu:widget.onOpenMenu),
-      _tab('plans',_WorkspaceTab(api:widget.apiClient,kind:'plans',onOpenMenu:widget.onOpenMenu,onGoToSupport:()=>tabs.animateTo(5))),
+      _tab('preferences',_WorkspaceTab(api:widget.apiClient,kind:'preferences')),
+      _tab('messages',_WorkspaceTab(api:widget.apiClient,kind:'messages')),
+      _WorkspaceTab(api:widget.apiClient,kind:'support'),
+      _tab('plans',_WorkspaceTab(api:widget.apiClient,kind:'plans',onGoToSupport:()=>tabs.animateTo(5))),
       UserReferencesScreen(apiClient:widget.apiClient),
       _tab('mentor',UserMentorScreen(apiClient:widget.apiClient)),
     ]),
@@ -71,8 +69,8 @@ class _UserWorkspaceScreenState extends State<UserWorkspaceScreen> with SingleTi
 }
 
 class _WorkspaceTab extends StatefulWidget {
-  const _WorkspaceTab({required this.api,required this.kind,required this.onOpenMenu,this.onGoToSupport});
-  final ApiClient api; final String kind; final VoidCallback onOpenMenu; final VoidCallback? onGoToSupport;
+  const _WorkspaceTab({required this.api,required this.kind,this.onGoToSupport});
+  final ApiClient api; final String kind; final VoidCallback? onGoToSupport;
   @override State<_WorkspaceTab> createState()=>_WorkspaceTabState();
 }
 class _WorkspaceTabState extends State<_WorkspaceTab> {
@@ -483,7 +481,6 @@ class _WorkspaceTabState extends State<_WorkspaceTab> {
       String age='';if(dob!=null){final now=DateTime.now();var years=now.year-dob.year;if(now.month<dob.month||(now.month==dob.month&&now.day<dob.day))years--;age='$years years';}
       await showModalBottomSheet(context:context,isScrollControlled:true,builder:(ctx)=>SafeArea(child:Padding(padding:const EdgeInsets.all(18),child:SizedBox(height:MediaQuery.of(ctx).size.height*.82,child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
         Row(children:[
-          IconButton(tooltip:'Open navigation menu',onPressed:(){Navigator.pop(ctx);WidgetsBinding.instance.addPostFrameCallback((_)=>widget.onOpenMenu());},icon:const Icon(Icons.menu_rounded,color:AppPalette.maroon)),
           Expanded(child:Text('${p['firstName']??'VedicVivah'} ${p['lastName']??'member'}',style:const TextStyle(fontSize:22,fontWeight:FontWeight.w700,color:AppPalette.darkMaroon))),
           IconButton(tooltip:'Close profile details',onPressed:()=>Navigator.pop(ctx),icon:const Icon(Icons.close,color:AppPalette.darkMaroon)),
         ]),
@@ -759,7 +756,7 @@ Align(alignment:Alignment.centerLeft,child:Text('Match gender: ${choice.isEmpty?
   }
   Future<void> openConversation(Map<String,dynamic> c)async{
     final avatar=conversationAvatars[(c['otherUserId']??'').toString()];
-    await showModalBottomSheet(context:context,isScrollControlled:true,builder:(ctx)=>_ConversationSheet(api:widget.api,conversation:c,onOpenMenu:widget.onOpenMenu,avatar:avatar));
+    await showModalBottomSheet(context:context,isScrollControlled:true,builder:(ctx)=>_ConversationSheet(api:widget.api,conversation:c,avatar:avatar));
     if(mounted)await load();
   }
   List<Widget> support()=>[
@@ -836,8 +833,8 @@ Align(alignment:Alignment.centerLeft,child:Text('Match gender: ${choice.isEmpty?
 }
 
 class _ConversationSheet extends StatefulWidget {
-  const _ConversationSheet({required this.api,required this.conversation,required this.onOpenMenu,this.avatar});
-  final ApiClient api;final Map<String,dynamic> conversation;final VoidCallback onOpenMenu;final Uint8List? avatar;
+  const _ConversationSheet({required this.api,required this.conversation,this.avatar});
+  final ApiClient api;final Map<String,dynamic> conversation;final Uint8List? avatar;
   @override State<_ConversationSheet> createState()=>_ConversationSheetState();
 }
 class _ConversationSheetState extends State<_ConversationSheet>{
@@ -900,7 +897,6 @@ class _ConversationSheetState extends State<_ConversationSheet>{
     Padding(
       padding: const EdgeInsets.symmetric(horizontal: 8),
       child: Row(children:[
-        IconButton(tooltip:'Open navigation menu',onPressed:(){Navigator.pop(context);WidgetsBinding.instance.addPostFrameCallback((_)=>widget.onOpenMenu());},icon:const Icon(Icons.menu_rounded,color:AppPalette.maroon)),
         Container(width:32,height:32,decoration:BoxDecoration(shape:BoxShape.circle,gradient:widget.avatar==null?const LinearGradient(colors:[AppPalette.gold,AppPalette.champagne]):null),clipBehavior:Clip.antiAlias,child:widget.avatar==null?const Icon(Icons.person,color:AppPalette.darkMaroon,size:18):Image.memory(widget.avatar!,fit:BoxFit.cover)),
         const SizedBox(width:8),
         Expanded(child:Text(widget.conversation['otherUserName']?.toString()??'Conversation',style:const TextStyle(fontWeight:FontWeight.w600))),
