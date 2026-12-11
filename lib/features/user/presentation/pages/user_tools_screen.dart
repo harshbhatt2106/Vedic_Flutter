@@ -269,14 +269,12 @@ class _UserToolsScreenState extends State<UserToolsScreen> {
             if(detail.isNotEmpty)Padding(padding:const EdgeInsets.only(top:2),child:Text(detail,style:const TextStyle(color:AppPalette.secondary,fontSize:12))),
             if(date.isNotEmpty)Padding(padding:const EdgeInsets.only(top:2),child:Text(date,style:const TextStyle(color:AppPalette.secondary,fontSize:10))),
           ])),
-          if(canAct)Padding(padding:const EdgeInsets.only(left:6),child:Material(
-            color:(widget.kind==UserToolKind.notifications?const Color(0xFF287A55):AppPalette.error).withValues(alpha:.12),
-            shape:const CircleBorder(),
-            child:IconButton(
-              onPressed: _working ? null : () => _action(item),
-              icon: Icon(widget.kind == UserToolKind.notifications ? AppIcons.taskDone : Icons.close_rounded, size:18, color: widget.kind==UserToolKind.notifications?const Color(0xFF287A55):AppPalette.error),
-            ),
-          )),
+          if(canAct)IconButton(
+            tooltip:widget.kind==UserToolKind.notifications?'Mark as read':'Remove item',
+            visualDensity:VisualDensity.compact,
+            onPressed:_working?null:()=>_action(item),
+            icon:Icon(widget.kind==UserToolKind.notifications?AppIcons.taskDone:Icons.close_rounded,size:19,color:widget.kind==UserToolKind.notifications?const Color(0xFF287A55):AppPalette.error),
+          ),
         ]),
       ),
     ));
