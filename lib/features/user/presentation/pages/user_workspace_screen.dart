@@ -29,9 +29,9 @@ class UserWorkspaceScreen extends StatefulWidget {
 }
 class _UserWorkspaceScreenState extends State<UserWorkspaceScreen> with SingleTickerProviderStateMixin {
   late final TabController tabs;
-  @override void initState(){super.initState();tabs=TabController(length:9,initialIndex:widget.initialTab.clamp(0,8).toInt(),vsync:this)..addListener(_handleTabChange);}
+  @override void initState(){super.initState();final initial=widget.approvalRestricted?1:widget.initialTab.clamp(0,8).toInt();tabs=TabController(length:9,initialIndex:initial,vsync:this)..addListener(_handleTabChange);}
   void _handleTabChange(){if(tabs.indexIsChanging)return;if(mounted)setState((){});widget.onWorkspaceTabChanged?.call(tabs.index);if(tabs.index==6)widget.onSubscriptionCheck?.call();}
-  @override void didUpdateWidget(covariant UserWorkspaceScreen oldWidget){super.didUpdateWidget(oldWidget);if(oldWidget.initialTab!=widget.initialTab)tabs.animateTo(widget.initialTab.clamp(0,8).toInt());}
+  @override void didUpdateWidget(covariant UserWorkspaceScreen oldWidget){super.didUpdateWidget(oldWidget);if(widget.approvalRestricted&&tabs.index!=1){tabs.animateTo(1);}else if(oldWidget.initialTab!=widget.initialTab&&!widget.approvalRestricted){tabs.animateTo(widget.initialTab.clamp(0,8).toInt());}}
   @override void dispose(){tabs.removeListener(_handleTabChange);tabs.dispose();super.dispose();}
   Widget _tab(String kind,Widget child){
     final blocked=(widget.subscriptionExpired&&const {'discover','preferences','messages','mentor'}.contains(kind))||
@@ -52,10 +52,11 @@ class _UserWorkspaceScreenState extends State<UserWorkspaceScreen> with SingleTi
     appBar:BrandAppBar(
       title:const ['Find Matches','My Profile','Photos','Partner Preferences','Messages','Support','Membership','Reference Contacts','Mentor'][tabs.index],
       leading:IconButton(tooltip:'Open navigation menu',onPressed:widget.onOpenMenu,icon:const Icon(Icons.menu_rounded)),
-      bottom:tabs.index==7?null:TabBar(controller:tabs,isScrollable:true,labelColor:AppPalette.surface,unselectedLabelColor:AppPalette.champagne,indicatorColor:AppPalette.gold,
+      bottom:tabs.index==7?null:TabBar(controller:tabs,isScrollable:true,labelColor:widget.approvalRestricted?AppPalette.champagne:AppPalette.surface,unselectedLabelColor:widget.approvalRestricted?AppPalette.secondary:AppPalette.champagne,indicatorColor:AppPalette.gold,
+        onTap:widget.approvalRestricted?(index){if(index!=1){tabs.animateTo(1);ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Your profile is under review. Other sections unlock after approval.')));}}:null,
         tabs:const [Tab(text:'Find matches'),Tab(text:'Profile'),Tab(text:'Photos'),Tab(text:'Preferences'),Tab(text:'Messages'),Tab(text:'Support'),Tab(text:'Plans'),Tab(text:'References'),Tab(text:'Mentor')]),
     ),
-    body:TabBarView(controller:tabs,children:[
+    body:TabBarView(controller:tabs,physics:widget.approvalRestricted?const NeverScrollableScrollPhysics():null,children:[
       _tab('discover',_WorkspaceTab(api:widget.apiClient,kind:'discover',onOpenMenu:widget.onOpenMenu)),
       UserProfileEditorScreen(apiClient:widget.apiClient),
       UserPhotosScreen(apiClient:widget.apiClient),
