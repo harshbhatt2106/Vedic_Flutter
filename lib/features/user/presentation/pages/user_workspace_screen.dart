@@ -388,7 +388,10 @@ class _WorkspaceTabState extends State<_WorkspaceTab> {
     filterValidationError=null;
     await showModalBottomSheet<void>(context:context,isScrollControlled:true,useSafeArea:true,backgroundColor:AppPalette.background,builder:(ctx)=>StatefulBuilder(builder:(ctx,setModalState){
       _discoverModalSetState=setModalState;
-      final keyboardInset=MediaQuery.viewInsetsOf(ctx).bottom;\n      final screenHeight=MediaQuery.sizeOf(ctx).height;\n      final sheetHeight=(screenHeight-keyboardInset-32).clamp(300.0,screenHeight*.88).toDouble();\n      return Padding(padding:EdgeInsets.fromLTRB(16,16,16,keyboardInset+16),child:SizedBox(height:sheetHeight,child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+      final keyboardInset=MediaQuery.viewInsetsOf(ctx).bottom;
+      final screenHeight=MediaQuery.sizeOf(ctx).height;
+      final sheetHeight=(screenHeight-keyboardInset-32).clamp(300.0,screenHeight*.88).toDouble();
+      return Padding(padding:EdgeInsets.fromLTRB(16,16,16,keyboardInset+16),child:SizedBox(height:sheetHeight,child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
         Row(children:[const Expanded(child:Text('Filter matches',style:TextStyle(fontSize:20,fontWeight:FontWeight.w700,color:AppPalette.darkMaroon))),IconButton(onPressed:()=>Navigator.pop(ctx),icon:const Icon(Icons.close,color:AppPalette.darkMaroon))]),
         Expanded(child:SingleChildScrollView(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
           field('Name or keyword',a),
