@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../../../../core/widgets/brand_app_bar.dart';
 import '../../../../../app/theme/app_theme.dart';
 import '../../../../../app/theme/app_icons.dart';
 import '../../../../../app/theme/brand_mark.dart';
@@ -62,23 +63,21 @@ class _AdminShellScreenState extends State<AdminShellScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(
-        backgroundColor: AppPalette.surface,
-        foregroundColor: AppPalette.darkMaroon,
-        elevation: 0,
-        titleSpacing: 0,
-        title: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          const Text('VEDICVIVAH', style: TextStyle(fontFamily: 'sans-serif', fontSize: 10, letterSpacing: 2, color: AppPalette.gold, fontWeight: FontWeight.w700)),
-          Text(_selected, style: const TextStyle(fontSize: 19, fontWeight: FontWeight.w700, color: AppPalette.ink)),
-        ]),
+      appBar: BrandAppBar(
+        title: _selected,
+        titleSpacing: 16,
         actions: [
           Padding(
             padding: const EdgeInsets.only(right: 14),
             child: CircleAvatar(
               radius: 17,
               backgroundColor: AppPalette.champagne,
-              foregroundColor: AppPalette.maroon,
-              child: Text(widget.session.userName.isEmpty ? 'A' : widget.session.userName.substring(0, 1).toUpperCase()),
+              foregroundColor: AppPalette.darkMaroon,
+              child: Text(
+                widget.session.userName.trim().isEmpty
+                    ? 'A'
+                    : widget.session.userName.trim()[0].toUpperCase(),
+              ),
             ),
           ),
         ],
