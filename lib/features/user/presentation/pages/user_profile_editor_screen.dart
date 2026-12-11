@@ -5,6 +5,7 @@ import '../../../../core/api/api_client.dart';
 import '../../domain/marital_status.dart';
 import '../../../../core/widgets/premium_select_field.dart';
 import '../../../admin/presentation/widgets/admin_motion.dart';
+import '../widgets/user_design_system.dart';
 
 class UserProfileEditorScreen extends StatefulWidget{
   const UserProfileEditorScreen({super.key,required this.apiClient});final ApiClient apiClient;
@@ -188,19 +189,25 @@ class _UserProfileEditorScreenState extends State<UserProfileEditorScreen>{
       await fetchOptions(entry.key,'${entry.value}$value',showLoading:true);
     }
   }
-  Widget section(String title,IconData icon,bool complete,int index,List<Widget> children,Future<void> Function() save)=>AdminFadeIn(delay:Duration(milliseconds:40*index),child:Container(
-    margin:const EdgeInsets.only(bottom:14),
-    decoration:BoxDecoration(color:AppPalette.surface,borderRadius:BorderRadius.circular(16),border:Border.all(color:AppPalette.border),boxShadow:[BoxShadow(color:AppPalette.darkMaroon.withValues(alpha:.04),blurRadius:10,offset:const Offset(0,3))]),
-    child:Padding(padding:const EdgeInsets.all(14),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
-    Row(children:[
-      Container(padding:const EdgeInsets.all(7),decoration:BoxDecoration(shape:BoxShape.circle,gradient:const LinearGradient(colors:[AppPalette.gold,AppPalette.champagne])),child:Icon(icon,size:16,color:AppPalette.darkMaroon)),
-      const SizedBox(width:10),
-      Expanded(child:Text(title,style:const TextStyle(fontSize:16,fontWeight:FontWeight.w700,color:AppPalette.darkMaroon))),
-      Icon(complete?AppIcons.taskDone:Icons.radio_button_unchecked,size:18,color:complete?const Color(0xFF287A55):AppPalette.secondary),
-    ]),
-    const SizedBox(height:12),...children,
-    SizedBox(width:double.infinity,child:OutlinedButton(onPressed:busy?null:()=>run(save),child:Text('Save $title'))),
-  ]))));
+  Widget section(String title,IconData icon,bool complete,int index,List<Widget> children,Future<void> Function() save)=>AdminFadeIn(
+    delay:Duration(milliseconds:35*index),
+    child:UserSurfaceCard(
+      margin:const EdgeInsets.only(bottom:12),
+      padding:const EdgeInsets.fromLTRB(15,15,15,14),
+      child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+        Row(children:[
+          Icon(icon,size:19,color:AppPalette.gold),
+          const SizedBox(width:10),
+          Expanded(child:Text(title,style:const TextStyle(fontSize:16,fontWeight:FontWeight.w700,color:AppPalette.darkMaroon))),
+          UserStatusPill(label:complete?'COMPLETE':'INCOMPLETE',color:complete?const Color(0xFF287A55):AppPalette.secondary),
+        ]),
+        const SizedBox(height:14),
+        ...children,
+        const SizedBox(height:5),
+        SizedBox(width:double.infinity,child:OutlinedButton(onPressed:busy?null:()=>run(save),child:Text('Save $title'))),
+      ]),
+    ),
+  );
   Future<void> load()async{setState(() { loading=true; error=null; });try{final r=await widget.apiClient.get('/user-profile',authenticated:true);final d=r['data'];if(d is Map){profile=Map<String,dynamic>.from(d);for(final k in keys){fields[k]!.text=profile[k]?.toString()??'';}if(fields['dateOfBirth']!.text.startsWith('0001-'))fields['dateOfBirth']!.clear();
     selectedHobbyIds.clear();selectedHabitIds.clear();
     final hobbies=profile['hobbies'];if(hobbies is List)selectedHobbyIds.addAll(hobbies.whereType<Map>().map((x)=>(x['id'] as num?)?.toInt()).whereType<int>());
