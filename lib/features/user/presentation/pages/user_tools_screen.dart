@@ -173,7 +173,7 @@ class _UserToolsScreenState extends State<UserToolsScreen> {
       backgroundColor: AppPalette.background,
       appBar: BrandAppBar(
         title: _title,
-        leading: IconButton(tooltip: 'Open navigation menu', onPressed: widget.onOpenMenu, icon: const Icon(Icons.menu_rounded)),
+        leading: IconButton(tooltip: 'Open navigation menu', onPressed: widget.onOpenMenu, icon: const Icon(Icons.menu_rounded,color:AppPalette.darkMaroon)),
         actions: [
           if (widget.kind == UserToolKind.notifications && unread > 0)
             Padding(
@@ -181,11 +181,11 @@ class _UserToolsScreenState extends State<UserToolsScreen> {
               child: TextButton.icon(
                 onPressed: _working ? null : _markAllRead,
                 style: TextButton.styleFrom(foregroundColor: AppPalette.surface),
-                icon: const Icon(AppIcons.taskDone, size: 16),
+                icon: const Icon(AppIcons.taskDone, size: 16,color:Color(0xFF287A55)),
                 label: const Text('Mark all read'),
               ),
             ),
-          IconButton(tooltip: 'Refresh', onPressed: _loading || _working ? null : _load, icon: const Icon(AppIcons.refresh)),
+          IconButton(tooltip: 'Refresh', onPressed: _loading || _working ? null : _load, icon: const Icon(AppIcons.refresh,color:Color(0xFFB68A55))),
         ],
       ),
       body: _loading
