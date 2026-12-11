@@ -12,6 +12,7 @@ class UserProfileEditorScreen extends StatefulWidget{
 }
 class _UserProfileEditorScreenState extends State<UserProfileEditorScreen>{
   bool loading=true,busy=false;String? error,notice;Map<String,dynamic> profile={};
+  int photoCount=0,referenceCount=0;
   final Set<int> selectedHobbyIds={},selectedHabitIds={};
   final Map<String,List<Map<String,dynamic>>> options={};
   final Set<String> _loadingOptions={};
@@ -22,7 +23,7 @@ class _UserProfileEditorScreenState extends State<UserProfileEditorScreen>{
     'firstName','lastName','dateOfBirth','gender','timeOfBirth','birthPlace','birthCountryId','birthStateId','birthCityId','disabilityStatus','disabilityDetails','heightFeet','heightInches','weight',
     'religionId','casteId','subCasteId','community','motherTongue','motherTongueId',
     'education','qualification','course','occupation','profession','qualificationId','educationFieldId','courseId','occupationId','professionId','workType','yearlyIncome',
-    'fatherName','motherName','brother','sister','marriedBrotherCount','marriedSisterCount','nanajiName','mosalSurname','maritalStatus',
+    'fatherName','motherName','brother','sister','marriedBrotherCount','marriedSisterCount','nanajiName','mosalSurname','maritalStatus','familyYearlyIncome','isYearlyIncomePrivate',
     'countryId','stateId','cityId','pinCode','nativePlace','area','residenceType','areaInSqFt','roomCount','aboutMe'
   ];
   @override void initState(){super.initState();for(final k in keys){fields[k]=TextEditingController();}load();}
@@ -32,10 +33,38 @@ class _UserProfileEditorScreenState extends State<UserProfileEditorScreen>{
   int? integer(String key)=>int.tryParse(val(key));
   num? number(String key)=>num.tryParse(val(key));
   bool _sectionComplete(List<String> keys)=>keys.every((k)=>val(k).isNotEmpty);
+  // Mirrors CompleteProfilePage.tsx's requiredSectionFields/isSectionComplete:
+  // 10 sections (personal, community, education, physical, family, references,
+  // location, residence, about, hobbies-habits), each required-field-complete,
+  // with references needing >=3 contacts and hobbies-habits having no required
+  // fields (so it is vacuously always "complete", same as Web).
+  List<bool> get _requiredSectionsComplete=>[
+    _sectionComplete(['firstName','dateOfBirth','gender']),
+    _sectionComplete(['religionId','casteId','motherTongueId','community']),
+    _sectionComplete(['qualificationId','courseId','educationFieldId','occupationId','professionId']),
+    _sectionComplete(['heightFeet','heightInches','weight']),
+    _sectionComplete(['fatherName','motherName','maritalStatus']),
+    referenceCount>=3,
+    _sectionComplete(['countryId','stateId','cityId']),
+    _sectionComplete(['pinCode']),
+    _sectionComplete(['aboutMe']),
+    true,
+  ];
+  int get _completionDone=>_requiredSectionsComplete.where((x)=>x).length;
+  int get _completionPercent=>(_completionDone/_requiredSectionsComplete.length*100).round();
+  bool get _canSubmitForReview=>photoCount>0&&str('aboutMe')!=null&&_requiredSectionsComplete.every((x)=>x);
+  Widget _completionHeader(){final done=_completionDone;final percent=_completionPercent;
+    return Container(padding:const EdgeInsets.all(14),decoration:BoxDecoration(color:AppPalette.surface,borderRadius:BorderRadius.circular(14),border:Border.all(color:AppPalette.border)),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+      Row(children:[Expanded(child:Text('$done of ${_requiredSectionsComplete.length} required sections complete',style:const TextStyle(fontSize:13,fontWeight:FontWeight.w600,color:AppPalette.ink))),Text('$percent%',style:const TextStyle(color:AppPalette.maroon,fontWeight:FontWeight.w700))]),
+      const SizedBox(height:8),
+      ClipRRect(borderRadius:BorderRadius.circular(20),child:LinearProgressIndicator(value:percent/100,minHeight:7,backgroundColor:AppPalette.champagne,color:AppPalette.maroon)),
+    ]));
+  }
   @override Widget build(BuildContext context){
     if(loading)return Scaffold(backgroundColor:AppPalette.background,body:_skeleton());
     return RefreshIndicator(onRefresh:load,child:ListView(padding:const EdgeInsets.all(14),children:[
     const Text('A complete, accurate biodata helps families and matches understand you better.',style:TextStyle(fontSize:12,color:AppPalette.secondary,fontFamily:'sans-serif')),
+    const SizedBox(height:12),_completionHeader(),
     const SizedBox(height:14),
     if(error!=null)_banner(error!,AppPalette.error,Icons.error_outline),
     if(notice!=null)_banner(notice!,AppPalette.maroon,Icons.check_circle_outline),
@@ -45,18 +74,19 @@ class _UserProfileEditorScreenState extends State<UserProfileEditorScreen>{
       field('Disability status','disabilityStatus'),if(val('disabilityStatus').toLowerCase()=='true')field('Disability details','disabilityDetails'),
       field('Height feet','heightFeet',numeric:true),field('Height inches','heightInches',numeric:true),field('Weight (kg)','weight',numeric:true),
     ],()=>savePersonal()),
-    section('Religion & community',Icons.diversity_3_outlined,_sectionComplete(['religionId','casteId']),1,[
+    section('Religion & community',Icons.diversity_3_outlined,_sectionComplete(['religionId','casteId','motherTongueId','community']),1,[
       field('Religion','religionId'),field('Caste','casteId'),field('Sub-caste','subCasteId'),field('Community','community'),field('Mother tongue','motherTongueId'),
     ],()=>saveCommunity()),
-    section('Education & career',Icons.school_outlined,_sectionComplete(['education','profession']),2,[
+    section('Education & career',Icons.school_outlined,_sectionComplete(['qualificationId','courseId','educationFieldId','occupationId','professionId']),2,[
       field('Education','education'),field('Qualification','qualification'),field('Course','course'),field('Occupation','occupation'),field('Profession','profession'),field('Work type','workType'),
       // Web labels professionId "Occupation" and occupationId "Work Type"
       // (its own data binding, not a Flutter choice) — field keys below are
       // unchanged, only the on-screen labels are swapped to match Web.
       field('Education field','educationFieldId'),field('Qualification','qualificationId'),field('Course','courseId'),field('Work type','occupationId'),field('Occupation','professionId'),field('Yearly income','yearlyIncome',numeric:true),
     ],()=>saveCareer()),
-    section('Family information',Icons.family_restroom_outlined,_sectionComplete(['fatherName','motherName']),3,[
+    section('Family information',Icons.family_restroom_outlined,_sectionComplete(['fatherName','motherName','maritalStatus']),3,[
       field('Father name','fatherName'),field('Mother name','motherName'),field('Brothers','brother'),field('Sisters','sister'),field('Married brothers count','marriedBrotherCount',numeric:true),field('Married sisters count','marriedSisterCount',numeric:true),field('Nanaji name','nanajiName'),field('Mosal surname','mosalSurname'),field('Marital status','maritalStatus'),
+      familyIncomeField(),
     ],()=>saveFamily()),
     section('Location & residence',Icons.location_on_outlined,_sectionComplete(['countryId','stateId','cityId','pinCode']),4,[
       field('Country','countryId'),field('State','stateId'),field('City','cityId'),field('PIN code','pinCode'),field('Native place','nativePlace'),field('Area / locality','area'),field('Residence type','residenceType'),field('Area (sq ft)','areaInSqFt',numeric:true),field('Room count','roomCount',numeric:true),
@@ -77,7 +107,8 @@ class _UserProfileEditorScreenState extends State<UserProfileEditorScreen>{
       // is disabled; only AdminController.SetUserVisibility can change it) —
       // shown above as a read-only status, with no user-facing toggle here.
       const SizedBox(height:10),
-      SizedBox(width:double.infinity,child:FilledButton.icon(onPressed:busy?null:()=>run(() async { await widget.apiClient.post('/user-profile/submit-for-review',body:{},authenticated:true); }),icon:const Icon(AppIcons.taskDone,size:17,color:Color(0xFF287A55)),label:const Text('Submit profile for review'))),
+      if(!_canSubmitForReview)Padding(padding:const EdgeInsets.only(bottom:8),child:Text('Please complete all required sections and upload at least one profile photo before submitting.',style:TextStyle(color:AppPalette.secondary,fontSize:12))),
+      SizedBox(width:double.infinity,child:FilledButton.icon(onPressed:busy||!_canSubmitForReview?null:()=>run(() async { await widget.apiClient.post('/user-profile/submit-for-review',body:{},authenticated:true); }),icon:const Icon(AppIcons.taskDone,size:17,color:Color(0xFF287A55)),label:const Text('Submit profile for review'))),
     ]))),
   ]));}
   Widget _skeleton()=>ListView(padding:const EdgeInsets.all(14),children:const [
@@ -100,8 +131,35 @@ class _UserProfileEditorScreenState extends State<UserProfileEditorScreen>{
     if(choices.containsKey(key)){final values=choices[key]!;final current=val(key);return Padding(padding:const EdgeInsets.only(bottom:8),child:PremiumSelectField<String>(label:label,value:values.contains(current)?current:null,options:values.map((v)=>PremiumSelectOption<String>(value:v,label:key=='disabilityStatus'?(v=='true'?'Yes':'No'):kMaritalStatusLabels[v]??v)).toList(),onChanged:(v)=>setState(()=>fields[key]!.text=v??''),emptyText:'No options available.'));}
     const ids={'religionId','casteId','subCasteId','motherTongueId','qualificationId','educationFieldId','courseId','occupationId','professionId','countryId','stateId','cityId','birthCountryId','birthStateId','birthCityId'};
     if(ids.contains(key))return selectField(label,key);
-    const readOnlyNames={'motherTongue','education','qualification','course','occupation','profession'};
+    const readOnlyNames={'motherTongue','education','qualification','course','occupation','profession','workType'};
     return Padding(padding:const EdgeInsets.only(bottom:8),child:TextField(controller:fields[key],readOnly:readOnlyNames.contains(key),keyboardType:numeric?const TextInputType.numberWithOptions(decimal:true):TextInputType.text,maxLines:lines,decoration:InputDecoration(labelText:label,filled:true)));
+  }
+  // Mirrors CompleteProfilePage.tsx's "Family annual income" + "Don't want to
+  // disclose family income" checkbox (lines 1092-1110): checking it confirms,
+  // clears the income, and disables the field.
+  Widget familyIncomeField(){
+    final private=val('isYearlyIncomePrivate').toLowerCase()=='true';
+    return Padding(padding:const EdgeInsets.only(bottom:8),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+      TextField(controller:fields['familyYearlyIncome'],enabled:!private,keyboardType:const TextInputType.numberWithOptions(decimal:true),decoration:const InputDecoration(labelText:'Family annual income',filled:true)),
+      CheckboxListTile(
+        contentPadding:EdgeInsets.zero,dense:true,controlAffinity:ListTileControlAffinity.leading,
+        value:private,
+        title:const Text("Don't want to disclose family income",style:TextStyle(fontSize:13)),
+        onChanged:(v)async{
+          if(v==true){
+            final confirm=await showDialog<bool>(context:context,builder:(_)=>AlertDialog(
+              title:const Text('Hide family income?'),
+              content:const Text('Your family income will no longer be visible to other members. You can change this setting later. Continue?'),
+              actions:[TextButton(onPressed:()=>Navigator.pop(context,false),child:const Text('Cancel')),FilledButton(onPressed:()=>Navigator.pop(context,true),child:const Text('Continue'))],
+            ));
+            if(confirm!=true)return;
+            setState((){fields['familyYearlyIncome']!.clear();fields['isYearlyIncomePrivate']!.text='true';});
+          }else{
+            setState(()=>fields['isYearlyIncomePrivate']!.text='false');
+          }
+        },
+      ),
+    ]));
   }
   Widget chipGroup(String label,String optionsKey,Set<int> selected){
     final list=options[optionsKey]??const <Map<String,dynamic>>[];
@@ -123,7 +181,11 @@ class _UserProfileEditorScreenState extends State<UserProfileEditorScreen>{
   Widget selectField(String label,String key){
     final current=integer(key);final list=options[key]??const <Map<String,dynamic>>[];
     final value=list.any((x)=>(x['id'] as num?)?.toInt()==current)?current:null;
-    const parentKeys=<String,String>{'casteId':'religionId','subCasteId':'casteId','courseId':'qualificationId','educationFieldId':'courseId','professionId':'occupationId','stateId':'countryId','cityId':'stateId','birthStateId':'birthCountryId','birthCityId':'birthStateId'};
+    // occupationId ("Work Type") and professionId ("Occupation") are
+    // independent flat lists on Web (CompleteProfilePage.tsx fetches both
+    // unconditionally with no filter) - professionId is NOT a child of
+    // occupationId.
+    const parentKeys=<String,String>{'casteId':'religionId','subCasteId':'casteId','courseId':'qualificationId','educationFieldId':'courseId','stateId':'countryId','cityId':'stateId','birthStateId':'birthCountryId','birthCityId':'birthStateId'};
     final parent=parentKeys[key];
     final parentReady=parent==null||integer(parent)!=null;
     return Padding(padding:const EdgeInsets.only(bottom:8),child:PremiumSelectField<int>(
@@ -153,7 +215,11 @@ class _UserProfileEditorScreenState extends State<UserProfileEditorScreen>{
     }
   }
   Future<void> changeOption(String key,int? value)async{
-    const nameFields=<String,String>{'motherTongueId':'motherTongue','birthCityId':'birthPlace','qualificationId':'qualification','educationFieldId':'education','courseId':'course','occupationId':'occupation','professionId':'profession'};
+    // Mirrors CompleteProfilePage.tsx exactly: picking "Occupation"
+    // (professionId) sets BOTH the occupation and profession text fields
+    // (line 1052/1065); picking "Work Type" (occupationId) sets only
+    // workType - it never touches "occupation".
+    const nameFields=<String,String>{'motherTongueId':'motherTongue','birthCityId':'birthPlace','qualificationId':'qualification','educationFieldId':'education','courseId':'course','occupationId':'workType','professionId':'profession'};
     const dependencies=<String,Map<String,String>>{
       'religionId':{'casteId':'/reference-data/castes?religionId='},
       'casteId':{'subCasteId':'/reference-data/sub-castes?casteId='},
@@ -161,18 +227,17 @@ class _UserProfileEditorScreenState extends State<UserProfileEditorScreen>{
       // Course -> Education field (specialization) — not the other way round.
       'qualificationId':{'courseId':'/reference-data/courses?qualificationId='},
       'courseId':{'educationFieldId':'/reference-data/education-fields?courseId='},
-      'occupationId':{'professionId':'/reference-data/professions?occupationId='},
       'countryId':{'stateId':'/locations/states?countryId='},
       'stateId':{'cityId':'/locations/cities?stateId='},
       'birthCountryId':{'birthStateId':'/locations/states?countryId='},
       'birthStateId':{'birthCityId':'/locations/cities?stateId='},
     };
-    const clearChildren=<String,List<String>>{'religionId':['casteId','subCasteId'],'casteId':['subCasteId'],'qualificationId':['courseId','educationFieldId'],'courseId':['educationFieldId'],'occupationId':['professionId'],'countryId':['stateId','cityId'],'stateId':['cityId'],'birthCountryId':['birthStateId','birthCityId'],'birthStateId':['birthCityId']};
-    const pairedNames=<String,String>{'courseId':'course','professionId':'profession','birthCityId':'birthPlace'};
+    const clearChildren=<String,List<String>>{'religionId':['casteId','subCasteId'],'casteId':['subCasteId'],'qualificationId':['courseId','educationFieldId'],'courseId':['educationFieldId'],'countryId':['stateId','cityId'],'stateId':['cityId'],'birthCountryId':['birthStateId','birthCityId'],'birthStateId':['birthCityId']};
+    const pairedNames=<String,String>{'courseId':'course','birthCityId':'birthPlace'};
     setState((){
       fields[key]!.text=value?.toString()??'';
       final nameKey=nameFields[key];
-      if(nameKey!=null){String? selectedName;for(final option in options[key]??[]){if((option['id'] as num?)?.toInt()==value){selectedName=option['name']?.toString();break;}}fields[nameKey]!.text=selectedName??'';}
+      if(nameKey!=null){String? selectedName;for(final option in options[key]??[]){if((option['id'] as num?)?.toInt()==value){selectedName=option['name']?.toString();break;}}fields[nameKey]!.text=selectedName??'';if(key=='professionId')fields['occupation']!.text=selectedName??'';}
       for(final child in clearChildren[key]??const <String>[]){
         fields[child]!.clear();
         options[child]=[];
@@ -205,20 +270,26 @@ class _UserProfileEditorScreenState extends State<UserProfileEditorScreen>{
     selectedHobbyIds.clear();selectedHabitIds.clear();
     final hobbies=profile['hobbies'];if(hobbies is List)selectedHobbyIds.addAll(hobbies.whereType<Map>().map((x)=>(x['id'] as num?)?.toInt()).whereType<int>());
     final habits=profile['habits'];if(habits is List)selectedHabitIds.addAll(habits.whereType<Map>().map((x)=>(x['id'] as num?)?.toInt()).whereType<int>());
-    await loadMasterData();}}catch(e){error=e.toString();}finally{if(mounted)setState(()=>loading=false);}}
+    await loadMasterData();
+    try{final pr=await widget.apiClient.get('/user-profile/photos',authenticated:true);final pd=pr['data'];photoCount=pd is List?pd.length:0;}catch(_){photoCount=0;}
+    try{final rr=await widget.apiClient.get('/user-references',authenticated:true);final rd=rr['data'];referenceCount=rd is List?rd.length:0;}catch(_){referenceCount=0;}
+    }}catch(e){error=e.toString();}finally{if(mounted)setState(()=>loading=false);}}
   Future<void> loadMasterData()async{
     final base=<String,String>{
       'religionId':'/reference-data/religions','motherTongueId':'/reference-data/mother-tongues',
       'qualificationId':'/reference-data/qualifications',
-      'occupationId':'/reference-data/occupations','countryId':'/locations/countries','birthCountryId':'/locations/countries',
+      // occupationId ("Work Type") and professionId ("Occupation") are both
+      // fetched unfiltered, matching CompleteProfilePage.tsx's unconditional
+      // getOccupations()/getProfessions() calls - professionId is not a
+      // cascade of occupationId.
+      'occupationId':'/reference-data/occupations','professionId':'/reference-data/professions','countryId':'/locations/countries','birthCountryId':'/locations/countries',
     };
     for(final e in base.entries){await fetchOptions(e.key,e.value);}
-    final religion=integer('religionId'),caste=integer('casteId'),qualification=integer('qualificationId'),course=integer('courseId'),occupation=integer('occupationId'),country=integer('countryId'),state=integer('stateId'),birthCountry=integer('birthCountryId'),birthState=integer('birthStateId');
+    final religion=integer('religionId'),caste=integer('casteId'),qualification=integer('qualificationId'),course=integer('courseId'),country=integer('countryId'),state=integer('stateId'),birthCountry=integer('birthCountryId'),birthState=integer('birthStateId');
     if(religion!=null)await fetchOptions('casteId','/reference-data/castes?religionId=$religion');
     if(caste!=null)await fetchOptions('subCasteId','/reference-data/sub-castes?casteId=$caste');
     if(qualification!=null)await fetchOptions('courseId','/reference-data/courses?qualificationId=$qualification');
     if(course!=null)await fetchOptions('educationFieldId','/reference-data/education-fields?courseId=$course');
-    if(occupation!=null)await fetchOptions('professionId','/reference-data/professions?occupationId=$occupation');
     if(country!=null)await fetchOptions('stateId','/locations/states?countryId=$country');
     if(state!=null)await fetchOptions('cityId','/locations/cities?stateId=$state');
     if(birthCountry!=null)await fetchOptions('birthStateId','/locations/states?countryId=$birthCountry');
@@ -239,8 +310,15 @@ class _UserProfileEditorScreenState extends State<UserProfileEditorScreen>{
     },authenticated:true);
   }
   Future<void> saveCommunity()async=>widget.apiClient.patch('/user-profile/community',body:{'religionId':integer('religionId'),'casteId':integer('casteId'),'subCasteId':integer('subCasteId'),'community':str('community'),'motherTongue':str('motherTongue'),'motherTongueId':integer('motherTongueId'),'rowVersion':profile['rowVersion']},authenticated:true);
-  Future<void> saveCareer()async=>widget.apiClient.patch('/user-profile/education-career',body:{'education':str('education'),'qualification':str('qualification'),'course':str('course'),'occupation':str('occupation'),'profession':str('profession'),'workType':str('workType'),'yearlyIncome':number('yearlyIncome'),'qualificationId':integer('qualificationId'),'educationFieldId':integer('educationFieldId'),'courseId':integer('courseId'),'occupationId':integer('occupationId'),'professionId':integer('professionId'),'rowVersion':profile['rowVersion']},authenticated:true);
-  Future<void> saveFamily()async=>widget.apiClient.patch('/user-profile/family',body:{'fatherName':str('fatherName'),'motherName':str('motherName'),'brother':str('brother'),'sister':str('sister'),'marriedBrotherCount':integer('marriedBrotherCount'),'marriedSisterCount':integer('marriedSisterCount'),'nanajiName':str('nanajiName'),'mosalSurname':str('mosalSurname'),'maritalStatus':str('maritalStatus'),'rowVersion':profile['rowVersion']},authenticated:true);
+  Future<void> saveCareer()async{
+    // Mirrors CompleteProfilePage.tsx's handleSubmit block for the education
+    // step: all five id fields are required before the section can save.
+    if(integer('qualificationId')==null||integer('courseId')==null||integer('educationFieldId')==null||integer('occupationId')==null||integer('professionId')==null){
+      throw Exception('Please select qualification, course, education field, work type and occupation.');
+    }
+    await widget.apiClient.patch('/user-profile/education-career',body:{'education':str('education'),'qualification':str('qualification'),'course':str('course'),'occupation':str('occupation'),'profession':str('profession'),'workType':str('workType'),'yearlyIncome':number('yearlyIncome'),'qualificationId':integer('qualificationId'),'educationFieldId':integer('educationFieldId'),'courseId':integer('courseId'),'occupationId':integer('occupationId'),'professionId':integer('professionId'),'rowVersion':profile['rowVersion']},authenticated:true);
+  }
+  Future<void> saveFamily()async=>widget.apiClient.patch('/user-profile/family',body:{'fatherName':str('fatherName'),'motherName':str('motherName'),'brother':str('brother'),'sister':str('sister'),'marriedBrotherCount':integer('marriedBrotherCount'),'marriedSisterCount':integer('marriedSisterCount'),'nanajiName':str('nanajiName'),'mosalSurname':str('mosalSurname'),'maritalStatus':str('maritalStatus'),'yearlyIncome':val('isYearlyIncomePrivate').toLowerCase()=='true'?null:number('familyYearlyIncome'),'isYearlyIncomePrivate':val('isYearlyIncomePrivate').toLowerCase()=='true','rowVersion':profile['rowVersion']},authenticated:true);
   Future<void> saveLocation()async=>widget.apiClient.patch('/user-profile/location-residence',body:{'countryId':integer('countryId'),'stateId':integer('stateId'),'cityId':integer('cityId'),'pinCode':str('pinCode'),'nativePlace':str('nativePlace'),'area':str('area'),'residenceType':str('residenceType'),'areaInSqFt':number('areaInSqFt'),'roomCount':integer('roomCount'),'rowVersion':profile['rowVersion']},authenticated:true);
   Future<void> saveAbout()async=>widget.apiClient.patch('/user-profile/about',body:{'aboutMe':str('aboutMe'),'rowVersion':profile['rowVersion']},authenticated:true);
   Future<void> saveHobbiesHabits()async=>widget.apiClient.patch('/user-profile/hobbies-habits',body:{'hobbyIds':selectedHobbyIds.toList(),'habitIds':selectedHabitIds.toList(),'rowVersion':profile['rowVersion']},authenticated:true);
