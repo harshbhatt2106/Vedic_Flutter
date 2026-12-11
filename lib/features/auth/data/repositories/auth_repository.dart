@@ -42,13 +42,17 @@ class AuthRepository {
     required String email,
     required String phoneNumber,
     required String password,
+    String? mentorCode,
   }) =>
       _api.register(
         userName: userName,
         email: email,
         phoneNumber: phoneNumber,
         password: password,
+        mentorCode: mentorCode,
       );
+
+  Future<bool> validateMentorCode(String code) => _api.validateMentorCode(code);
 
   Future<FamilyRegistrationResult> registerFamily({
     required String relationType,

@@ -28,12 +28,27 @@ class _UserPanelShellState extends State<UserPanelShell> {
   final GlobalKey<ScaffoldState> _scaffoldKey = GlobalKey<ScaffoldState>();
   int _index = 0;
   int _workspaceInitialTab = 0;
-  void _navigateFromDashboard(int target){
-    if(_approvalRestricted&&target!=0&&target!=7&&target!=11){
-      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Your profile is under review. Other sections unlock after approval.')));
+  Future<void> _navigateFromDashboard(int target) async {
+    // Approval may have changed while this session was open. Refresh before
+    // enforcing the restriction so an approved member is not left locked.
+    if (_approvalRestricted) await _loadAccountAccess();
+    if (!mounted) return;
+    if (_approvalRestricted && target != 0 && target != 7 && target != 11) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Your profile is under review. Other sections unlock after approval.'),
+        ),
+      );
       return;
     }
-    setState((){if(target>=10){_workspaceInitialTab=target-10;_index=6;}else{_index=target;}});
+    setState(() {
+      if (target >= 10) {
+        _workspaceInitialTab = target - 10;
+        _index = 6;
+      } else {
+        _index = target;
+      }
+    });
   }
   // Mirrors MAUI's FirebaseNotificationService.NavigateForType: routes a
   // tapped push notification to the matching screen inside this shell.
@@ -58,25 +73,44 @@ class _UserPanelShellState extends State<UserPanelShell> {
   void _openSidebar() {
     _scaffoldKey.currentState?.openDrawer();
   }
-  void _selectPanel(int index, {int? workspaceTab}) {
+  Future<void> _selectPanel(int index, {int? workspaceTab}) async {
+    final wasApprovalRestricted = _approvalRestricted;
+
+    // A profile can be approved by Admin while this app session is still
+    // running. Re-check before rejecting a navigation tap based on stale state.
+    if (wasApprovalRestricted) await _loadAccountAccess();
+    if (!mounted) return;
+
     final allowed = _subscriptionExpired
         ? const {0, 6, 7}
         : _approvalRestricted
             ? const {0, 6, 7}
             : const {0, 1, 2, 3, 4, 5, 6, 7};
-    final blockedWorkspaceTab = _approvalRestricted && index == 6 && workspaceTab != 1;
+    final blockedWorkspaceTab =
+        _approvalRestricted && index == 6 && workspaceTab != 1;
+
     Navigator.of(context).pop();
     if (!allowed.contains(index) || blockedWorkspaceTab) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('This section is unavailable until your profile or subscription status is resolved.')),
+        const SnackBar(
+          content: Text(
+            'This section is unavailable until your profile or subscription status is resolved.',
+          ),
+        ),
       );
       return;
     }
+
     setState(() {
       _index = index;
       if (index == 6) _workspaceInitialTab = workspaceTab ?? 0;
     });
-    if (index == 6 || index == 7) _loadAccountAccess();
+
+    // Preserve the existing account/subscription refresh when entering these
+    // areas, without issuing the same request twice after an approval refresh.
+    if ((index == 6 || index == 7) && !wasApprovalRestricted) {
+      _loadAccountAccess();
+    }
   }
   Widget _drawerItem({
     required IconData icon,
@@ -233,6 +267,13 @@ class _UserPanelShellState extends State<UserPanelShell> {
     ];
     return Scaffold(
       key: _scaffoldKey,
+      onDrawerChanged: (isOpened) {
+        // Disabled drawer entries cannot be tapped to trigger their own
+        // refresh, so re-check approval as soon as the drawer is opened.
+        if (isOpened && _approvalRestricted) {
+          _loadAccountAccess();
+        }
+      },
       drawer: _buildSidebar(),
       backgroundColor: AppPalette.background,
       body: Stack(children:[

@@ -27,6 +27,7 @@ class AuthApiService {
     required String email,
     required String phoneNumber,
     required String password,
+    String? mentorCode,
   }) async {
     final payload = await _api.post(
       '/auth/register',
@@ -35,12 +36,23 @@ class AuthApiService {
         'email': email,
         'phoneNumber': phoneNumber,
         'password': password,
+        if (mentorCode != null) 'mentorCode': mentorCode,
       },
     );
     if (payload['success'] != true) {
       throw FormatException(payload['message']?.toString() ?? 'Registration failed.');
     }
     return RegistrationResult.fromJson(payload);
+  }
+
+  Future<bool> validateMentorCode(String code) async {
+    try {
+      final payload = await _api.get('/auth/validate-mentor-code?code=${Uri.encodeQueryComponent(code)}');
+      final data = payload['data'];
+      return data is Map && data['valid'] == true;
+    } catch (_) {
+      return false;
+    }
   }
 
   Future<FamilyRegistrationResult> registerFamily({

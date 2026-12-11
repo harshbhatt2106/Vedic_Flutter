@@ -19,18 +19,42 @@ class RegistrationScreen extends StatefulWidget {
   State<RegistrationScreen> createState() => _RegistrationScreenState();
 }
 
+enum _MentorCodeStatus { idle, checking, valid, invalid }
+
 class _RegistrationScreenState extends State<RegistrationScreen> {
-  final _userName = TextEditingController(), _email = TextEditingController(), _phone = TextEditingController(), _password = TextEditingController(), _otp = TextEditingController();
+  final _userName = TextEditingController(), _email = TextEditingController(), _phone = TextEditingController(), _password = TextEditingController(), _otp = TextEditingController(), _mentorCode = TextEditingController();
   String? _registrationId, _error, _info;
-  bool _loading = false, _resending = false, _showPassword = false, _verified = false;
+  bool _loading = false, _resending = false, _showPassword = false, _verified = false, _hasMentorCode = false;
+  _MentorCodeStatus _mentorCodeStatus = _MentorCodeStatus.idle;
   int _cooldown = 0, _resendCount = 0;
-  Timer? _timer;
+  Timer? _timer, _mentorDebounce;
 
   @override
   void dispose() {
     _timer?.cancel();
-    _userName.dispose(); _email.dispose(); _phone.dispose(); _password.dispose(); _otp.dispose();
+    _mentorDebounce?.cancel();
+    _userName.dispose(); _email.dispose(); _phone.dispose(); _password.dispose(); _otp.dispose(); _mentorCode.dispose();
     super.dispose();
+  }
+
+  // Mirrors CreateAccountPage.tsx's 400ms-debounced GET /auth/validate-mentor-code.
+  void _onMentorCodeChanged(String raw) {
+    final cleaned = raw.replaceAll(RegExp(r'[^A-Za-z0-9]'), '').toUpperCase();
+    if (cleaned != raw) {
+      _mentorCode.value = TextEditingValue(text: cleaned.length > 5 ? cleaned.substring(0, 5) : cleaned, selection: TextSelection.collapsed(offset: cleaned.length.clamp(0, 5).toInt()));
+    }
+    _mentorDebounce?.cancel();
+    final code = _mentorCode.text.trim();
+    if (!RegExp(r'^[A-Za-z0-9]{5}$').hasMatch(code)) {
+      setState(() => _mentorCodeStatus = _MentorCodeStatus.idle);
+      return;
+    }
+    setState(() => _mentorCodeStatus = _MentorCodeStatus.checking);
+    _mentorDebounce = Timer(const Duration(milliseconds: 400), () async {
+      final valid = await widget.repository.validateMentorCode(code);
+      if (!mounted || _mentorCode.text.trim() != code) return;
+      setState(() => _mentorCodeStatus = valid ? _MentorCodeStatus.valid : _MentorCodeStatus.invalid);
+    });
   }
 
   void _startCooldown() {
@@ -53,6 +77,10 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
       if (AuthValidation.password(_password.text) != null) AuthValidation.password(_password.text)!,
     ];
     if (errors.isNotEmpty) { setState(() => _error = errors.join('\n')); return; }
+    if (_hasMentorCode) {
+      if (!RegExp(r'^[A-Za-z0-9]{5}$').hasMatch(_mentorCode.text.trim())) { setState(() => _error = 'Enter the 5-character mentor code exactly as given.'); return; }
+      if (_mentorCodeStatus != _MentorCodeStatus.valid) { setState(() => _error = 'This mentor code is invalid or unavailable.'); return; }
+    }
     setState(() { _loading = true; _error = null; _info = null; });
     try {
       final result = await widget.repository.beginRegistration(
@@ -60,6 +88,7 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
         email: _email.text.trim(),
         phoneNumber: _phone.text,
         password: _password.text,
+        mentorCode: _hasMentorCode ? _mentorCode.text.trim().toUpperCase() : null,
       );
       if (!mounted) return;
       setState(() { _registrationId = result.registrationId; _otp.clear(); _resendCount = 0; _info = result.message; });
@@ -173,10 +202,34 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
     AuthTextField(controller: _email, label: 'EMAIL ADDRESS', hint: 'Enter your email address', prefixIcon: Icons.mail_outline_rounded, keyboardType: TextInputType.emailAddress, textInputAction: TextInputAction.next, autofillHints: const [AutofillHints.email], errorText: _email.text.isEmpty ? null : AuthValidation.email(_email.text), onChanged: (_) => setState(() {})),
     const SizedBox(height: 15),
     AuthTextField(controller: _password, label: 'PASSWORD', hint: 'Minimum 8 characters', prefixIcon: Icons.lock_outline_rounded, obscureText: !_showPassword, textInputAction: TextInputAction.done, errorText: _password.text.isEmpty ? null : AuthValidation.password(_password.text), onChanged: (_) => setState(() {}), suffix: IconButton(onPressed: () => setState(() => _showPassword = !_showPassword), icon: Icon(_showPassword ? Icons.visibility_off_outlined : Icons.visibility_outlined, color: AppPalette.secondary))),
+    const SizedBox(height: 18),
+    _mentorCodeSection(),
     const SizedBox(height: 22),
     SizedBox(width: double.infinity, child: ElevatedButton(onPressed: _loading ? null : _register, child: _loading ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2, color: AppPalette.champagne)) : const Text('CREATE ACCOUNT'))),
     const SizedBox(height: 18),
     _loginLink(),
+  ]);
+
+  // Mirrors CreateAccountPage.tsx's MentorCodeSection exactly: a Yes/No choice,
+  // and when "Yes", a 5-character code field with live validity status.
+  Widget _mentorCodeSection() => Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+    const Text('Do you have a Mentor Code?', style: TextStyle(fontFamily: 'sans-serif', fontSize: 12, fontWeight: FontWeight.w700, color: AppPalette.secondary)),
+    const SizedBox(height: 8),
+    Row(children: [
+      Expanded(child: _MentorChoiceTile(label: 'No', selected: !_hasMentorCode, onTap: () => setState(() { _hasMentorCode = false; _mentorCode.clear(); _mentorCodeStatus = _MentorCodeStatus.idle; }))),
+      const SizedBox(width: 10),
+      Expanded(child: _MentorChoiceTile(label: 'Yes', selected: _hasMentorCode, onTap: () => setState(() => _hasMentorCode = true))),
+    ]),
+    if (_hasMentorCode) ...[
+      const SizedBox(height: 12),
+      AuthTextField(
+        controller: _mentorCode, label: 'MENTOR CODE', hint: 'Enter 5-character code', prefixIcon: Icons.badge_outlined,
+        maxLength: 5, onChanged: _onMentorCodeChanged,
+        errorText: _mentorCodeStatus == _MentorCodeStatus.invalid ? 'Invalid or unavailable mentor code.' : null,
+      ),
+      if (_mentorCodeStatus == _MentorCodeStatus.checking) const Padding(padding: EdgeInsets.only(top: 4), child: Text('Checking…', style: TextStyle(fontSize: 12, color: AppPalette.secondary))),
+      if (_mentorCodeStatus == _MentorCodeStatus.valid) const Padding(padding: EdgeInsets.only(top: 4), child: Text('Valid mentor code', style: TextStyle(fontSize: 12, color: Color(0xFF287A55), fontWeight: FontWeight.w600))),
+    ],
   ]);
 
   Widget _otpForm() => Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -200,6 +253,27 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
     const Text('Already registered? ', style: TextStyle(fontFamily: 'sans-serif', color: AppPalette.secondary, fontSize: 13)),
     GestureDetector(onTap: () => Navigator.of(context).pushReplacement(MaterialPageRoute(builder: (_) => LoginScreen(repository: widget.repository, apiClient: widget.apiClient))), child: const Text('Sign in', style: TextStyle(fontFamily: 'sans-serif', color: AppPalette.maroon, fontWeight: FontWeight.w700, fontSize: 13))),
   ]);
+}
+
+class _MentorChoiceTile extends StatelessWidget {
+  const _MentorChoiceTile({required this.label, required this.selected, required this.onTap});
+  final String label;
+  final bool selected;
+  final VoidCallback onTap;
+  @override
+  Widget build(BuildContext context) => InkWell(
+    onTap: onTap,
+    borderRadius: BorderRadius.circular(10),
+    child: Container(
+      padding: const EdgeInsets.symmetric(vertical: 10),
+      decoration: BoxDecoration(borderRadius: BorderRadius.circular(10), color: selected ? AppPalette.maroon.withValues(alpha: .08) : AppPalette.surface, border: Border.all(color: selected ? AppPalette.maroon : AppPalette.border)),
+      child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+        Icon(selected ? Icons.radio_button_checked_rounded : Icons.radio_button_unchecked_rounded, size: 16, color: selected ? AppPalette.maroon : AppPalette.secondary),
+        const SizedBox(width: 6),
+        Text(label, style: TextStyle(fontFamily: 'sans-serif', fontSize: 13, fontWeight: FontWeight.w600, color: selected ? AppPalette.darkMaroon : AppPalette.secondary)),
+      ]),
+    ),
+  );
 }
 
 class _StepIndicator extends StatelessWidget {
