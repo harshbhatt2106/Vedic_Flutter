@@ -114,10 +114,7 @@ class _UserReferencesScreenState extends State<UserReferencesScreen>{
   @override Widget build(BuildContext context){
     if(loading)return ListView(padding:const EdgeInsets.all(14),children:const [AdminShimmer(height:30,width:200,borderRadius:8),SizedBox(height:16),AdminShimmer(height:280,borderRadius:16),SizedBox(height:12),AdminShimmer(height:80,borderRadius:16)]);
     return RefreshIndicator(onRefresh:load,child:ListView(padding:const EdgeInsets.all(14),children:[
-    AdminFadeIn(child:Row(children:[
-      const Expanded(child:Text('Reference contacts',style:TextStyle(fontSize:22,color:AppPalette.darkMaroon))),
-      Container(padding:const EdgeInsets.symmetric(horizontal:10,vertical:5),decoration:BoxDecoration(color:AppPalette.champagne.withValues(alpha:.5),borderRadius:BorderRadius.circular(20)),child:Text('${refs.length}/3',style:const TextStyle(color:AppPalette.darkMaroon,fontSize:12,fontWeight:FontWeight.w700))),
-    ])),
+    Align(alignment:Alignment.centerRight,child:Container(padding:const EdgeInsets.symmetric(horizontal:10,vertical:5),decoration:BoxDecoration(color:AppPalette.champagne.withValues(alpha:.5),borderRadius:BorderRadius.circular(20)),child:Text('${refs.length}/3',style:const TextStyle(color:AppPalette.darkMaroon,fontSize:12,fontWeight:FontWeight.w700)))),
     const SizedBox(height:4),
     const Text('Add up to 3 people who can vouch for you.',style:TextStyle(color:AppPalette.secondary,fontSize:12)),
     const SizedBox(height:12),
@@ -167,8 +164,6 @@ class _UserMentorScreenState extends State<UserMentorScreen>{
   @override Widget build(BuildContext context){
     if(loading)return ListView(padding:const EdgeInsets.all(14),children:const [AdminShimmer(height:30,width:160,borderRadius:8),SizedBox(height:16),AdminShimmer(height:72,borderRadius:16),SizedBox(height:12),AdminShimmer(height:72,borderRadius:16)]);
     return RefreshIndicator(onRefresh:load,child:ListView(padding:const EdgeInsets.all(14),children:[
-    AdminFadeIn(child:const Text('Your mentor',style:TextStyle(fontSize:22,color:AppPalette.darkMaroon))),
-    const SizedBox(height:4),
     const Text('Your mentor can guide you through your matrimony journey.',style:TextStyle(color:AppPalette.secondary,fontSize:12)),
     const SizedBox(height:12),
     if(error!=null)Container(margin:const EdgeInsets.only(bottom:12),padding:const EdgeInsets.all(12),decoration:BoxDecoration(color:AppPalette.error.withValues(alpha:.08),borderRadius:BorderRadius.circular(12),border:Border.all(color:AppPalette.error.withValues(alpha:.25))),child:Row(children:[const Icon(Icons.error_outline,color:AppPalette.error,size:19),const SizedBox(width:9),Expanded(child:Text(error!,style:const TextStyle(color:AppPalette.error,fontSize:12)))])),
