@@ -174,7 +174,11 @@ class _UserMentorScreenState extends State<UserMentorScreen>{
     AdminFadeIn(child:Padding(padding:const EdgeInsets.only(bottom:12),child:_mentorTile(current,subtitle:'Currently assigned mentor'))),
     if(suggestion!=null)AdminFadeIn(delay:const Duration(milliseconds:30),child:Padding(padding:const EdgeInsets.only(bottom:16),child:_mentorTile(suggestion,highlight:true,subtitle:'Suggested mentor',trailing:FilledButton(onPressed:busy?null:()=>select(suggestion!['mentorUserId'].toString()),child:const Text('Select'))))),
     Padding(padding:const EdgeInsets.only(bottom:10),child:Row(children:[const Icon(Icons.groups_outlined,size:16,color:AppPalette.maroon),const SizedBox(width:7),const Text('Available mentors',style:TextStyle(fontWeight:FontWeight.w700,color:AppPalette.darkMaroon))])),
-    if(mentors.isEmpty)Container(padding:const EdgeInsets.all(20),decoration:BoxDecoration(color:AppPalette.surface,borderRadius:BorderRadius.circular(16),border:Border.all(color:AppPalette.border)),child:const Text('No mentors are currently available in your location. Contact the VedicVivah team for assistance.',style:TextStyle(color:AppPalette.secondary))),
+    if(mentors.isEmpty)const UserEmptyState(
+      icon:Icons.support_agent_outlined,
+      title:'No mentors available',
+      message:'There are currently no mentors available in your location. Contact the VedicVivah team for assistance.',
+    ),
     ...mentors.asMap().entries.map((entry){final m=entry.value;final id=m['mentorUserId']?.toString()??'';return AdminFadeIn(delay:Duration(milliseconds:30*entry.key+60),child:Padding(padding:const EdgeInsets.only(bottom:10),child:_mentorTile(m,trailing:OutlinedButton(onPressed:busy||id.isEmpty?null:()=>select(id),child:const Text('Select')))));}),
   ]));}
 }
