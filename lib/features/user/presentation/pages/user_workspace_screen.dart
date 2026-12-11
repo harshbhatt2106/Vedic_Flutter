@@ -15,6 +15,7 @@ import 'user_profile_editor_screen.dart';
 import 'payment_checkout_screen.dart';
 import '../../domain/marital_status.dart';
 import '../../data/chat_realtime_service.dart';
+import '../widgets/user_design_system.dart';
 
 class UserWorkspaceScreen extends StatefulWidget {
   const UserWorkspaceScreen({super.key, required this.apiClient, this.initialTab = 0, this.subscriptionExpired = false, this.approvalRestricted = false, this.onSubscriptionCheck, required this.onOpenMenu, this.onWorkspaceTabChanged});
@@ -196,7 +197,10 @@ class _WorkspaceTabState extends State<_WorkspaceTab> {
   Widget field(String label,TextEditingController controller,{int lines=1,TextInputType? keyboard})=>Padding(
     padding:const EdgeInsets.only(bottom:11),
     child:TextField(controller:controller,maxLines:lines,keyboardType:keyboard,decoration:InputDecoration(labelText:label,filled:true)));
-  Widget panel(Widget child,{int delay=0})=>AdminFadeIn(delay:Duration(milliseconds:delay),child:Container(margin:const EdgeInsets.only(bottom:10),decoration:BoxDecoration(color:AppPalette.surface,borderRadius:BorderRadius.circular(16),border:Border.all(color:AppPalette.border),boxShadow:[BoxShadow(color:AppPalette.darkMaroon.withValues(alpha:.04),blurRadius:8,offset:const Offset(0,3))]),child:Padding(padding:const EdgeInsets.all(14),child:child)));
+  Widget panel(Widget child,{int delay=0})=>AdminFadeIn(
+    delay:Duration(milliseconds:delay),
+    child:UserSurfaceCard(margin:const EdgeInsets.only(bottom:10),padding:const EdgeInsets.all(15),child:child),
+  );
   Widget button(String label,VoidCallback fn)=>SizedBox(width:double.infinity,child:FilledButton(onPressed:working?null:fn,child:working?const SizedBox(width:18,height:18,child:CircularProgressIndicator(strokeWidth:2)):Text(label)));
   Widget _banner(String text,Color color,IconData icon)=>Container(margin:const EdgeInsets.only(bottom:10),padding:const EdgeInsets.all(12),decoration:BoxDecoration(color:color.withValues(alpha:.08),borderRadius:BorderRadius.circular(12),border:Border.all(color:color.withValues(alpha:.25))),child:Row(children:[Icon(icon,color:color,size:19),const SizedBox(width:9),Expanded(child:Text(text,style:TextStyle(color:color,fontSize:12)))]));
   Widget get alerts=>Column(children:[if(error!=null)_banner(error!,AppPalette.error,Icons.error_outline),if(notice!=null)_banner(notice!,const Color(0xFF287A55),AppIcons.taskDone)]);
@@ -213,8 +217,8 @@ class _WorkspaceTabState extends State<_WorkspaceTab> {
     }).toList()),
   ]));
   @override Widget build(BuildContext context){
-    if(loading)return ListView(padding:const EdgeInsets.all(15),children: const [AdminShimmer(height:28,width:160,borderRadius:8),SizedBox(height:16),AdminShimmer(height:120,borderRadius:16),SizedBox(height:12),AdminShimmer(height:120,borderRadius:16),SizedBox(height:12),AdminShimmer(height:120,borderRadius:16)]);
-    return RefreshIndicator(color:AppPalette.maroon,onRefresh:refresh,child:ListView(padding:const EdgeInsets.all(15),children:[
+    if(loading)return ListView(padding:const EdgeInsets.fromLTRB(18,18,18,30),children: const [AdminShimmer(height:28,width:160,borderRadius:8),SizedBox(height:16),AdminShimmer(height:120,borderRadius:16),SizedBox(height:12),AdminShimmer(height:120,borderRadius:16),SizedBox(height:12),AdminShimmer(height:120,borderRadius:16)]);
+    return RefreshIndicator(color:AppPalette.maroon,onRefresh:refresh,child:ListView(padding:const EdgeInsets.fromLTRB(18,18,18,30),children:[
       alerts,
       if(widget.kind=='discover')...discover(),
       if(widget.kind=='profile')...profile(),
@@ -420,12 +424,32 @@ class _WorkspaceTabState extends State<_WorkspaceTab> {
     _discoverModalSetState=null;
   }
   List<Widget> discover()=>[
-    panel(Row(children:[
-      const Icon(AppIcons.search,size:18,color:AppPalette.gold),const SizedBox(width:8),
-      const Expanded(child:Text('Find profiles that match your preferences.',style:TextStyle(color:AppPalette.secondary,fontSize:12))),
-      OutlinedButton.icon(onPressed:working?null:openDiscoverFilters,icon:const Icon(Icons.tune,size:16,color:Color(0xFF8B6A9A)),label:Text(activeDiscoverFilterCount==0?'Filters':'Filters ($activeDiscoverFilterCount)')),
-    ])),
-    if(items.isEmpty)panel(Column(children:[const Icon(Icons.search_off_rounded,size:36,color:AppPalette.gold),const SizedBox(height:8),const Text('No profiles found. Complete your profile and try again.',textAlign:TextAlign.center)])),
+    const UserSectionHeader(title:'Find your match',subtitle:'Discover profiles aligned with your preferences.'),
+    panel(LayoutBuilder(builder:(context,constraints){
+      final filterButton=OutlinedButton.icon(
+        onPressed:working?null:openDiscoverFilters,
+        icon:const Icon(Icons.tune_rounded,size:16),
+        label:Text(activeDiscoverFilterCount==0?'Refine search':'Filters ($activeDiscoverFilterCount)'),
+      );
+      if(constraints.maxWidth<350)return Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
+        const Text('Explore compatible profiles',style:TextStyle(color:AppPalette.secondary,fontSize:12)),
+        const SizedBox(height:10),filterButton,
+      ]);
+      return Row(children:[
+        const Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+          Text('Your discovery list',style:TextStyle(color:AppPalette.darkMaroon,fontSize:14,fontWeight:FontWeight.w700)),
+          SizedBox(height:3),
+          Text('Refine by community, lifestyle and location.',style:TextStyle(color:AppPalette.secondary,fontSize:10)),
+        ])),
+        const SizedBox(width:8),filterButton,
+      ]);
+    })),
+    if(items.isEmpty)UserEmptyState(
+      icon:Icons.search_off_rounded,
+      title:'No profiles found yet',
+      message:'Try adjusting your filters or complete more of your biodata to improve your recommendations.',
+      action:OutlinedButton.icon(onPressed:working?null:openDiscoverFilters,icon:const Icon(Icons.tune_rounded,size:16),label:const Text('Adjust filters')),
+    ),
     if(items.isNotEmpty)Padding(padding:const EdgeInsets.only(bottom:8),child:Text('$totalCount verified ${totalCount==1?'profile':'profiles'} found',style:const TextStyle(color:AppPalette.secondary,fontSize:12))),
     if(totalPages>1)Padding(padding:const EdgeInsets.only(bottom:10),child:Row(mainAxisAlignment:MainAxisAlignment.spaceBetween,children:[
       OutlinedButton(onPressed:working||discoverPage<=1?null:(){discoverPage--;load();},child:const Text('Previous')),
@@ -441,15 +465,19 @@ class _WorkspaceTabState extends State<_WorkspaceTab> {
        final shortlisted=shortlistedIds.contains(id);
        return AdminFadeIn(delay:Duration(milliseconds:25*entry.key),child:panel(Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
          Row(children:[
-           Stack(clipBehavior:Clip.none,children:[
-             Container(width:50,height:50,decoration:BoxDecoration(shape:BoxShape.circle,gradient:avatar==null?const LinearGradient(colors:[AppPalette.gold,AppPalette.champagne]):null),clipBehavior:Clip.antiAlias,child:avatar==null?Center(child:Text(name.isEmpty?'V':name[0].toUpperCase(),style:const TextStyle(color:AppPalette.darkMaroon,fontWeight:FontWeight.w700,fontSize:18))):Image.memory(avatar,fit:BoxFit.cover)),
-             // Every Discover result is an approved, visible profile, so Web
-             // shows this badge unconditionally on every card (DiscoverPage.tsx).
-             Positioned(right:-2,bottom:-2,child:Container(padding:const EdgeInsets.all(2),decoration:const BoxDecoration(shape:BoxShape.circle,color:AppPalette.surface),child:const Icon(Icons.check_circle,size:15,color:Color(0xFF287A55)))),
-           ]),
-           const SizedBox(width:10),
-           Expanded(child:Text(name.isEmpty?'VedicVivah member':name,style:const TextStyle(fontWeight:FontWeight.w700,color:AppPalette.darkMaroon,fontSize:16))),
-           if(status.isNotEmpty)Container(padding:const EdgeInsets.symmetric(horizontal:8,vertical:4),decoration:BoxDecoration(color:(status=='Accepted'?const Color(0xFF287A55):AppPalette.gold).withValues(alpha:.12),borderRadius:BorderRadius.circular(20)),child:Text(status,style:TextStyle(fontSize:10,fontWeight:FontWeight.w700,color:status=='Accepted'?const Color(0xFF287A55):AppPalette.gold))),
+           Container(
+             width:48,height:62,
+             decoration:BoxDecoration(color:AppPalette.background,borderRadius:BorderRadius.circular(7),border:Border.all(color:AppPalette.border)),
+             clipBehavior:Clip.antiAlias,
+             child:avatar==null?Center(child:Text(name.isEmpty?'V':name[0].toUpperCase(),style:const TextStyle(color:AppPalette.maroon,fontWeight:FontWeight.w700,fontSize:19))):Image.memory(avatar,fit:BoxFit.cover),
+           ),
+           const SizedBox(width:12),
+           Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+             Text(name.isEmpty?'VedicVivah member':name,maxLines:1,overflow:TextOverflow.ellipsis,style:const TextStyle(fontWeight:FontWeight.w700,color:AppPalette.darkMaroon,fontSize:15)),
+             const SizedBox(height:5),
+             const UserStatusPill(label:'VERIFIED',color:Color(0xFF287A55)),
+             if(status.isNotEmpty)Padding(padding:const EdgeInsets.only(top:5),child:UserStatusPill(label:status.toUpperCase(),color:status=='Accepted'?const Color(0xFF287A55):AppPalette.gold)),
+           ])),
          ]),
          if(details.isNotEmpty)Padding(padding:const EdgeInsets.only(top:6),child:Text(details,style:const TextStyle(color:AppPalette.secondary,fontSize:12))),
          if((p['aboutMe']??'').toString().isNotEmpty)Padding(padding:const EdgeInsets.only(top:4),child:Text(p['aboutMe'].toString(),maxLines:2,overflow:TextOverflow.ellipsis)),
