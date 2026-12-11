@@ -26,7 +26,7 @@ class _UserAccountPrivacyScreenState extends State<UserAccountPrivacyScreen> wit
     backgroundColor:AppPalette.background,
     appBar:BrandAppBar(
       title:'Account & Privacy',
-      leading:IconButton(tooltip:'Open navigation menu',onPressed:widget.onOpenMenu,icon:const Icon(Icons.menu_rounded,color:AppPalette.darkMaroon)),
+      leading:IconButton(tooltip:'Open navigation menu',onPressed:widget.onOpenMenu,icon:const Icon(Icons.menu_rounded,color:AppPalette.surface)),
       bottom:TabBar(controller:tabs,labelColor:AppPalette.surface,unselectedLabelColor:AppPalette.champagne,indicatorColor:AppPalette.gold,tabs:const [Tab(text:'Account settings'),Tab(text:'Privacy policies')]),
     ),
     body:TabBarView(controller:tabs,children:[_AccountSettingsTab(api:widget.apiClient,onSignOut:widget.onSignOut),_PrivacyPoliciesTab(api:widget.apiClient)]),
