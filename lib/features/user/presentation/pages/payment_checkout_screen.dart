@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../../../core/widgets/brand_app_bar.dart';
 import 'package:webview_flutter/webview_flutter.dart';
 import '../../../../app/theme/app_theme.dart';
 import '../../../../core/api/api_client.dart';
@@ -146,10 +147,9 @@ class _PaymentCheckoutScreenState extends State<PaymentCheckoutScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: AppPalette.background,
-      appBar: AppBar(
-        backgroundColor: AppPalette.background,
-        title: Text(widget.planName, style: const TextStyle(color: AppPalette.darkMaroon)),
-        leading: IconButton(onPressed: () => Navigator.of(context).pop(false), icon: const Icon(Icons.close_rounded, color: AppPalette.maroon)),
+      appBar: BrandAppBar(
+        title: 'Membership Checkout',
+        leading: IconButton(tooltip: 'Close checkout', onPressed: () => Navigator.of(context).pop(false), icon: const Icon(Icons.close_rounded)),
       ),
       body: Stack(children: [
         WebViewWidget(controller: _controller),
