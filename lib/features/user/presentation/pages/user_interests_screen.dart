@@ -120,7 +120,7 @@ class _UserInterestsScreenState extends State<UserInterestsScreen> with SingleTi
       backgroundColor: AppPalette.background,
       appBar: BrandAppBar(
         title: 'Interests',
-        leading: IconButton(tooltip: 'Open navigation menu', onPressed: widget.onOpenMenu, icon: const Icon(Icons.menu_rounded,color:AppPalette.darkMaroon)),
+        leading: IconButton(tooltip: 'Open navigation menu', onPressed: widget.onOpenMenu, icon: const Icon(Icons.menu_rounded,color:AppPalette.surface)),
         bottom: TabBar(
           controller: _tabs,
           labelColor: AppPalette.surface,
