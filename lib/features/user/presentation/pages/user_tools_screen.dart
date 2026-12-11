@@ -26,9 +26,9 @@ class _UserToolsScreenState extends State<UserToolsScreen> {
 
   String get _title => switch (widget.kind) {
     UserToolKind.notifications => 'Notifications',
-    UserToolKind.shortlist => 'Your shortlist',
-    UserToolKind.blocked => 'Blocked profiles',
-    UserToolKind.reports => 'My reports',
+    UserToolKind.shortlist => 'Shortlisted Profiles',
+    UserToolKind.blocked => 'Blocked Users',
+    UserToolKind.reports => 'My Reports',
   };
 
   String get _endpoint => switch (widget.kind) {
@@ -172,12 +172,7 @@ class _UserToolsScreenState extends State<UserToolsScreen> {
     return Scaffold(
       backgroundColor: AppPalette.background,
       appBar: BrandAppBar(
-        title: switch (widget.kind) {
-          UserToolKind.notifications => 'Notifications',
-          UserToolKind.shortlist => 'Shortlisted Profiles',
-          UserToolKind.blocked => 'Blocked Users',
-          UserToolKind.reports => 'My Reports',
-        },
+        title: _title,
         leading: IconButton(tooltip: 'Open navigation menu', onPressed: widget.onOpenMenu, icon: const Icon(Icons.menu_rounded)),
         actions: [
           if (widget.kind == UserToolKind.notifications && unread > 0)
