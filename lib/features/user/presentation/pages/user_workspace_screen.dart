@@ -721,8 +721,10 @@ class _WorkspaceTabState extends State<_WorkspaceTab> {
     });
   }
   List<Widget> preferences()=>[
-    panel(Column(children:[
-Align(alignment:Alignment.centerLeft,child:Text('Match gender: ${choice.isEmpty?'All members':'${choice} profiles'}',style:const TextStyle(color:AppPalette.secondary))),
+    const UserSectionHeader(title:'Partner preferences',subtitle:'Set the qualities and values that matter most to you.'),
+    panel(Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+      sectionLabel('BASIC PREFERENCES'),
+      Text('Match gender: ${choice.isEmpty?'All members':'${choice} profiles'}',style:const TextStyle(color:AppPalette.secondary,fontSize:12)),
       const SizedBox(height:10),
       PremiumSelectField<String>(
         label:'Preferred marital status',value:marital,
@@ -733,28 +735,50 @@ Align(alignment:Alignment.centerLeft,child:Text('Match gender: ${choice.isEmpty?
         onChanged:(x)=>setState(()=>marital=x??''),
       ),
       const SizedBox(height:10),
-      if(adminAgeGapEnabled)Padding(padding:const EdgeInsets.only(bottom:11),child:Text('Age is matched automatically for all members; there is no age filter to set here.',style:TextStyle(color:AppPalette.secondary,fontSize:12,fontStyle:FontStyle.italic)))
-      else Row(children:[Expanded(child:field('Minimum age',a,keyboard:TextInputType.number)),const SizedBox(width:8),Expanded(child:field('Maximum age',b,keyboard:TextInputType.number))]),
+      if(adminAgeGapEnabled)
+        const Padding(padding:EdgeInsets.only(bottom:10),child:Text('Age is matched automatically for all members.',style:TextStyle(color:AppPalette.secondary,fontSize:11,fontStyle:FontStyle.italic)))
+      else Row(children:[Expanded(child:field('Minimum age',a,keyboard:TextInputType.number)),const SizedBox(width:10),Expanded(child:field('Maximum age',b,keyboard:TextInputType.number))]),
       field('Additional requirements',c,lines:3),
-      if(activePreferenceChips.isNotEmpty)Padding(padding:const EdgeInsets.only(bottom:8),child:Wrap(spacing:8,runSpacing:8,children:activePreferenceChips.map((chip)=>Chip(label:Text(chip.$1,style:const TextStyle(fontSize:11)),onDeleted:()=>setState(chip.$2),deleteIconColor:AppPalette.secondary,backgroundColor:AppPalette.champagne.withValues(alpha:.35))).toList())),
-      const Divider(),sectionLabel('Height range'),
-      prefField('Minimum height (feet)','minHeightFeet'),prefField('Minimum height (inches)','minHeightInches'),prefField('Maximum height (feet)','maxHeightFeet'),prefField('Maximum height (inches)','maxHeightInches'),
-      const Divider(),sectionLabel('Community preferences'),
-      prefField('Religion','religionId'),prefField('Caste','casteId'),prefField('Sub-caste','subCasteId'),prefField('Mother tongue','motherTongue'),
-      const Divider(),sectionLabel('Education & career preferences'),
-      // Web labels professionId "Occupation" and occupationId "Work Type" —
-      // field keys below are unchanged, only the on-screen labels match Web.
-      prefField('Education Level','educationFieldId'),prefField('Course / Degree','courseId'),prefField('Qualification','qualificationId'),prefField('Work Type','occupationId'),prefField('Occupation','professionId'),prefField('Work type text','workType'),prefField('Minimum yearly income (LPA)','minYearlyIncome'),prefField('Maximum yearly income (LPA)','maxYearlyIncome'),
-      const Divider(),sectionLabel('Location preferences'),
-      prefField('Country','countryId'),prefField('State','stateId'),prefField('City','cityId'),
-      const Divider(),sectionLabel('Hobbies & habits preferences'),
+      if(activePreferenceChips.isNotEmpty)Padding(padding:const EdgeInsets.only(bottom:8),child:Wrap(spacing:7,runSpacing:7,children:activePreferenceChips.map((chip)=>Chip(label:Text(chip.$1,style:const TextStyle(fontSize:10)),onDeleted:()=>setState(chip.$2),deleteIconColor:AppPalette.secondary,backgroundColor:AppPalette.background,side:const BorderSide(color:AppPalette.border))).toList())),
+    ])),
+    panel(Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+      sectionLabel('HEIGHT & COMMUNITY'),
+      prefField('Minimum height (feet)','minHeightFeet'),
+      prefField('Minimum height (inches)','minHeightInches'),
+      prefField('Maximum height (feet)','maxHeightFeet'),
+      prefField('Maximum height (inches)','maxHeightInches'),
+      const Divider(height:22),
+      prefField('Religion','religionId'),
+      prefField('Caste','casteId'),
+      prefField('Sub-caste','subCasteId'),
+      prefField('Mother tongue','motherTongue'),
+    ])),
+    panel(Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+      sectionLabel('EDUCATION & CAREER'),
+      // Field keys and API mapping intentionally remain unchanged.
+      prefField('Education Level','educationFieldId'),
+      prefField('Course / Degree','courseId'),
+      prefField('Qualification','qualificationId'),
+      prefField('Work Type','occupationId'),
+      prefField('Occupation','professionId'),
+      prefField('Work type text','workType'),
+      prefField('Minimum yearly income (LPA)','minYearlyIncome'),
+      prefField('Maximum yearly income (LPA)','maxYearlyIncome'),
+    ])),
+    panel(Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+      sectionLabel('LOCATION & LIFESTYLE'),
+      prefField('Country','countryId'),
+      prefField('State','stateId'),
+      prefField('City','cityId'),
+      const Divider(height:22),
       lifestyleChips('Hobbies',prefOptions['hobbyIds']??const [],selectedPrefHobbyIds,loading:_loadingPreferenceOptions.contains('hobbyIds')),
       lifestyleChips('Habits',prefOptions['habitIds']??const [],selectedPrefHabitIds,loading:_loadingPreferenceOptions.contains('habitIds')),
-      button('Save preferences',()=>run(_savePartnerPreferences)),
-      const SizedBox(height:8),
-      SizedBox(width:double.infinity,child:OutlinedButton.icon(onPressed:working?null:_resetPartnerPreferences,icon:const Icon(Icons.restart_alt_rounded,size:16,color:Color(0xFFB68A55)),label:const Text('Reset'))),
     ])),
-    panel(const Text('Existing advanced community, career, height and location preference values are retained when saving this form.',style:TextStyle(color:AppPalette.secondary,fontSize:12))),
+    panel(Column(children:[
+      button('Save preferences',()=>run(_savePartnerPreferences)),
+      const SizedBox(height:7),
+      SizedBox(width:double.infinity,child:OutlinedButton.icon(onPressed:working?null:_resetPartnerPreferences,icon:const Icon(Icons.restart_alt_rounded,size:16),label:const Text('Reset preferences'))),
+    ])),
   ];
   Future<void> searchConnections()async{
     if(!mounted)return;
