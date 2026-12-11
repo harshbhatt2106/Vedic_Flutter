@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:typed_data';
 import 'package:flutter/material.dart';
+import '../../../../core/widgets/brand_app_bar.dart';
 import '../../../../app/theme/app_theme.dart';
 import '../../../../app/theme/app_icons.dart';
 import '../../../../core/api/api_client.dart';
@@ -115,18 +116,17 @@ class _UserInterestsScreenState extends State<UserInterestsScreen> with SingleTi
     final items = receivedTab ? _received : _sent;
     return Scaffold(
       backgroundColor: AppPalette.background,
-      appBar: AppBar(
-        leading: IconButton(tooltip: 'Open navigation menu', onPressed: widget.onOpenMenu, icon: const Icon(Icons.menu_rounded, color: AppPalette.maroon)),
-        backgroundColor: AppPalette.background,
-        title: const Text('Interests', style: TextStyle(color: AppPalette.darkMaroon)),
+      appBar: BrandAppBar(
+        title: 'Interests',
+        leading: IconButton(tooltip: 'Open navigation menu', onPressed: widget.onOpenMenu, icon: const Icon(Icons.menu_rounded)),
         bottom: TabBar(
           controller: _tabs,
-          labelColor: AppPalette.maroon,
-          unselectedLabelColor: AppPalette.secondary,
+          labelColor: AppPalette.surface,
+          unselectedLabelColor: AppPalette.champagne,
           indicatorColor: AppPalette.gold,
-          tabs: [Tab(text: _received.isEmpty?'Received':'Received (${_received.where((e)=>_read(e,['status'])=='Pending').length} new)'), Tab(text: 'Sent (${_sent.length})')],
+          tabs: [Tab(text: _received.isEmpty?'Received':'Received (\${_received.where((e)=>_read(e,['status'])=='Pending').length} new)'), Tab(text: 'Sent (\${_sent.length})')],
         ),
-        actions: [IconButton(onPressed: _loading || _working ? null : _load, icon: const Icon(AppIcons.refresh, color: AppPalette.maroon))],
+        actions: [IconButton(tooltip: 'Refresh', onPressed: _loading || _working ? null : _load, icon: const Icon(AppIcons.refresh))],
       ),
       body: _loading
         ? const _InterestsSkeleton()
