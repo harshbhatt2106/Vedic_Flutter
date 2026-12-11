@@ -82,6 +82,7 @@ class _UserPanelShellState extends State<UserPanelShell> {
     required IconData icon,
     required String title,
     required bool selected,
+    bool enabled = true,
     required VoidCallback onTap,
   }) => Padding(
     padding: const EdgeInsets.symmetric(vertical: 2),
