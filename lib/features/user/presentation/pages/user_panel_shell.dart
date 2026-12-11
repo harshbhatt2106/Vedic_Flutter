@@ -28,7 +28,13 @@ class _UserPanelShellState extends State<UserPanelShell> {
   final GlobalKey<ScaffoldState> _scaffoldKey = GlobalKey<ScaffoldState>();
   int _index = 0;
   int _workspaceInitialTab = 0;
-  void _navigateFromDashboard(int target){setState((){if(target>=10){_workspaceInitialTab=target-10;_index=6;}else{_index=target;}});}
+  void _navigateFromDashboard(int target){
+    if(_approvalRestricted&&target!=0&&target!=7&&target!=11){
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Your profile is under review. Other sections unlock after approval.')));
+      return;
+    }
+    setState((){if(target>=10){_workspaceInitialTab=target-10;_index=6;}else{_index=target;}});
+  }
   // Mirrors MAUI's FirebaseNotificationService.NavigateForType: routes a
   // tapped push notification to the matching screen inside this shell.
   void _handlePendingNotificationTap(){
