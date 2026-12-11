@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:typed_data';
 import 'package:flutter/material.dart';
+import '../../../../core/widgets/brand_app_bar.dart';
 import '../../../../app/theme/app_theme.dart';
 import '../../../../app/theme/app_icons.dart';
 import '../../../../core/api/api_client.dart';
@@ -28,7 +29,7 @@ class UserWorkspaceScreen extends StatefulWidget {
 class _UserWorkspaceScreenState extends State<UserWorkspaceScreen> with SingleTickerProviderStateMixin {
   late final TabController tabs;
   @override void initState(){super.initState();tabs=TabController(length:9,initialIndex:widget.initialTab.clamp(0,8).toInt(),vsync:this)..addListener(_handleTabChange);}
-  void _handleTabChange(){if(tabs.indexIsChanging)return;widget.onWorkspaceTabChanged?.call(tabs.index);if(tabs.index==6)widget.onSubscriptionCheck?.call();}
+  void _handleTabChange(){if(tabs.indexIsChanging)return;if(mounted)setState((){});widget.onWorkspaceTabChanged?.call(tabs.index);if(tabs.index==6)widget.onSubscriptionCheck?.call();}
   @override void didUpdateWidget(covariant UserWorkspaceScreen oldWidget){super.didUpdateWidget(oldWidget);if(oldWidget.initialTab!=widget.initialTab)tabs.animateTo(widget.initialTab.clamp(0,8).toInt());}
   @override void dispose(){tabs.removeListener(_handleTabChange);tabs.dispose();super.dispose();}
   Widget _tab(String kind,Widget child){
@@ -47,9 +48,12 @@ class _UserWorkspaceScreenState extends State<UserWorkspaceScreen> with SingleTi
   }
   @override Widget build(BuildContext context)=>Scaffold(
     backgroundColor:AppPalette.background,
-    appBar:AppBar(backgroundColor:AppPalette.background,leading:IconButton(tooltip:'Open navigation menu',onPressed:widget.onOpenMenu,icon:const Icon(Icons.menu_rounded,color:AppPalette.maroon)),title:const Text('Your account',style:TextStyle(color:AppPalette.darkMaroon)),
-      bottom:TabBar(controller:tabs,isScrollable:true,labelColor:AppPalette.maroon,unselectedLabelColor:AppPalette.secondary,indicatorColor:AppPalette.gold,
-        tabs:const [Tab(text:'Find matches'),Tab(text:'Profile'),Tab(text:'Photos'),Tab(text:'Preferences'),Tab(text:'Messages'),Tab(text:'Support'),Tab(text:'Plans'),Tab(text:'References'),Tab(text:'Mentor')])),
+    appBar:BrandAppBar(
+      title:const ['Find Matches','My Profile','Photos','Partner Preferences','Messages','Support','Membership','Reference Contacts','Mentor'][tabs.index],
+      leading:IconButton(tooltip:'Open navigation menu',onPressed:widget.onOpenMenu,icon:const Icon(Icons.menu_rounded)),
+      bottom:TabBar(controller:tabs,isScrollable:true,labelColor:AppPalette.surface,unselectedLabelColor:AppPalette.champagne,indicatorColor:AppPalette.gold,
+        tabs:const [Tab(text:'Find matches'),Tab(text:'Profile'),Tab(text:'Photos'),Tab(text:'Preferences'),Tab(text:'Messages'),Tab(text:'Support'),Tab(text:'Plans'),Tab(text:'References'),Tab(text:'Mentor')]),
+    ),
     body:TabBarView(controller:tabs,children:[
       _tab('discover',_WorkspaceTab(api:widget.apiClient,kind:'discover',onOpenMenu:widget.onOpenMenu)),
       UserProfileEditorScreen(apiClient:widget.apiClient),
@@ -93,7 +97,6 @@ class _WorkspaceTabState extends State<_WorkspaceTab> {
   String choice='',marital='';
   @override void initState(){super.initState();load();}
   @override void dispose(){for(final x in [a,b,c,d,e,...filters.values,...prefFields.values]){x.dispose();}super.dispose();}
-  String get title=>switch(widget.kind){'discover'=>'Find matches','profile'=>'Your biodata','preferences'=>'Partner preferences','messages'=>'Messages','support'=>'Help & support',_=>'Membership plans'};
   Future<void> load() async {
     setState(() { loading=true; error=null; });
     try {
@@ -178,7 +181,7 @@ class _WorkspaceTabState extends State<_WorkspaceTab> {
   @override Widget build(BuildContext context){
     if(loading)return ListView(padding:const EdgeInsets.all(15),children: const [AdminShimmer(height:28,width:160,borderRadius:8),SizedBox(height:16),AdminShimmer(height:120,borderRadius:16),SizedBox(height:12),AdminShimmer(height:120,borderRadius:16),SizedBox(height:12),AdminShimmer(height:120,borderRadius:16)]);
     return RefreshIndicator(color:AppPalette.maroon,onRefresh:refresh,child:ListView(padding:const EdgeInsets.all(15),children:[
-      AdminFadeIn(child:Text(title,style:const TextStyle(fontSize:22,color:AppPalette.darkMaroon))),const SizedBox(height:9),alerts,
+      alerts,
       if(widget.kind=='discover')...discover(),
       if(widget.kind=='profile')...profile(),
       if(widget.kind=='preferences')...preferences(),
