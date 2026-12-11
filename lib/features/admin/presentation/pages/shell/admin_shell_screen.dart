@@ -64,7 +64,7 @@ class _AdminShellScreenState extends State<AdminShellScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: BrandAppBar(
-        title: _selected,
+        title: _selected == 'Dashboard' ? 'Admin Dashboard' : _selected,
         titleSpacing: 16,
         actions: [
           Padding(
