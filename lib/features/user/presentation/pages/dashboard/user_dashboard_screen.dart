@@ -118,10 +118,9 @@ class _UserDashboardScreenState extends State<UserDashboardScreen>{
  AdminFadeIn(delay:const Duration(milliseconds:60),child:_strength(percent,done)),const SizedBox(height:15),
  AdminFadeIn(delay:const Duration(milliseconds:90),child:LayoutBuilder(builder:(context,constraints){
    final width=constraints.maxWidth;
-   final columns=width>=900?4:width>=620?3:2;
-   final ratio=width<360?1.08:width<620?1.22:1.55;
-   return GridView.count(
-     crossAxisCount:columns,
+   final ratio=width<360?1.08:width<420?1.2:width<620?1.35:1.55;
+   return GridView.extent(
+     maxCrossAxisExtent:250,
      shrinkWrap:true,
      physics:const NeverScrollableScrollPhysics(),
      mainAxisSpacing:12,
@@ -246,7 +245,7 @@ class _UserDashboardScreenState extends State<UserDashboardScreen>{
                      key:ValueKey(value),
                      maxLines:1,
                      overflow:TextOverflow.ellipsis,
-                     style:const TextStyle(color:AppPalette.darkMaroon,fontSize:25,fontWeight:FontWeight.w700,height:1.05,fontFeatures:[FontFeature.tabularFigures()]),
+                     style:const TextStyle(color:AppPalette.darkMaroon,fontSize:25,fontWeight:FontWeight.w700,height:1.05,),
                    ),
                  ),
                  const SizedBox(height:5),
