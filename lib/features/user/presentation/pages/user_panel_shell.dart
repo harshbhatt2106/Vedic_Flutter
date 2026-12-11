@@ -259,7 +259,16 @@ class _UserPanelShellState extends State<UserPanelShell> {
       UserWorkspaceScreen(apiClient: widget.apiClient, initialTab: _workspaceInitialTab, subscriptionExpired: _subscriptionExpired, approvalRestricted: _approvalRestricted, onSubscriptionCheck: (){_loadAccountAccess();}, onOpenMenu: _openSidebar, onWorkspaceTabChanged: (tab){if(mounted&&_workspaceInitialTab!=tab)setState(()=>_workspaceInitialTab=tab);}),
       UserAccountPrivacyScreen(apiClient: widget.apiClient, onSignOut: widget.onSignOut, onOpenMenu: _openSidebar),
     ];
-    return Scaffold(
+    // This shell has no Navigator stack of its own (sections are swapped via
+    // IndexedStack), so without this the system back button had nothing to
+    // pop and closed the whole app from any section. Route it back to the
+    // Dashboard first instead, and only let the app close from there.
+    return PopScope(
+      canPop: _index == 0,
+      onPopInvokedWithResult: (didPop, result) {
+        if (!didPop) setState(() => _index = 0);
+      },
+      child: Scaffold(
       key: _scaffoldKey,
       onDrawerChanged: (isOpened) {
         // Disabled drawer entries cannot be tapped to trigger their own
@@ -291,6 +300,7 @@ class _UserPanelShellState extends State<UserPanelShell> {
       // two always-visible nav surfaces for the same set of screens. Every
       // destination below is still reachable from the drawer, so nothing is
       // removed, only the duplicate bottom bar.
+      ),
     );
   }
 }
