@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 
-import '../../app/theme/app_theme.dart';
+import '../../../../app/theme/app_theme.dart';
 
 /// Shared editorial building blocks for the VedicVivah member experience.
 class UserSectionHeader extends StatelessWidget {
