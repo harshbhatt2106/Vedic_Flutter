@@ -41,21 +41,21 @@ class _AdminShellScreenState extends State<AdminShellScreen> {
   String _selected = 'Dashboard';
 
   static const _modules = <_AdminModule>[
-    _AdminModule('Dashboard', AppIcons.dashboard, AppIcons.dashboardFill, const Color(0xFF8B2942)),
-    _AdminModule('Profile Reviews', AppIcons.profileReviews, AppIcons.profileReviewsFill, const Color(0xFFB68A55)),
-    _AdminModule('Members', AppIcons.members, AppIcons.membersFill, const Color(0xFF397C78)),
-    _AdminModule('Reports', AppIcons.reports, AppIcons.reportsFill, const Color(0xFF9B6A9C)),
-    _AdminModule('Activity Log', AppIcons.activityLog, AppIcons.activityLogFill, const Color(0xFFB76545)),
-    _AdminModule('Mentors', AppIcons.mentors, AppIcons.mentorsFill, const Color(0xFF5276A5)),
-    _AdminModule('Mentor Requests', AppIcons.mentorRequests, AppIcons.mentorRequestsFill, const Color(0xFF9A7A36)),
-    _AdminModule('Master Data', AppIcons.masterData, AppIcons.masterDataFill, const Color(0xFF6F6AA8)),
-    _AdminModule('Subscription Plans', AppIcons.subscriptionPlans, AppIcons.subscriptionPlansFill, const Color(0xFFAD6B82)),
-    _AdminModule('Payment History', AppIcons.paymentHistory, AppIcons.paymentHistoryFill, const Color(0xFF477F91)),
-    _AdminModule('Privacy Policy', AppIcons.privacyPolicy, AppIcons.privacyPolicyFill, const Color(0xFF8A6A4F)),
-    _AdminModule('Success Stories', AppIcons.successStories, AppIcons.successStoriesFill, const Color(0xFF64845F)),
-    _AdminModule('Support', AppIcons.support, AppIcons.supportFill, const Color(0xFFB0783F)),
-    _AdminModule('Settings', AppIcons.settings, AppIcons.settingsFill, const Color(0xFF6D748A)),
-    _AdminModule('My Profile', AppIcons.myProfile, AppIcons.myProfileFill, const Color(0xFF9A5260)),
+    _AdminModule('Dashboard', AppIcons.dashboard, AppIcons.dashboardFill),
+    _AdminModule('Profile Reviews', AppIcons.profileReviews, AppIcons.profileReviewsFill),
+    _AdminModule('Members', AppIcons.members, AppIcons.membersFill),
+    _AdminModule('Reports', AppIcons.reports, AppIcons.reportsFill),
+    _AdminModule('Activity Log', AppIcons.activityLog, AppIcons.activityLogFill),
+    _AdminModule('Mentors', AppIcons.mentors, AppIcons.mentorsFill),
+    _AdminModule('Mentor Requests', AppIcons.mentorRequests, AppIcons.mentorRequestsFill),
+    _AdminModule('Master Data', AppIcons.masterData, AppIcons.masterDataFill),
+    _AdminModule('Subscription Plans', AppIcons.subscriptionPlans, AppIcons.subscriptionPlansFill),
+    _AdminModule('Payment History', AppIcons.paymentHistory, AppIcons.paymentHistoryFill),
+    _AdminModule('Privacy Policy', AppIcons.privacyPolicy, AppIcons.privacyPolicyFill),
+    _AdminModule('Success Stories', AppIcons.successStories, AppIcons.successStoriesFill),
+    _AdminModule('Support', AppIcons.support, AppIcons.supportFill),
+    _AdminModule('Settings', AppIcons.settings, AppIcons.settingsFill),
+    _AdminModule('My Profile', AppIcons.myProfile, AppIcons.myProfileFill),
   ];
 
   void _select(String value) => setState(() => _selected = value);
@@ -110,7 +110,6 @@ class _AdminShellScreenState extends State<AdminShellScreen> {
                       label: module.label,
                       icon: module.icon,
                       iconFill: module.iconFill,
-                      iconColor: module.iconColor,
                       selected: _selected == module.label,
                       onTap: () {
                         Navigator.of(context).pop();
@@ -218,7 +217,7 @@ class _DrawerTile extends StatelessWidget {
   const _DrawerTile({required this.label, required this.icon, required this.iconFill, required this.selected, required this.onTap});
   final String label;
   final IconData icon, iconFill;
-  final Color iconColor;
+
   final bool selected;
   final VoidCallback onTap;
 
