@@ -796,13 +796,13 @@ class _WorkspaceTabState extends State<_WorkspaceTab> {
   List<Widget> messages()=>[
     field('Search conversations',a),
     panel(Column(children:[field('Search accepted connections',b),button('Find connections',searchConnections)])),
-    ...connections.map((u)=>panel(ListTile(contentPadding:EdgeInsets.zero,leading:const CircleAvatar(backgroundColor:AppPalette.champagne,child:Icon(Icons.person,color:AppPalette.maroon)),title:Text('${u['firstName']??''} ${u['lastName']??''}'),subtitle:Text([u['profession'],u['cityName']].where((x)=>x!=null&&x.toString().isNotEmpty).join(' · ')),trailing:TextButton.icon(onPressed:working?null:()=>startChat(u),icon:const Icon(Icons.chat_bubble_outline_rounded,size:15,color:Color(0xFF477F91)),label:const Text('Message'))))),
+    ...connections.map((u)=>panel(Row(children:[const Icon(Icons.person_outline_rounded,size:21,color:AppPalette.gold),const SizedBox(width:11),Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Text('${u['firstName']??''} ${u['lastName']??''}',style:const TextStyle(fontWeight:FontWeight.w600,color:AppPalette.darkMaroon)),Text([u['profession'],u['cityName']].where((x)=>x!=null&&x.toString().isNotEmpty).join(' · '),maxLines:1,overflow:TextOverflow.ellipsis,style:const TextStyle(fontSize:11,color:AppPalette.secondary))])),TextButton.icon(onPressed:working?null:()=>startChat(u),icon:const Icon(Icons.chat_bubble_outline_rounded,size:15),label:const Text('Message'))]))),
     if(items.where((c)=>(c['otherUserName']??'').toString().toLowerCase().contains(a.text.toLowerCase())).isEmpty)panel(Column(children:[const Icon(Icons.chat_bubble_outline_rounded,size:34,color:AppPalette.gold),const SizedBox(height:8),const Text('No conversations found.')])),
     ...items.where((c)=>(c['otherUserName']??'').toString().toLowerCase().contains(a.text.toLowerCase())).toList().asMap().entries.map((entry){
       final c=entry.value;final unread=((c['unreadCount'] as num?)?.toInt()??0)>0;
       final avatar=conversationAvatars[(c['otherUserId']??'').toString()];
       return AdminFadeIn(delay:Duration(milliseconds:20*entry.key),child:panel(InkWell(onTap:()=>openConversation(c),borderRadius:BorderRadius.circular(12),child:Row(children:[
-        Container(width:44,height:44,decoration:BoxDecoration(shape:BoxShape.circle,gradient:avatar==null?const LinearGradient(colors:[AppPalette.gold,AppPalette.champagne]):null),clipBehavior:Clip.antiAlias,child:avatar==null?const Icon(Icons.person,color:AppPalette.darkMaroon):Image.memory(avatar,fit:BoxFit.cover)),
+        Container(width:46,height:54,decoration:BoxDecoration(color:AppPalette.background,borderRadius:BorderRadius.circular(6),border:Border.all(color:AppPalette.border)),clipBehavior:Clip.antiAlias,child:avatar==null?const Icon(Icons.person_outline_rounded,color:AppPalette.maroon):Image.memory(avatar,fit:BoxFit.cover)),
         const SizedBox(width:12),
         Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
           Text(c['otherUserName']?.toString()??'Member',style: TextStyle(fontWeight:unread?FontWeight.w700:FontWeight.w600,color:AppPalette.darkMaroon)),
@@ -847,7 +847,7 @@ class _WorkspaceTabState extends State<_WorkspaceTab> {
   String _dateLabel(dynamic raw){final date=DateTime.tryParse(raw?.toString()??'');if(date==null)return 'Not available';return '${date.day.toString().padLeft(2,'0')}/${date.month.toString().padLeft(2,'0')}/${date.year}';}
   List<Widget> plans()=>[
     panel(Row(children:[
-      Container(padding:const EdgeInsets.all(9),decoration:const BoxDecoration(shape:BoxShape.circle,gradient:LinearGradient(colors:[AppPalette.gold,AppPalette.champagne])),child:const Icon(Icons.workspace_premium_outlined,size:18,color:AppPalette.darkMaroon)),
+      const Icon(Icons.workspace_premium_outlined,size:22,color:AppPalette.gold),
       const SizedBox(width:12),
       Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
         Text(data.isEmpty?'No current subscription.':'Current plan: ${data['planName']??'Free'} · ${data['isExpired']==true?'Expired':'Active'}',style:const TextStyle(fontWeight:FontWeight.w700,color:AppPalette.darkMaroon)),
@@ -861,11 +861,11 @@ class _WorkspaceTabState extends State<_WorkspaceTab> {
       final isCurrent=(data['planName']?.toString()??'')==(p['name']?.toString()??'')&&data['isExpired']!=true&&(data['planName']??'').toString().isNotEmpty;
       return AdminFadeIn(delay:Duration(milliseconds:30*entry.key),child:Container(
         margin:const EdgeInsets.only(bottom:10),
-        decoration:BoxDecoration(color:AppPalette.surface,borderRadius:BorderRadius.circular(18),border:Border.all(color:isCurrent?AppPalette.gold:AppPalette.border,width:isCurrent?2:1),boxShadow:[BoxShadow(color:AppPalette.darkMaroon.withValues(alpha:.05),blurRadius:10,offset:const Offset(0,4))]),
+        decoration:BoxDecoration(color:AppPalette.surface,borderRadius:BorderRadius.circular(14),border:Border.all(color:isCurrent?AppPalette.gold:AppPalette.border,width:isCurrent?1.5:1)),
         child:Padding(padding:const EdgeInsets.all(16),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
           Row(children:[
             Expanded(child:Text(p['name']?.toString()??'Plan',style:const TextStyle(fontSize:18,fontWeight:FontWeight.w700,color:AppPalette.darkMaroon))),
-            if(isCurrent)Container(padding:const EdgeInsets.symmetric(horizontal:9,vertical:4),decoration:BoxDecoration(color:AppPalette.gold.withValues(alpha:.15),borderRadius:BorderRadius.circular(20)),child:const Text('Current plan',style:TextStyle(fontSize:10,fontWeight:FontWeight.w700,color:AppPalette.darkMaroon))),
+            if(isCurrent)const UserStatusPill(label:'CURRENT PLAN',color:AppPalette.gold),
           ]),
           const SizedBox(height:4),
           Text('₹'+(p['price']??'').toString()+' / '+(p['durationMonths']??'').toString()+' months',style:const TextStyle(color:AppPalette.gold,fontWeight:FontWeight.w700,fontSize:15)),
@@ -960,7 +960,7 @@ class _ConversationSheetState extends State<_ConversationSheet>{
     Padding(
       padding: const EdgeInsets.symmetric(horizontal: 8),
       child: Row(children:[
-        Container(width:32,height:32,decoration:BoxDecoration(shape:BoxShape.circle,gradient:widget.avatar==null?const LinearGradient(colors:[AppPalette.gold,AppPalette.champagne]):null),clipBehavior:Clip.antiAlias,child:widget.avatar==null?const Icon(Icons.person,color:AppPalette.darkMaroon,size:18):Image.memory(widget.avatar!,fit:BoxFit.cover)),
+        Container(width:34,height:42,decoration:BoxDecoration(color:AppPalette.background,borderRadius:BorderRadius.circular(5),border:Border.all(color:AppPalette.border)),clipBehavior:Clip.antiAlias,child:widget.avatar==null?const Icon(Icons.person_outline_rounded,color:AppPalette.maroon,size:18):Image.memory(widget.avatar!,fit:BoxFit.cover)),
         const SizedBox(width:8),
         Expanded(child:Text(widget.conversation['otherUserName']?.toString()??'Conversation',style:const TextStyle(fontWeight:FontWeight.w600))),
         IconButton(tooltip:'Close conversation',onPressed:()=>Navigator.pop(context),icon:const Icon(Icons.close,color:AppPalette.darkMaroon)),
