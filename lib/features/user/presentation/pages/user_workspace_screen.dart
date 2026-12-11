@@ -44,7 +44,6 @@ class _UserWorkspaceScreenState extends State<UserWorkspaceScreen> with SingleTi
       Text(expired?'Your subscription has expired.':'Your profile is awaiting approval.',textAlign:TextAlign.center,style:const TextStyle(fontWeight:FontWeight.w700,color:AppPalette.darkMaroon)),
       const SizedBox(height:8),
       Text(expired?'Renew your plan to continue discovering profiles and messaging.':'This section becomes available after your profile is approved.',textAlign:TextAlign.center),
-      if(expired)TextButton(onPressed:()=>tabs.animateTo(6),child:const Text('View plans')),
     ])));
   }
   @override Widget build(BuildContext context)=>Scaffold(
@@ -61,7 +60,7 @@ class _UserWorkspaceScreenState extends State<UserWorkspaceScreen> with SingleTi
       _tab('preferences',_WorkspaceTab(api:widget.apiClient,kind:'preferences')),
       _tab('messages',_WorkspaceTab(api:widget.apiClient,kind:'messages')),
       _WorkspaceTab(api:widget.apiClient,kind:'support'),
-      _tab('plans',_WorkspaceTab(api:widget.apiClient,kind:'plans',onGoToSupport:()=>tabs.animateTo(5))),
+      _tab('plans',_WorkspaceTab(api:widget.apiClient,kind:'plans')),
       UserReferencesScreen(apiClient:widget.apiClient),
       _tab('mentor',UserMentorScreen(apiClient:widget.apiClient)),
     ]),
@@ -69,8 +68,8 @@ class _UserWorkspaceScreenState extends State<UserWorkspaceScreen> with SingleTi
 }
 
 class _WorkspaceTab extends StatefulWidget {
-  const _WorkspaceTab({required this.api,required this.kind,this.onGoToSupport});
-  final ApiClient api; final String kind; final VoidCallback? onGoToSupport;
+  const _WorkspaceTab({required this.api,required this.kind});
+  final ApiClient api; final String kind;
   @override State<_WorkspaceTab> createState()=>_WorkspaceTabState();
 }
 class _WorkspaceTabState extends State<_WorkspaceTab> {
@@ -819,7 +818,6 @@ Align(alignment:Alignment.centerLeft,child:Text('Match gender: ${choice.isEmpty?
       const SizedBox(height:8),
       const Text('Having trouble with payment? Contact us and our team will help activate your plan.',textAlign:TextAlign.center,style:TextStyle(color:AppPalette.secondary,fontSize:12)),
       const SizedBox(height:10),
-      OutlinedButton(onPressed:widget.onGoToSupport,child:const Text('Contact us')),
     ])),
   ];
   Future<void> _purchasePlan(Map<String,dynamic> plan) async {
