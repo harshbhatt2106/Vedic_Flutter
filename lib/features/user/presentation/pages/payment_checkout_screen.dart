@@ -149,7 +149,7 @@ class _PaymentCheckoutScreenState extends State<PaymentCheckoutScreen> {
       backgroundColor: AppPalette.background,
       appBar: BrandAppBar(
         title: 'Membership Checkout',
-        leading: IconButton(tooltip: 'Close checkout', onPressed: () => Navigator.of(context).pop(false), icon: const Icon(Icons.close_rounded)),
+        leading: IconButton(tooltip: 'Close checkout', onPressed: () => Navigator.of(context).pop(false), icon: const Icon(Icons.close_rounded,color:AppPalette.darkMaroon)),
       ),
       body: Stack(children: [
         WebViewWidget(controller: _controller),
