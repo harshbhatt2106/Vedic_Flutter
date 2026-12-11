@@ -238,7 +238,7 @@ class _UserPanelShellState extends State<UserPanelShell> {
           const SizedBox(height:8),
           Text(_policyError!,textAlign:TextAlign.center,style:const TextStyle(color:AppPalette.secondary)),
           const SizedBox(height:14),
-          FilledButton.icon(onPressed:_checkPendingPolicies,icon:const Icon(AppIcons.refresh,size:16),label:const Text('Retry')),
+          FilledButton.icon(onPressed:_checkPendingPolicies,icon:const Icon(AppIcons.refresh,size:16,color:Color(0xFFB68A55)),label:const Text('Retry')),
         ]))))),
         if(_policyError==null)IndexedStack(index: _index, children: pages),
         if(_policyError==null&&_policyLoading)Positioned.fill(child:ColoredBox(color:AppPalette.background,child:ListView(padding:const EdgeInsets.all(16),children:const [AdminShimmer(height:120,borderRadius:16),SizedBox(height:14),AdminShimmer(height:80,borderRadius:16),SizedBox(height:14),AdminShimmer(height:80,borderRadius:16)]))),
@@ -280,7 +280,7 @@ class _MandatoryPrivacyGateState extends State<_MandatoryPrivacyGate>{
       Expanded(child:NotificationListener<ScrollNotification>(onNotification:(n){checkBottom();return false;},child:ListView(controller:controller,padding:const EdgeInsets.all(14),children:widget.policies.asMap().entries.map((entry)=>AdminFadeIn(delay:Duration(milliseconds:30*entry.key),child:Container(margin:const EdgeInsets.only(bottom:12),decoration:BoxDecoration(color:AppPalette.surface,borderRadius:BorderRadius.circular(16),border:Border.all(color:AppPalette.border),boxShadow:[BoxShadow(color:AppPalette.darkMaroon.withValues(alpha:.04),blurRadius:8,offset:const Offset(0,3))]),child:Padding(padding:const EdgeInsets.all(14),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Text(entry.value['title']?.toString()??'Policy',style:const TextStyle(fontWeight:FontWeight.w700,color:AppPalette.darkMaroon,fontSize:18)),const SizedBox(height:8),Text(entry.value['details']?.toString()??'')]))))).toList()))),
       CheckboxListTile(value:confirmed,onChanged:bottom?(v)=>setState(()=>confirmed=v??false):null,title:const Text('I have read and agree to all required policies.'),activeColor:AppPalette.maroon),
       if(error!=null)Padding(padding:const EdgeInsets.all(8),child:Text(error!,style:const TextStyle(color:AppPalette.error))),
-      Padding(padding:const EdgeInsets.all(14),child:SizedBox(width:double.infinity,child:FilledButton.icon(onPressed:busy||!bottom||!confirmed?null:accept,icon:const Icon(AppIcons.taskDone,size:17),label:Text(busy?'Submitting...':'Accept all policies')))),
+      Padding(padding:const EdgeInsets.all(14),child:SizedBox(width:double.infinity,child:FilledButton.icon(onPressed:busy||!bottom||!confirmed?null:accept,icon:const Icon(AppIcons.taskDone,size:17,color:Color(0xFF287A55)),label:Text(busy?'Submitting...':'Accept all policies')))),
     ])),
   ));
 }
