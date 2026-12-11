@@ -30,7 +30,7 @@ class _UserDashboardScreenState extends State<UserDashboardScreen>{
   widget.apiClient.get('/notifications?take=4',authenticated:true).catchError((_)=> <String,dynamic>{'data':<dynamic>[]}),
   widget.apiClient.get('/user-references',authenticated:true).catchError((_)=> <String,dynamic>{'data':<dynamic>[]}),
   widget.apiClient.get('/public/success-stories').catchError((_)=> <String,dynamic>{'data':<dynamic>[]}),
-  widget.apiClient.get('/notifications/unread-count',authenticated:true).catchError((_)=> <String,dynamic>{'data':0}),
+  widget.apiClient.get('/notifications/unread-count',authenticated:true).catchError((_)=> <String,dynamic>{'data':{'count':0}}),
   widget.apiClient.get('/partner-preferences',authenticated:true).catchError((_)=> <String,dynamic>{'data':null}),
   widget.apiClient.get('/user/success-story',authenticated:true).catchError((_)=> <String,dynamic>{'data':null}),
  ]);
@@ -41,7 +41,10 @@ class _UserDashboardScreenState extends State<UserDashboardScreen>{
  _notifications=r[3]['data'] is List?r[3]['data'] as List:[];
  _referenceCount=r[4]['data'] is List?(r[4]['data'] as List).length:0;
  _stories=r[5]['data'] is List?r[5]['data'] as List:[];
- _unreadCount=(r[6]['data'] as num?)?.toInt()??0;
+ // GET /notifications/unread-count returns {success, data:{count}} (NotificationsController.cs:35),
+ // not a bare number - casting r[6]['data'] straight to num threw "Map<String, dynamic> is not a
+ // subtype of type 'num?'".
+ _unreadCount=(r[6]['data'] is Map?(r[6]['data']['count'] as num?):null)?.toInt()??0;
  _myStory=r[8]['data'] is Map?Map<String,dynamic>.from(r[8]['data'] as Map):null;
  // Match count must come from the same discovery endpoint used by Find Matches.
  // Reuse the user's saved preference groups rather than showing a permanent zero.
