@@ -5,6 +5,7 @@ import '../../../../app/theme/app_theme.dart';
 import '../../../../app/theme/app_icons.dart';
 import '../../../../core/api/api_client.dart';
 import '../../../admin/presentation/widgets/admin_motion.dart';
+import '../widgets/user_design_system.dart';
 
 class UserPhotosScreen extends StatefulWidget{
   const UserPhotosScreen({super.key,required this.apiClient});
@@ -72,46 +73,75 @@ class _UserPhotosScreenState extends State<UserPhotosScreen>{
   @override Widget build(BuildContext context){
     if(loading)return const _PhotosSkeleton();
     final remaining=6-photos.length;
-    return RefreshIndicator(color:AppPalette.maroon,onRefresh:load,child:ListView(padding:const EdgeInsets.all(16),children:[
-    Align(alignment:Alignment.centerRight,child:Container(padding:const EdgeInsets.symmetric(horizontal:10,vertical:5),decoration:BoxDecoration(color:AppPalette.champagne.withValues(alpha:.5),borderRadius:BorderRadius.circular(20)),child:Text('${photos.length} / 6',style:const TextStyle(color:AppPalette.darkMaroon,fontSize:12,fontWeight:FontWeight.w700)))),
-    const SizedBox(height:4),
-    const Text('Your first photo is shown as the primary photo to other members.',style:TextStyle(color:AppPalette.secondary,fontSize:12,fontFamily:'sans-serif')),
-    const SizedBox(height:12),
-    if(error!=null)_banner(error!,AppPalette.error,Icons.error_outline),
-    if(notice!=null)_banner(notice!,const Color(0xFF287A55),AppIcons.taskDone),
-    if(photos.isEmpty)AdminFadeIn(delay:const Duration(milliseconds:60),child:_emptyState())
-    else AdminFadeIn(delay:const Duration(milliseconds:60),child:GridView.builder(
-      shrinkWrap:true,physics:const NeverScrollableScrollPhysics(),
-      gridDelegate:const SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount:2,mainAxisSpacing:12,crossAxisSpacing:12,childAspectRatio:.78),
-      itemCount:photos.length+(remaining>0?1:0),
-      itemBuilder:(context,i){
-        if(i==photos.length)return _addTile();
-        final p=photos[i];final id=p['id']?.toString()??'';final primary=p['isPrimary']==true;final bytes=cache[id];
-        return AdminFadeIn(delay:Duration(milliseconds:30*i),child:_photoTile(p,id,primary,bytes));
-      },
-    )),
-    const SizedBox(height:12),
-  ]));}
-  Widget _emptyState()=>Container(padding:const EdgeInsets.all(28),decoration:BoxDecoration(color:AppPalette.surface,borderRadius:BorderRadius.circular(18),border:Border.all(color:AppPalette.border,style:BorderStyle.solid)),child:Column(children:[
-    const Icon(Icons.photo_camera_outlined,size:38,color:AppPalette.gold),
-    const SizedBox(height:10),
-    const Text('No profile photos yet',style:TextStyle(fontWeight:FontWeight.w700,color:AppPalette.darkMaroon)),
-    const SizedBox(height:4),
-    const Text('Add at least one clear photo to help your profile stand out.',textAlign:TextAlign.center,style:TextStyle(color:AppPalette.secondary,fontSize:12)),
-    const SizedBox(height:14),
-    FilledButton.icon(onPressed:busy?null:upload,icon:const Icon(Icons.add_a_photo_rounded,size:17,color:Color(0xFF477F91)),label:const Text('Upload photo')),
-  ]));
-  Widget _addTile()=>InkWell(onTap:busy?null:upload,borderRadius:BorderRadius.circular(16),child:Container(
-    decoration:BoxDecoration(borderRadius:BorderRadius.circular(16),color:AppPalette.champagne.withValues(alpha:.3),border:Border.all(color:AppPalette.gold.withValues(alpha:.5))),
-    child:Column(mainAxisAlignment:MainAxisAlignment.center,children:[
-      Container(padding:const EdgeInsets.all(10),decoration:const BoxDecoration(shape:BoxShape.circle,gradient:LinearGradient(colors:[AppPalette.gold,AppPalette.champagne])),child:const Icon(Icons.add_rounded,color:AppPalette.darkMaroon)),
-      const SizedBox(height:8),
-      const Text('Add photo',style:TextStyle(color:AppPalette.darkMaroon,fontWeight:FontWeight.w700,fontSize:12)),
-    ]),
-  ));
+    return RefreshIndicator(
+      color:AppPalette.maroon,
+      onRefresh:load,
+      child:LayoutBuilder(builder:(context,constraints){
+        final columns=constraints.maxWidth>=760?4:constraints.maxWidth>=520?3:2;
+        final ratio=columns==2?.78:columns==3?.82:.88;
+        return ListView(padding:const EdgeInsets.fromLTRB(18,18,18,32),children:[
+          UserSectionHeader(
+            title:'Your photographs',
+            subtitle:'Choose clear, recent photos that represent you well.',
+            trailing:UserStatusPill(label:'${photos.length} / 6',color:AppPalette.gold),
+          ),
+          if(error!=null)_banner(error!,AppPalette.error,Icons.error_outline),
+          if(notice!=null)_banner(notice!,const Color(0xFF287A55),AppIcons.taskDone),
+          UserSurfaceCard(
+            padding:const EdgeInsets.symmetric(horizontal:14,vertical:12),
+            child:Row(children:[
+              const Icon(Icons.photo_outlined,color:AppPalette.gold,size:19),
+              const SizedBox(width:10),
+              const Expanded(child:Text('Your primary photo is shown first to other members.',style:TextStyle(fontSize:11,height:1.4,color:AppPalette.secondary))),
+              Text('$remaining left',style:const TextStyle(color:AppPalette.maroon,fontSize:10,fontWeight:FontWeight.w700)),
+            ]),
+          ),
+          const SizedBox(height:16),
+          if(photos.isEmpty)
+            _emptyState()
+          else
+            GridView.builder(
+              shrinkWrap:true,
+              physics:const NeverScrollableScrollPhysics(),
+              gridDelegate:SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount:columns,mainAxisSpacing:12,crossAxisSpacing:12,childAspectRatio:ratio),
+              itemCount:photos.length+(remaining>0?1:0),
+              itemBuilder:(context,i){
+                if(i==photos.length)return _addTile();
+                final p=photos[i];final id=p['id']?.toString()??'';final primary=p['isPrimary']==true;
+                return AdminFadeIn(delay:Duration(milliseconds:25*i),child:_photoTile(p,id,primary,cache[id]));
+              },
+            ),
+        ]);
+      }),
+    );
+  }
+  Widget _emptyState()=>UserEmptyState(
+    icon:Icons.photo_library_outlined,
+    title:'Your gallery is waiting',
+    message:'Add a clear profile photo to help families recognise and connect with you.',
+    action:FilledButton.icon(onPressed:busy?null:upload,icon:const Icon(Icons.add_a_photo_outlined,size:17),label:const Text('Upload first photo')),
+  );
+  Widget _addTile()=>Material(
+    color:AppPalette.surface,
+    borderRadius:BorderRadius.circular(12),
+    child:InkWell(
+      onTap:busy?null:upload,
+      borderRadius:BorderRadius.circular(12),
+      child:Container(
+        decoration:BoxDecoration(borderRadius:BorderRadius.circular(12),border:Border.all(color:AppPalette.gold,width:1.1)),
+        child:Column(mainAxisAlignment:MainAxisAlignment.center,children:[
+          const Icon(Icons.add_photo_alternate_outlined,color:AppPalette.maroon,size:25),
+          const SizedBox(height:9),
+          const Text('Add photo',style:TextStyle(color:AppPalette.darkMaroon,fontWeight:FontWeight.w700,fontSize:12)),
+          const SizedBox(height:3),
+          Text(busy?'Uploading':'${6-photos.length} available',style:const TextStyle(color:AppPalette.secondary,fontSize:10)),
+        ]),
+      ),
+    ),
+  );
   Widget _photoTile(Map<String,dynamic> p,String id,bool primary,Uint8List? bytes)=>Container(
     clipBehavior:Clip.antiAlias,
-    decoration:BoxDecoration(borderRadius:BorderRadius.circular(16),border:Border.all(color:primary?AppPalette.gold:AppPalette.border,width:primary?2:1),boxShadow:[BoxShadow(color:AppPalette.darkMaroon.withValues(alpha:.06),blurRadius:8,offset:const Offset(0,3))]),
+    decoration:BoxDecoration(borderRadius:BorderRadius.circular(12),border:Border.all(color:primary?AppPalette.gold:AppPalette.border,width:primary?1.5:1)),
     child:Stack(fit:StackFit.expand,children:[
       bytes!=null?Image.memory(bytes,fit:BoxFit.cover)
         :Container(color:AppPalette.champagne,child:const Center(child:Icon(AppIcons.noImage,size:34,color:AppPalette.maroon))),
