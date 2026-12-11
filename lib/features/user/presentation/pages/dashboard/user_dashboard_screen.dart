@@ -141,10 +141,10 @@ class _UserDashboardScreenState extends State<UserDashboardScreen>{
  }
  PreferredSizeWidget _appBar()=>BrandAppBar(
    title:'Dashboard',
-   leading:IconButton(tooltip:'Open navigation menu',onPressed:widget.onOpenMenu,icon:const Icon(Icons.menu_rounded)),
+   leading:IconButton(tooltip:'Open navigation menu',onPressed:widget.onOpenMenu,icon:const Icon(Icons.menu_rounded,color:AppPalette.darkMaroon)),
    actions:[
-     IconButton(tooltip:'Refresh dashboard',onPressed:_load,icon:const Icon(AppIcons.refresh)),
-     IconButton(tooltip:'Sign out',onPressed:widget.onSignOut,icon:const Icon(AppIcons.signOut)),
+     IconButton(tooltip:'Refresh dashboard',onPressed:_load,icon:const Icon(AppIcons.refresh,color:Color(0xFFB68A55))),
+     IconButton(tooltip:'Sign out',onPressed:widget.onSignOut,icon:const Icon(AppIcons.signOut,color:Color(0xFF9B4D5D))),
    ],
  );
  Widget _skeleton()=>ListView(padding:const EdgeInsets.fromLTRB(18,14,18,34),children:const [
@@ -264,10 +264,10 @@ class _UserDashboardScreenState extends State<UserDashboardScreen>{
    ),
  );
  Widget _quickActions()=>_panel(Wrap(spacing:8,runSpacing:8,children:[
-  OutlinedButton.icon(onPressed:()=>widget.onNavigate(10),icon:Icon(AppIcons.search,size:17),label:const Text('Find matches')),
-  OutlinedButton.icon(onPressed:()=>widget.onNavigate(11),icon:Icon(AppIcons.myProfile,size:17),label:const Text('Edit biodata')),
-  OutlinedButton.icon(onPressed:()=>widget.onNavigate(5),icon:Icon(AppIcons.successStories,size:17),label:const Text('Interests')),
-  OutlinedButton.icon(onPressed:()=>widget.onNavigate(14),icon:const Icon(Icons.chat_bubble_outline_rounded,size:17),label:const Text('Messages')),
+  OutlinedButton.icon(onPressed:()=>widget.onNavigate(10),icon:Icon(AppIcons.search,size:17,color:const Color(0xFF5276A5)),label:const Text('Find matches')),
+  OutlinedButton.icon(onPressed:()=>widget.onNavigate(11),icon:Icon(AppIcons.myProfile,size:17,color:const Color(0xFF477F91)),label:const Text('Edit biodata')),
+  OutlinedButton.icon(onPressed:()=>widget.onNavigate(5),icon:Icon(AppIcons.successStories,size:17,color:const Color(0xFFAD5B79)),label:const Text('Interests')),
+  OutlinedButton.icon(onPressed:()=>widget.onNavigate(14),icon:const Icon(Icons.chat_bubble_outline_rounded,size:17,color:Color(0xFF477F91)),label:const Text('Messages')),
  ]));
  Widget _heading(String title,String sub)=>Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Text(title,style:const TextStyle(color:AppPalette.darkMaroon,fontSize:21,fontWeight:FontWeight.w600)),Text(sub,style:const TextStyle(color:AppPalette.secondary,fontSize:12,fontFamily:'sans-serif'))]);
  Widget _notificationsCard(){if(_notifications.isEmpty)return _empty('You are all caught up. New updates will appear here.');return _panel(Column(children:_notifications.take(4).map((raw){final x=raw as Map<String,dynamic>;return ListTile(dense:true,onTap:()=>widget.onNavigate(1),leading:Icon(x['isRead']==true?Icons.notifications_none_rounded:Icons.notifications_active_outlined,color:AppPalette.gold),title:Text(x['title']?.toString()??'Update',style:const TextStyle(fontSize:13,color:AppPalette.ink,fontWeight:FontWeight.w600)),subtitle:Text(x['message']?.toString()??'',maxLines:2,overflow:TextOverflow.ellipsis,style:const TextStyle(fontSize:11,color:AppPalette.secondary)),trailing:Text(_ago(x['createdAtUtc']),style:const TextStyle(fontSize:10,color:AppPalette.secondary)));}).toList()));}
