@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import '../../../../app/theme/app_theme.dart';
 import '../../../../app/theme/app_icons.dart';
 import '../../../../core/api/api_client.dart';
+import '../../../../core/errors/api_exception.dart';
 import '../../../../core/widgets/premium_select_field.dart';
 import '../../../admin/presentation/widgets/admin_motion.dart';
 import 'user_photos_screen.dart';
@@ -92,6 +93,10 @@ class _WorkspaceTabState extends State<_WorkspaceTab> {
   final Map<String,TextEditingController> filters={for(final k in ['religionId','casteId','subCasteId','preferredGender','maritalStatus','motherTongue','education','profession','minYearlyIncome','maxYearlyIncome','minHeightFeet','minHeightInches','maxHeightFeet','maxHeightInches','countryId','stateId','cityId','educationFieldId','courseId','qualificationId','occupationId','professionId','workType'])k:TextEditingController()};
   final Set<int> selectedFilterHobbyIds={},selectedFilterHabitIds={};
   final Set<int> selectedPrefHobbyIds={},selectedPrefHabitIds={};
+  // Mirrors PartnerPreferencesPage.tsx: an admin-wide setting that, when on,
+  // hides the Age filter entirely (age matching becomes automatic) instead
+  // of letting each member pick their own age range.
+  bool adminAgeGapEnabled=true;
   int discoverPage=1,totalPages=1,totalCount=0;
   String choice='',marital='';
   @override void initState(){super.initState();load();}
@@ -142,7 +147,10 @@ class _WorkspaceTabState extends State<_WorkspaceTab> {
         final results=await Future.wait([
           widget.api.get('/partner-preferences',authenticated:true),
           widget.api.get('/user-profile',authenticated:true).catchError((_) => <String,dynamic>{'data':null}),
+          widget.api.get('/public/discovery-settings').catchError((_) => <String,dynamic>{'data':null}),
         ]);
+        final discoverySettings=results[2]['data'];
+        adminAgeGapEnabled=discoverySettings is Map?discoverySettings['discoverAgeGapEnabled']!=false:true;
         final raw=results[0]['data'],profile=results[1]['data'];
         final ownGender=profile is Map?profile['gender']?.toString():'';
         final opposite=ownGender=='Male'?'Female':ownGender=='Female'?'Male':'';
@@ -605,6 +613,72 @@ class _WorkspaceTabState extends State<_WorkspaceTab> {
       await _fetchPrefOptions(child,route,showLoading:true);
     }
   }
+  List<(String,void Function())> get activePreferenceChips{
+    final chips=<(String,void Function())>[];
+    if(marital.isNotEmpty)chips.add(('Marital: ${kMaritalStatusLabels[marital]??marital}',()=>marital=''));
+    if(!adminAgeGapEnabled&&(a.text.trim().isNotEmpty||b.text.trim().isNotEmpty))chips.add(('Age: ${a.text.trim()}-${b.text.trim()}',(){a.clear();b.clear();}));
+    if(c.text.trim().isNotEmpty)chips.add(('Additional requirements',()=>c.clear()));
+    const labels={'religionId':'Religion','casteId':'Caste','subCasteId':'Sub-caste','motherTongue':'Mother tongue','educationFieldId':'Education','courseId':'Course','qualificationId':'Qualification','occupationId':'Work type','professionId':'Occupation','workType':'Work type','minYearlyIncome':'Min income','maxYearlyIncome':'Max income','countryId':'Country','stateId':'State','cityId':'City','minHeightFeet':'Min height ft','minHeightInches':'Min height in','maxHeightFeet':'Max height ft','maxHeightInches':'Max height in'};
+    for(final entry in labels.entries){if(prefFields[entry.key]!.text.trim().isNotEmpty)chips.add((entry.value,()=>prefFields[entry.key]!.clear()));}
+    if(selectedPrefHobbyIds.isNotEmpty)chips.add(('Hobbies (${selectedPrefHobbyIds.length})',()=>selectedPrefHobbyIds.clear()));
+    if(selectedPrefHabitIds.isNotEmpty)chips.add(('Habits (${selectedPrefHabitIds.length})',()=>selectedPrefHabitIds.clear()));
+    return chips;
+  }
+  Future<void> _savePartnerPreferences()async{
+    final lo=int.tryParse(a.text),hi=int.tryParse(b.text);
+    if(!adminAgeGapEnabled){
+      if(lo!=null&&hi!=null&&lo>hi)throw Exception('Minimum partner age cannot exceed maximum age.');
+      if((lo!=null&&lo<18)||(hi!=null&&hi<18))throw Exception('Minimum partner age is 18.');
+    }
+    final minIncomeLpa=num.tryParse(prefFields['minYearlyIncome']!.text),maxIncomeLpa=num.tryParse(prefFields['maxYearlyIncome']!.text);
+    if(minIncomeLpa!=null&&maxIncomeLpa!=null&&minIncomeLpa>maxIncomeLpa)throw Exception('Minimum income cannot exceed maximum income.');
+    final minIncome=minIncomeLpa==null?null:(minIncomeLpa*100000).round();
+    final maxIncome=maxIncomeLpa==null?null:(maxIncomeLpa*100000).round();
+    for(final key in ['minHeightFeet','maxHeightFeet']){final value=int.tryParse(prefFields[key]!.text);if(value!=null&&(value<4||value>7))throw Exception('Height in feet must be between 4 and 7.');}
+    for(final key in ['minHeightInches','maxHeightInches']){final value=int.tryParse(prefFields[key]!.text);if(value!=null&&(value<0||value>11))throw Exception('Height inches must be between 0 and 11.');}
+    try{
+      await widget.api.put('/partner-preferences',body:{
+        'preferredGender':choice.isEmpty?null:choice,'maritalStatus':marital.isEmpty?null:marital,'additionalRequirements':c.text.trim().isEmpty?null:c.text.trim(),'rowVersion':data['rowVersion'],
+        'age':adminAgeGapEnabled?null:{'minAge':lo,'maxAge':hi},
+        'height':{'minFeet':int.tryParse(prefFields['minHeightFeet']!.text),'minInches':int.tryParse(prefFields['minHeightInches']!.text),'maxFeet':int.tryParse(prefFields['maxHeightFeet']!.text),'maxInches':int.tryParse(prefFields['maxHeightInches']!.text)},
+        'community':{'religionId':int.tryParse(prefFields['religionId']!.text),'casteId':int.tryParse(prefFields['casteId']!.text),'subCasteId':int.tryParse(prefFields['subCasteId']!.text),'motherTongue':prefFields['motherTongue']!.text.trim().isEmpty?null:prefFields['motherTongue']!.text.trim()},
+        'career':{'educationFieldId':int.tryParse(prefFields['educationFieldId']!.text),'courseId':int.tryParse(prefFields['courseId']!.text),'qualificationId':int.tryParse(prefFields['qualificationId']!.text),'occupationId':int.tryParse(prefFields['occupationId']!.text),'professionId':int.tryParse(prefFields['professionId']!.text),'workType':prefFields['workType']!.text.trim().isEmpty?null:prefFields['workType']!.text.trim(),'minYearlyIncome':minIncome,'maxYearlyIncome':maxIncome},
+        'location':{'countryId':int.tryParse(prefFields['countryId']!.text),'stateId':int.tryParse(prefFields['stateId']!.text),'cityId':int.tryParse(prefFields['cityId']!.text)},
+        'lifestyle':{'hobbyIds':selectedPrefHobbyIds.toList(),'habitIds':selectedPrefHabitIds.toList()},
+      },authenticated:true);
+      setState(()=>notice='Partner preferences saved.');await load();
+    }on ApiException catch(e){
+      if(e.statusCode==409){
+        await load();
+        if(mounted)setState(()=>notice='Your filters were updated on another device. The latest saved filters have been loaded; your conflicting changes were not saved.');
+        return;
+      }
+      rethrow;
+    }
+  }
+  Future<void> _resetPartnerPreferences()async{
+    final confirmed=await showDialog<bool>(context:context,builder:(ctx)=>AlertDialog(title:const Text('Reset preferences?'),content:const Text('This clears every saved partner preference.'),actions:[TextButton(onPressed:()=>Navigator.pop(ctx,false),child:const Text('Cancel')),FilledButton(onPressed:()=>Navigator.pop(ctx,true),child:const Text('Reset'))]));
+    if(confirmed!=true)return;
+    await run(()async{
+      a.clear();b.clear();c.clear();marital='';
+      for(final c2 in prefFields.values){c2.clear();}
+      selectedPrefHobbyIds.clear();selectedPrefHabitIds.clear();
+      try{
+        await widget.api.put('/partner-preferences',body:{
+          'preferredGender':choice.isEmpty?null:choice,'maritalStatus':null,'additionalRequirements':null,'rowVersion':data['rowVersion'],
+          'age':null,'height':null,'community':null,'career':null,'location':null,'lifestyle':null,
+        },authenticated:true);
+        setState(()=>notice='Partner preferences reset.');await load();
+      }on ApiException catch(e){
+        if(e.statusCode==409){
+          await load();
+          if(mounted)setState(()=>notice='Your filters changed on another device. The latest saved filters have been restored; reset was not applied.');
+          return;
+        }
+        rethrow;
+      }
+    });
+  }
   List<Widget> preferences()=>[
     panel(Column(children:[
 Align(alignment:Alignment.centerLeft,child:Text('Match gender: ${choice.isEmpty?'All members':'${choice} profiles'}',style:const TextStyle(color:AppPalette.secondary))),
@@ -617,7 +691,11 @@ Align(alignment:Alignment.centerLeft,child:Text('Match gender: ${choice.isEmpty?
         ],
         onChanged:(x)=>setState(()=>marital=x??''),
       ),
-      const SizedBox(height:10),field('Minimum age',a,keyboard:TextInputType.number),field('Maximum age',b,keyboard:TextInputType.number),field('Additional requirements',c,lines:3),
+      const SizedBox(height:10),
+      if(adminAgeGapEnabled)Padding(padding:const EdgeInsets.only(bottom:11),child:Text('Age is matched automatically for all members; there is no age filter to set here.',style:TextStyle(color:AppPalette.secondary,fontSize:12,fontStyle:FontStyle.italic)))
+      else Row(children:[Expanded(child:field('Minimum age',a,keyboard:TextInputType.number)),const SizedBox(width:8),Expanded(child:field('Maximum age',b,keyboard:TextInputType.number))]),
+      field('Additional requirements',c,lines:3),
+      if(activePreferenceChips.isNotEmpty)Padding(padding:const EdgeInsets.only(bottom:8),child:Wrap(spacing:8,runSpacing:8,children:activePreferenceChips.map((chip)=>Chip(label:Text(chip.$1,style:const TextStyle(fontSize:11)),onDeleted:()=>setState(chip.$2),deleteIconColor:AppPalette.secondary,backgroundColor:AppPalette.champagne.withValues(alpha:.35))).toList())),
       const Divider(),sectionLabel('Height range'),
       prefField('Minimum height (feet)','minHeightFeet'),prefField('Minimum height (inches)','minHeightInches'),prefField('Maximum height (feet)','maxHeightFeet'),prefField('Maximum height (inches)','maxHeightInches'),
       const Divider(),sectionLabel('Community preferences'),
@@ -631,28 +709,9 @@ Align(alignment:Alignment.centerLeft,child:Text('Match gender: ${choice.isEmpty?
       const Divider(),sectionLabel('Hobbies & habits preferences'),
       lifestyleChips('Hobbies',prefOptions['hobbyIds']??const [],selectedPrefHobbyIds,loading:_loadingPreferenceOptions.contains('hobbyIds')),
       lifestyleChips('Habits',prefOptions['habitIds']??const [],selectedPrefHabitIds,loading:_loadingPreferenceOptions.contains('habitIds')),
-      button('Save preferences',()=>run(()async{
-        final lo=int.tryParse(a.text),hi=int.tryParse(b.text);
-        if(lo!=null&&hi!=null&&lo>hi)throw Exception('Minimum partner age cannot exceed maximum age.');
-        if((lo!=null&&lo<18)||(hi!=null&&hi<18))throw Exception('Minimum partner age is 18.');
-        final minIncomeLpa=num.tryParse(prefFields['minYearlyIncome']!.text),maxIncomeLpa=num.tryParse(prefFields['maxYearlyIncome']!.text);
-        if(minIncomeLpa!=null&&maxIncomeLpa!=null&&minIncomeLpa>maxIncomeLpa)throw Exception('Minimum income cannot exceed maximum income.');
-        // Displayed/typed in LPA to match Web; API stores plain rupees.
-        final minIncome=minIncomeLpa==null?null:(minIncomeLpa*100000).round();
-        final maxIncome=maxIncomeLpa==null?null:(maxIncomeLpa*100000).round();
-        for(final key in ['minHeightFeet','maxHeightFeet']){final value=int.tryParse(prefFields[key]!.text);if(value!=null&&(value<4||value>7))throw Exception('Height in feet must be between 4 and 7.');}
-        for(final key in ['minHeightInches','maxHeightInches']){final value=int.tryParse(prefFields[key]!.text);if(value!=null&&(value<0||value>11))throw Exception('Height inches must be between 0 and 11.');}
-        await widget.api.put('/partner-preferences',body:{
-          'preferredGender':choice.isEmpty?null:choice,'maritalStatus':marital.isEmpty?null:marital,'additionalRequirements':c.text.trim().isEmpty?null:c.text.trim(),'rowVersion':data['rowVersion'],
-          'age':{'minAge':lo,'maxAge':hi},
-          'height':{'minFeet':int.tryParse(prefFields['minHeightFeet']!.text),'minInches':int.tryParse(prefFields['minHeightInches']!.text),'maxFeet':int.tryParse(prefFields['maxHeightFeet']!.text),'maxInches':int.tryParse(prefFields['maxHeightInches']!.text)},
-          'community':{'religionId':int.tryParse(prefFields['religionId']!.text),'casteId':int.tryParse(prefFields['casteId']!.text),'subCasteId':int.tryParse(prefFields['subCasteId']!.text),'motherTongue':prefFields['motherTongue']!.text.trim().isEmpty?null:prefFields['motherTongue']!.text.trim()},
-          'career':{'educationFieldId':int.tryParse(prefFields['educationFieldId']!.text),'courseId':int.tryParse(prefFields['courseId']!.text),'qualificationId':int.tryParse(prefFields['qualificationId']!.text),'occupationId':int.tryParse(prefFields['occupationId']!.text),'professionId':int.tryParse(prefFields['professionId']!.text),'workType':prefFields['workType']!.text.trim().isEmpty?null:prefFields['workType']!.text.trim(),'minYearlyIncome':minIncome,'maxYearlyIncome':maxIncome},
-          'location':{'countryId':int.tryParse(prefFields['countryId']!.text),'stateId':int.tryParse(prefFields['stateId']!.text),'cityId':int.tryParse(prefFields['cityId']!.text)},
-          'lifestyle':{'hobbyIds':selectedPrefHobbyIds.toList(),'habitIds':selectedPrefHabitIds.toList()},
-        },authenticated:true);
-        setState(()=>notice='Partner preferences saved.');await load();
-      })),
+      button('Save preferences',()=>run(_savePartnerPreferences)),
+      const SizedBox(height:8),
+      SizedBox(width:double.infinity,child:OutlinedButton.icon(onPressed:working?null:_resetPartnerPreferences,icon:const Icon(Icons.restart_alt_rounded,size:16),label:const Text('Reset'))),
     ])),
     panel(const Text('Existing advanced community, career, height and location preference values are retained when saving this form.',style:TextStyle(color:AppPalette.secondary,fontSize:12))),
   ];
