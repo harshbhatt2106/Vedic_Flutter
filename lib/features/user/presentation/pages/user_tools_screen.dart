@@ -5,6 +5,7 @@ import '../../../../app/theme/app_theme.dart';
 import '../../../../app/theme/app_icons.dart';
 import '../../../../core/api/api_client.dart';
 import '../../../admin/presentation/widgets/admin_motion.dart';
+import '../widgets/user_design_system.dart';
 
 enum UserToolKind { notifications, shortlist, blocked, reports }
 
@@ -212,7 +213,7 @@ class _UserToolsScreenState extends State<UserToolsScreen> {
                 color: AppPalette.maroon,
                 onRefresh: _load,
                 child: ListView.separated(
-                  padding: const EdgeInsets.all(14),
+                  padding: const EdgeInsets.fromLTRB(18,18,18,30),
                   itemCount: _items.length,
                   separatorBuilder: (_, __) => const SizedBox(height: 10),
                   itemBuilder: (context, index) => AdminFadeIn(delay:Duration(milliseconds:25*index),child:_card(_items[index])),
@@ -257,11 +258,11 @@ class _UserToolsScreenState extends State<UserToolsScreen> {
     return Material(color:Colors.transparent,child:InkWell(
       borderRadius: BorderRadius.circular(16),
       onTap: widget.kind == UserToolKind.shortlist ? () => _viewShortlistedProfile(item) : unreadNotif ? () => _action(item) : null,
-      child: Container(
-        decoration: BoxDecoration(color: AppPalette.surface, borderRadius: BorderRadius.circular(16), border: Border.all(color: unreadNotif?AppPalette.gold.withValues(alpha:.5):AppPalette.border), boxShadow: [BoxShadow(color: AppPalette.darkMaroon.withValues(alpha: .04), blurRadius: 8, offset: const Offset(0, 3))]),
-        padding: const EdgeInsets.all(12),
+      child: UserSurfaceCard(
+        padding:const EdgeInsets.all(14),
+        borderColor:unreadNotif?AppPalette.gold.withValues(alpha:.6):AppPalette.border,
         child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Container(width:42,height:42,decoration:BoxDecoration(shape:BoxShape.circle,color:tone.withValues(alpha:.12)),child:Icon(icon,color:tone,size:19)),
+          Padding(padding:const EdgeInsets.only(top:2),child:Icon(icon,color:tone,size:20)),
           const SizedBox(width:12),
           Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Text(title.isEmpty ? 'VedicVivah member' : title, style: const TextStyle(color: AppPalette.darkMaroon, fontWeight: FontWeight.w600)),
