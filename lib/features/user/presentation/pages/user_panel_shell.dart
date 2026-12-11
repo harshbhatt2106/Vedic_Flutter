@@ -56,10 +56,11 @@ class _UserPanelShellState extends State<UserPanelShell> {
     final allowed = _subscriptionExpired
         ? const {0, 6, 7}
         : _approvalRestricted
-            ? const {0, 1, 6}
+            ? const {0, 6, 7}
             : const {0, 1, 2, 3, 4, 5, 6, 7};
+    final blockedWorkspaceTab = _approvalRestricted && index == 6 && workspaceTab != 1;
     Navigator.of(context).pop();
-    if (!allowed.contains(index)) {
+    if (!allowed.contains(index) || blockedWorkspaceTab) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('This section is unavailable until your profile or subscription status is resolved.')),
       );
@@ -89,16 +90,18 @@ class _UserPanelShellState extends State<UserPanelShell> {
         child: Icon(icon, size: 17, color: selected ? AppPalette.darkMaroon : AppPalette.secondary),
       ),
       title: Text(title, style: TextStyle(
-        color: selected ? AppPalette.darkMaroon : AppPalette.ink,
+        color: !enabled ? AppPalette.secondary.withValues(alpha: .55) : selected ? AppPalette.darkMaroon : AppPalette.ink,
         fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
         fontSize: 14,
       )),
+      trailing: enabled ? null : const Icon(Icons.lock_outline_rounded, size: 16, color: AppPalette.secondary),
+      enabled: enabled,
       selected: selected,
       selectedColor: AppPalette.maroon,
       selectedTileColor: AppPalette.champagne.withValues(alpha: .4),
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
       contentPadding: const EdgeInsets.symmetric(horizontal: 14),
-      onTap: onTap,
+      onTap: enabled ? onTap : null,
     ),
   );
   Widget _sectionLabel(String text) => Padding(
@@ -143,21 +146,21 @@ class _UserPanelShellState extends State<UserPanelShell> {
       ),
       Expanded(child: ListView(padding: const EdgeInsets.fromLTRB(10, 12, 10, 16), children: [
         _drawerItem(icon: Icons.home_outlined, title: 'Dashboard', selected: _index == 0, onTap: () => _selectPanel(0)),
-        _drawerItem(icon: Icons.notifications_none_rounded, title: 'Notifications', selected: _index == 1, onTap: () => _selectPanel(1)),
-        _drawerItem(icon: Icons.favorite_border_rounded, title: 'Shortlisted Profiles', selected: _index == 2, onTap: () => _selectPanel(2)),
-        _drawerItem(icon: Icons.block_outlined, title: 'Blocked Users', selected: _index == 3, onTap: () => _selectPanel(3)),
-        _drawerItem(icon: Icons.flag_outlined, title: 'My Reports', selected: _index == 4, onTap: () => _selectPanel(4)),
-        _drawerItem(icon: Icons.favorite_outline_rounded, title: 'Interests', selected: _index == 5, onTap: () => _selectPanel(5)),
+        _drawerItem(icon: Icons.notifications_none_rounded, title: 'Notifications', selected: _index == 1, enabled: !_approvalRestricted, onTap: () => _selectPanel(1)),
+        _drawerItem(icon: Icons.favorite_border_rounded, title: 'Shortlisted Profiles', selected: _index == 2, enabled: !_approvalRestricted, onTap: () => _selectPanel(2)),
+        _drawerItem(icon: Icons.block_outlined, title: 'Blocked Users', selected: _index == 3, enabled: !_approvalRestricted, onTap: () => _selectPanel(3)),
+        _drawerItem(icon: Icons.flag_outlined, title: 'My Reports', selected: _index == 4, enabled: !_approvalRestricted, onTap: () => _selectPanel(4)),
+        _drawerItem(icon: Icons.favorite_outline_rounded, title: 'Interests', selected: _index == 5, enabled: !_approvalRestricted, onTap: () => _selectPanel(5)),
         _sectionLabel('MY WORKSPACE'),
-        _drawerItem(icon: Icons.search_rounded, title: 'Find Matches', selected: _index == 6 && _workspaceInitialTab == 0, onTap: () => _selectPanel(6, workspaceTab: 0)),
+        _drawerItem(icon: Icons.search_rounded, title: 'Find Matches', selected: _index == 6 && _workspaceInitialTab == 0, enabled: !_approvalRestricted, onTap: () => _selectPanel(6, workspaceTab: 0)),
         _drawerItem(icon: Icons.person_outline_rounded, title: 'My Profile / Biodata', selected: _index == 6 && _workspaceInitialTab == 1, onTap: () => _selectPanel(6, workspaceTab: 1)),
-        _drawerItem(icon: Icons.photo_library_outlined, title: 'Photos', selected: _index == 6 && _workspaceInitialTab == 2, onTap: () => _selectPanel(6, workspaceTab: 2)),
-        _drawerItem(icon: Icons.tune_rounded, title: 'Partner Preferences', selected: _index == 6 && _workspaceInitialTab == 3, onTap: () => _selectPanel(6, workspaceTab: 3)),
-        _drawerItem(icon: Icons.chat_bubble_outline_rounded, title: 'Chat / Messages', selected: _index == 6 && _workspaceInitialTab == 4, onTap: () => _selectPanel(6, workspaceTab: 4)),
-        _drawerItem(icon: Icons.support_agent_outlined, title: 'Support', selected: _index == 6 && _workspaceInitialTab == 5, onTap: () => _selectPanel(6, workspaceTab: 5)),
-        _drawerItem(icon: Icons.workspace_premium_outlined, title: 'Subscription', selected: _index == 6 && _workspaceInitialTab == 6, onTap: () => _selectPanel(6, workspaceTab: 6)),
-        _drawerItem(icon: Icons.contacts_outlined, title: 'Reference Contacts', selected: _index == 6 && _workspaceInitialTab == 7, onTap: () => _selectPanel(6, workspaceTab: 7)),
-        _drawerItem(icon: Icons.support_agent_rounded, title: 'Mentor', selected: _index == 6 && _workspaceInitialTab == 8, onTap: () => _selectPanel(6, workspaceTab: 8)),
+        _drawerItem(icon: Icons.photo_library_outlined, title: 'Photos', selected: _index == 6 && _workspaceInitialTab == 2, enabled: !_approvalRestricted, onTap: () => _selectPanel(6, workspaceTab: 2)),
+        _drawerItem(icon: Icons.tune_rounded, title: 'Partner Preferences', selected: _index == 6 && _workspaceInitialTab == 3, enabled: !_approvalRestricted, onTap: () => _selectPanel(6, workspaceTab: 3)),
+        _drawerItem(icon: Icons.chat_bubble_outline_rounded, title: 'Chat / Messages', selected: _index == 6 && _workspaceInitialTab == 4, enabled: !_approvalRestricted, onTap: () => _selectPanel(6, workspaceTab: 4)),
+        _drawerItem(icon: Icons.support_agent_outlined, title: 'Support', selected: _index == 6 && _workspaceInitialTab == 5, enabled: !_approvalRestricted, onTap: () => _selectPanel(6, workspaceTab: 5)),
+        _drawerItem(icon: Icons.workspace_premium_outlined, title: 'Subscription', selected: _index == 6 && _workspaceInitialTab == 6, enabled: !_approvalRestricted, onTap: () => _selectPanel(6, workspaceTab: 6)),
+        _drawerItem(icon: Icons.contacts_outlined, title: 'Reference Contacts', selected: _index == 6 && _workspaceInitialTab == 7, enabled: !_approvalRestricted, onTap: () => _selectPanel(6, workspaceTab: 7)),
+        _drawerItem(icon: Icons.support_agent_rounded, title: 'Mentor', selected: _index == 6 && _workspaceInitialTab == 8, enabled: !_approvalRestricted, onTap: () => _selectPanel(6, workspaceTab: 8)),
         const Divider(height: 24, color: AppPalette.border),
         _drawerItem(icon: Icons.privacy_tip_outlined, title: 'Account & Privacy', selected: _index == 7, onTap: () => _selectPanel(7)),
         const Divider(height: 24, color: AppPalette.border),
