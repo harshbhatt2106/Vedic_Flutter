@@ -9,6 +9,7 @@ import '../../../../core/api/api_client.dart';
 import '../../../../core/storage/session_store.dart';
 import '../../../auth/data/models/auth_models.dart';
 import '../../../admin/presentation/widgets/admin_motion.dart';
+import '../widgets/user_design_system.dart';
 
 class UserAccountPrivacyScreen extends StatefulWidget {
   const UserAccountPrivacyScreen({super.key,required this.apiClient,required this.onSignOut, required this.onOpenMenu});
@@ -226,15 +227,21 @@ class _AccountSettingsTabState extends State<_AccountSettingsTab>{
     }
   }
   Widget field(String label,TextEditingController c,{bool secret=false,ValueChanged<String>? onChanged})=>Padding(padding:const EdgeInsets.only(bottom:10),child:TextField(controller:c,obscureText:secret,onChanged:onChanged,decoration:InputDecoration(labelText:label,filled:true)));
-  Widget panel(Widget c,{int delay=0})=>AdminFadeIn(delay:Duration(milliseconds:delay),child:Container(margin:const EdgeInsets.only(bottom:14),decoration:BoxDecoration(color:AppPalette.surface,borderRadius:BorderRadius.circular(16),border:Border.all(color:AppPalette.border),boxShadow:[BoxShadow(color:AppPalette.darkMaroon.withValues(alpha:.04),blurRadius:10,offset:const Offset(0,3))]),child:Padding(padding:const EdgeInsets.all(14),child:c)));
-  Widget heading(String text,IconData icon)=>Padding(padding:const EdgeInsets.only(bottom:10),child:Row(children:[
-    Container(padding:const EdgeInsets.all(7),decoration:const BoxDecoration(shape:BoxShape.circle,gradient:LinearGradient(colors:[AppPalette.gold,AppPalette.champagne])),child:Icon(icon,size:16,color:AppPalette.darkMaroon)),
-    const SizedBox(width:10),
-    Text(text,style:const TextStyle(fontWeight:FontWeight.w700,color:AppPalette.darkMaroon,fontSize:15)),
-  ]));
+  Widget panel(Widget c,{int delay=0})=>AdminFadeIn(
+    delay:Duration(milliseconds:delay),
+    child:UserSurfaceCard(margin:const EdgeInsets.only(bottom:12),padding:const EdgeInsets.all(15),child:c),
+  );
+  Widget heading(String text,IconData icon)=>Padding(
+    padding:const EdgeInsets.only(bottom:12),
+    child:Row(children:[
+      Icon(icon,size:19,color:AppPalette.gold),
+      const SizedBox(width:10),
+      Expanded(child:Text(text,style:const TextStyle(fontWeight:FontWeight.w700,color:AppPalette.darkMaroon,fontSize:16))),
+    ]),
+  );
   Widget _banner(String text,Color color,IconData icon)=>Container(margin:const EdgeInsets.only(bottom:14),padding:const EdgeInsets.all(12),decoration:BoxDecoration(color:color.withValues(alpha:.08),borderRadius:BorderRadius.circular(12),border:Border.all(color:color.withValues(alpha:.25))),child:Row(children:[Icon(icon,color:color,size:19),const SizedBox(width:9),Expanded(child:Text(text,style:TextStyle(color:color,fontSize:12)))]));
   Widget action(String label,VoidCallback fn)=>SizedBox(width:double.infinity,child:FilledButton(onPressed:busy?null:fn,child:Text(label)));
-  @override Widget build(BuildContext context){if(loading)return const _AccountSkeleton();return RefreshIndicator(onRefresh:load,child:ListView(padding:const EdgeInsets.all(15),children:[
+  @override Widget build(BuildContext context){if(loading)return const _AccountSkeleton();return RefreshIndicator(onRefresh:load,child:ListView(padding:const EdgeInsets.fromLTRB(18,18,18,30),children:[
     if(error!=null)_banner(error!,AppPalette.error,Icons.error_outline),if(notice!=null)_banner(notice!,const Color(0xFF287A55),AppIcons.taskDone),
     panel(Column(children:[
       heading('Personal details',Icons.badge_outlined),
