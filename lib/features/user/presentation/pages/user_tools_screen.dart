@@ -199,16 +199,21 @@ class _UserToolsScreenState extends State<UserToolsScreen> {
               TextButton(onPressed: _load, child: const Text('Retry')),
             ])))
           : _items.isEmpty
-            ? Center(child: Padding(padding: const EdgeInsets.all(28), child: Column(mainAxisSize:MainAxisSize.min,children:[
-                Icon(_emptyIcon,size:40,color:AppPalette.gold),
-                const SizedBox(height:12),
-                Text(switch (widget.kind) {
-                  UserToolKind.notifications => 'You are all caught up.',
-                  UserToolKind.shortlist => 'Profiles you save will appear here.',
-                  UserToolKind.blocked => 'You have not blocked any profiles.',
-                  UserToolKind.reports => 'You have not submitted any reports.',
-                }, textAlign: TextAlign.center, style: const TextStyle(color: AppPalette.secondary)),
-              ])))
+            ? UserEmptyState(
+                icon:_emptyIcon,
+                title:switch(widget.kind){
+                  UserToolKind.notifications=>'You are all caught up',
+                  UserToolKind.shortlist=>'Your shortlist is empty',
+                  UserToolKind.blocked=>'No blocked profiles',
+                  UserToolKind.reports=>'No reports submitted',
+                },
+                message:switch(widget.kind){
+                  UserToolKind.notifications=>'New account updates and activity will appear here.',
+                  UserToolKind.shortlist=>'Save profiles you would like to revisit and compare later.',
+                  UserToolKind.blocked=>'Profiles you block will be listed here.',
+                  UserToolKind.reports=>'Your submitted profile reports will be listed here.',
+                },
+              )
             : RefreshIndicator(
                 color: AppPalette.maroon,
                 onRefresh: _load,
