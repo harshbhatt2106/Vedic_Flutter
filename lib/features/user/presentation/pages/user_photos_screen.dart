@@ -99,7 +99,7 @@ class _UserPhotosScreenState extends State<UserPhotosScreen>{
     const SizedBox(height:4),
     const Text('Add at least one clear photo to help your profile stand out.',textAlign:TextAlign.center,style:TextStyle(color:AppPalette.secondary,fontSize:12)),
     const SizedBox(height:14),
-    FilledButton.icon(onPressed:busy?null:upload,icon:const Icon(Icons.add_a_photo_rounded,size:17),label:const Text('Upload photo')),
+    FilledButton.icon(onPressed:busy?null:upload,icon:const Icon(Icons.add_a_photo_rounded,size:17,color:Color(0xFF477F91)),label:const Text('Upload photo')),
   ]));
   Widget _addTile()=>InkWell(onTap:busy?null:upload,borderRadius:BorderRadius.circular(16),child:Container(
     decoration:BoxDecoration(borderRadius:BorderRadius.circular(16),color:AppPalette.champagne.withValues(alpha:.3),border:Border.all(color:AppPalette.gold.withValues(alpha:.5))),
@@ -117,7 +117,7 @@ class _UserPhotosScreenState extends State<UserPhotosScreen>{
         :Container(color:AppPalette.champagne,child:const Center(child:Icon(AppIcons.noImage,size:34,color:AppPalette.maroon))),
       Positioned.fill(child:DecoratedBox(decoration:BoxDecoration(gradient:LinearGradient(begin:Alignment.topCenter,end:Alignment.bottomCenter,colors:[Colors.transparent,Colors.black.withValues(alpha:.55)],stops:const [0.6,1])))),
       if(primary)Positioned(left:8,top:8,child:Container(padding:const EdgeInsets.symmetric(horizontal:8,vertical:4),decoration:BoxDecoration(color:AppPalette.gold,borderRadius:BorderRadius.circular(20)),child:const Row(mainAxisSize:MainAxisSize.min,children:[Icon(Icons.star_rounded,size:12,color:AppPalette.darkMaroon),SizedBox(width:3),Text('Primary',style:TextStyle(fontSize:10,fontWeight:FontWeight.w700,color:AppPalette.darkMaroon))]))),
-      Positioned(right:4,top:4,child:Material(color:Colors.black.withValues(alpha:.35),shape:const CircleBorder(),child:IconButton(iconSize:17,color:Colors.white,onPressed:busy||id.isEmpty?null:()=>action(id,false),icon:const Icon(AppIcons.delete))),),
+      Positioned(right:4,top:4,child:Material(color:Colors.black.withValues(alpha:.35),shape:const CircleBorder(),child:IconButton(iconSize:17,color:Colors.white,onPressed:busy||id.isEmpty?null:()=>action(id,false),icon:const Icon(AppIcons.delete,color:AppPalette.error))),),
       if(!primary)Positioned(left:8,right:8,bottom:8,child:SizedBox(width:double.infinity,child:OutlinedButton(
         style:OutlinedButton.styleFrom(backgroundColor:Colors.white.withValues(alpha:.85),side:const BorderSide(color:AppPalette.gold),padding:const EdgeInsets.symmetric(vertical:6)),
         onPressed:busy||id.isEmpty?null:()=>action(id,true),
