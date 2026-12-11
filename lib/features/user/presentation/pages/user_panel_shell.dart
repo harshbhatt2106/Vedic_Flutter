@@ -33,6 +33,13 @@ class _UserPanelShellState extends State<UserPanelShell> {
     final tap=PushNotificationRouter.pending.value;
     if(tap==null||!mounted)return;
     PushNotificationRouter.pending.value=null;
+    final notificationId=tap.notificationId;
+    if(notificationId!=null&&notificationId.isNotEmpty){
+      // Best-effort: a tapped push notification was already read on the
+      // device, so mark it read server-side too, same as tapping it inside
+      // the in-app Notifications list does.
+      widget.apiClient.put('/notifications/$notificationId/read',body:{},authenticated:true).then((_){}).catchError((_){});
+    }
     final target=switch(tap.type?.toLowerCase()){
       'newmessage'=>14,
       'profileapproved'||'profilerejected'=>11,
