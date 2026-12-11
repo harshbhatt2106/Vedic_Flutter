@@ -89,6 +89,8 @@ class _WorkspaceTabState extends State<_WorkspaceTab> {
   StateSetter? _discoverModalSetState;
   String? filterValidationError;
   final Map<String,TextEditingController> filters={for(final k in ['religionId','casteId','subCasteId','preferredGender','maritalStatus','motherTongue','education','profession','minYearlyIncome','maxYearlyIncome','minHeightFeet','minHeightInches','maxHeightFeet','maxHeightInches','countryId','stateId','cityId','educationFieldId','courseId','qualificationId','occupationId','professionId','workType'])k:TextEditingController()};
+  final Set<int> selectedFilterHobbyIds={},selectedFilterHabitIds={};
+  final Set<int> selectedPrefHobbyIds={},selectedPrefHabitIds={};
   int discoverPage=1,totalPages=1;
   String choice='',marital='';
   @override void initState(){super.initState();load();}
@@ -114,6 +116,8 @@ class _WorkspaceTabState extends State<_WorkspaceTab> {
           }
           params[entry.key]=value;
         }
+        if(selectedFilterHobbyIds.isNotEmpty)params['hobbyIds']=selectedFilterHobbyIds.join(',');
+        if(selectedFilterHabitIds.isNotEmpty)params['habitIds']=selectedFilterHabitIds.join(',');
         final query=Uri(queryParameters:params).query;
         final r=await widget.api.get('/user-profile/discover?'+query,authenticated:true);
         final raw=r['data']; final list=raw is Map?raw['items']:raw;
@@ -144,7 +148,14 @@ class _WorkspaceTabState extends State<_WorkspaceTab> {
         if(raw is Map){data=Map<String,dynamic>.from(raw);marital=data['maritalStatus']?.toString()??'';
           final age=data['age'];if(age is Map){final min=(age['minAge'] as num?)?.toInt(),max=(age['maxAge'] as num?)?.toInt();a.text=min==21&&max==35?'':min?.toString()??'';b.text=min==21&&max==35?'':max?.toString()??'';}
           c.text=data['additionalRequirements']?.toString()??'';
-          for(final group in ['height','community','career','location']){final value=data[group];if(value is Map){for(final entry in value.entries){if(prefFields.containsKey(entry.key))prefFields[entry.key]!.text=entry.value?.toString()??'';}}}final height=data['height'];if(height is Map){prefFields['minHeightFeet']!.text=height['minFeet']?.toString()??'';prefFields['minHeightInches']!.text=height['minInches']?.toString()??'';prefFields['maxHeightFeet']!.text=height['maxFeet']?.toString()??'';prefFields['maxHeightInches']!.text=height['maxInches']?.toString()??'';}}
+          for(final group in ['height','community','career','location']){final value=data[group];if(value is Map){for(final entry in value.entries){if(prefFields.containsKey(entry.key))prefFields[entry.key]!.text=entry.value?.toString()??'';}}}final height=data['height'];if(height is Map){prefFields['minHeightFeet']!.text=height['minFeet']?.toString()??'';prefFields['minHeightInches']!.text=height['minInches']?.toString()??'';prefFields['maxHeightFeet']!.text=height['maxFeet']?.toString()??'';prefFields['maxHeightInches']!.text=height['maxInches']?.toString()??'';}
+          selectedPrefHobbyIds.clear();selectedPrefHabitIds.clear();
+          final lifestyle=data['lifestyle'];
+          if(lifestyle is Map){
+            final hobbies=lifestyle['hobbyIds'];if(hobbies is List)selectedPrefHobbyIds.addAll(hobbies.whereType<num>().map((x)=>x.toInt()));
+            final habits=lifestyle['habitIds'];if(habits is List)selectedPrefHabitIds.addAll(habits.whereType<num>().map((x)=>x.toInt()));
+          }
+        }
         await _loadPreferenceOptions();
       } else if(widget.kind=='messages'){
         final r=await widget.api.get('/conversations',authenticated:true);final raw=r['data'];
@@ -175,6 +186,17 @@ class _WorkspaceTabState extends State<_WorkspaceTab> {
   Widget _banner(String text,Color color,IconData icon)=>Container(margin:const EdgeInsets.only(bottom:10),padding:const EdgeInsets.all(12),decoration:BoxDecoration(color:color.withValues(alpha:.08),borderRadius:BorderRadius.circular(12),border:Border.all(color:color.withValues(alpha:.25))),child:Row(children:[Icon(icon,color:color,size:19),const SizedBox(width:9),Expanded(child:Text(text,style:TextStyle(color:color,fontSize:12)))]));
   Widget get alerts=>Column(children:[if(error!=null)_banner(error!,AppPalette.error,Icons.error_outline),if(notice!=null)_banner(notice!,const Color(0xFF287A55),AppIcons.taskDone)]);
   Widget sectionLabel(String text)=>Padding(padding:const EdgeInsets.only(top:4,bottom:6),child:Text(text,style:const TextStyle(fontWeight:FontWeight.w700,color:AppPalette.maroon,fontSize:13)));
+  Widget lifestyleChips(String label,List<Map<String,dynamic>> list,Set<int> selected,{bool loading=false})=>Padding(padding:const EdgeInsets.only(bottom:8),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+    Text(label,style:const TextStyle(fontSize:12,fontWeight:FontWeight.w600,color:AppPalette.secondary)),
+    const SizedBox(height:8),
+    if(loading)const AdminShimmer(height:36,borderRadius:18)
+    else if(list.isEmpty)Text('No $label options are available.',style:const TextStyle(color:AppPalette.secondary,fontSize:12))
+    else Wrap(spacing:8,runSpacing:8,children:list.map((x){
+      final id=(x['id'] as num).toInt();final name=x['name'].toString();final isSelected=selected.contains(id);
+      return FilterChip(label:Text(name),selected:isSelected,selectedColor:AppPalette.champagne,checkmarkColor:AppPalette.darkMaroon,
+        onSelected:(v)=>setState((){if(v){selected.add(id);}else{selected.remove(id);}_discoverModalSetState?.call((){});}));
+    }).toList()),
+  ]));
   @override Widget build(BuildContext context){
     if(loading)return ListView(padding:const EdgeInsets.all(15),children: const [AdminShimmer(height:28,width:160,borderRadius:8),SizedBox(height:16),AdminShimmer(height:120,borderRadius:16),SizedBox(height:12),AdminShimmer(height:120,borderRadius:16),SizedBox(height:12),AdminShimmer(height:120,borderRadius:16)]);
     return RefreshIndicator(color:AppPalette.maroon,onRefresh:refresh,child:ListView(padding:const EdgeInsets.all(15),children:[
@@ -189,7 +211,7 @@ class _WorkspaceTabState extends State<_WorkspaceTab> {
   }
   Widget filterField(String label,String key,{bool numeric=false}){
     const ids={'religionId','casteId','subCasteId','educationFieldId','courseId','qualificationId','occupationId','professionId','countryId','stateId','cityId'};
-    const parentKeys=<String,String>{'casteId':'religionId','subCasteId':'casteId','courseId':'educationFieldId','professionId':'occupationId','stateId':'countryId','cityId':'stateId'};
+    const parentKeys=<String,String>{'casteId':'religionId','subCasteId':'casteId','courseId':'qualificationId','educationFieldId':'courseId','professionId':'occupationId','stateId':'countryId','cityId':'stateId'};
     if(ids.contains(key)){
       final list=discoveryOptions[key]??const <Map<String,dynamic>>[];
       final current=int.tryParse(filters[key]!.text);
@@ -228,7 +250,7 @@ class _WorkspaceTabState extends State<_WorkspaceTab> {
   }
   Future<void> _loadSavedDiscoverPreferences({bool force=false})async{
     if(_discoverPreferencesLoaded&&!force)return;
-    if(force){for(final controller in [a,b,c,...filters.values]){controller.clear();}}
+    if(force){for(final controller in [a,b,c,...filters.values]){controller.clear();}selectedFilterHobbyIds.clear();selectedFilterHabitIds.clear();}
     try{
       final results=await Future.wait([
         widget.api.get('/partner-preferences',authenticated:true),
@@ -254,6 +276,11 @@ class _WorkspaceTabState extends State<_WorkspaceTab> {
       }
       final location=values['location'];
       if(location is Map){for(final key in ['countryId','stateId','cityId']){filters[key]!.text=location[key]?.toString()??'';}}
+      final lifestyle=values['lifestyle'];
+      if(lifestyle is Map){
+        final hobbies=lifestyle['hobbyIds'];if(hobbies is List){selectedFilterHobbyIds.clear();selectedFilterHobbyIds.addAll(hobbies.whereType<num>().map((x)=>x.toInt()));}
+        final habits=lifestyle['habitIds'];if(habits is List){selectedFilterHabitIds.clear();selectedFilterHabitIds.addAll(habits.whereType<num>().map((x)=>x.toInt()));}
+      }
     }catch(_){}
     _discoverPreferencesLoaded=true;
   }
@@ -277,18 +304,19 @@ class _WorkspaceTabState extends State<_WorkspaceTab> {
     }
   }
   Future<void> _loadDiscoveryOptions()async{
-    for(final e in {'religionId':'/reference-data/religions','motherTongue':'/reference-data/mother-tongues','educationFieldId':'/reference-data/education-fields','qualificationId':'/reference-data/qualifications','occupationId':'/reference-data/occupations','countryId':'/locations/countries'}.entries){await _fetchDiscoverOptions(e.key,e.value);}
-    final religion=int.tryParse(filters['religionId']!.text),caste=int.tryParse(filters['casteId']!.text),education=int.tryParse(filters['educationFieldId']!.text),occupation=int.tryParse(filters['occupationId']!.text),country=int.tryParse(filters['countryId']!.text),state=int.tryParse(filters['stateId']!.text);
+    for(final e in {'religionId':'/reference-data/religions','motherTongue':'/reference-data/mother-tongues','qualificationId':'/reference-data/qualifications','occupationId':'/reference-data/occupations','countryId':'/locations/countries','hobbyIds':'/reference-data/hobbies','habitIds':'/reference-data/habits'}.entries){await _fetchDiscoverOptions(e.key,e.value);}
+    final religion=int.tryParse(filters['religionId']!.text),caste=int.tryParse(filters['casteId']!.text),qualification=int.tryParse(filters['qualificationId']!.text),course=int.tryParse(filters['courseId']!.text),occupation=int.tryParse(filters['occupationId']!.text),country=int.tryParse(filters['countryId']!.text),state=int.tryParse(filters['stateId']!.text);
     if(religion!=null)await _fetchDiscoverOptions('casteId','/reference-data/castes?religionId=$religion');
     if(caste!=null)await _fetchDiscoverOptions('subCasteId','/reference-data/sub-castes?casteId=$caste');
-    if(education!=null)await _fetchDiscoverOptions('courseId','/reference-data/courses?educationFieldId=$education');
+    if(qualification!=null)await _fetchDiscoverOptions('courseId','/reference-data/courses?qualificationId=$qualification');
+    if(course!=null)await _fetchDiscoverOptions('educationFieldId','/reference-data/education-fields?courseId=$course');
     if(occupation!=null)await _fetchDiscoverOptions('professionId','/reference-data/professions?occupationId=$occupation');
     if(country!=null)await _fetchDiscoverOptions('stateId','/locations/states?countryId=$country');
     if(state!=null)await _fetchDiscoverOptions('cityId','/locations/cities?stateId=$state');
   }
   Future<void> _changeDiscoverFilter(String key,String? value)async{
-    const clear={'religionId':['casteId','subCasteId'],'casteId':['subCasteId'],'educationFieldId':['courseId'],'occupationId':['professionId'],'countryId':['stateId','cityId'],'stateId':['cityId']};
-    const next=<String,String>{'religionId':'casteId','casteId':'subCasteId','educationFieldId':'courseId','occupationId':'professionId','countryId':'stateId','stateId':'cityId'};
+    const clear={'religionId':['casteId','subCasteId'],'casteId':['subCasteId'],'qualificationId':['courseId','educationFieldId'],'courseId':['educationFieldId'],'occupationId':['professionId'],'countryId':['stateId','cityId'],'stateId':['cityId']};
+    const next=<String,String>{'religionId':'casteId','casteId':'subCasteId','qualificationId':'courseId','courseId':'educationFieldId','occupationId':'professionId','countryId':'stateId','stateId':'cityId'};
     final child=next[key];
     setState((){
       filters[key]!.text=value??'';
@@ -302,7 +330,7 @@ class _WorkspaceTabState extends State<_WorkspaceTab> {
     _discoverModalSetState?.call((){});
     final id=int.tryParse(value??'');
     if(child!=null&&id!=null){
-      final route=switch(key){'religionId'=>'/reference-data/castes?religionId=$id','casteId'=>'/reference-data/sub-castes?casteId=$id','educationFieldId'=>'/reference-data/courses?educationFieldId=$id','occupationId'=>'/reference-data/professions?occupationId=$id','countryId'=>'/locations/states?countryId=$id',_=>'/locations/cities?stateId=$id'};
+      final route=switch(key){'religionId'=>'/reference-data/castes?religionId=$id','casteId'=>'/reference-data/sub-castes?casteId=$id','qualificationId'=>'/reference-data/courses?qualificationId=$id','courseId'=>'/reference-data/education-fields?courseId=$id','occupationId'=>'/reference-data/professions?occupationId=$id','countryId'=>'/locations/states?countryId=$id',_=>'/locations/cities?stateId=$id'};
       await _fetchDiscoverOptions(child,route,showLoading:true);
     }
   }
@@ -327,9 +355,10 @@ class _WorkspaceTabState extends State<_WorkspaceTab> {
   }
   Future<void> clearDiscoverFilters()async{
     for(final controller in [a,b,c,...filters.values]){controller.clear();}
+    selectedFilterHobbyIds.clear();selectedFilterHabitIds.clear();
     filterValidationError=null;discoverPage=1;items=[];await load();
   }
-  int get activeDiscoverFilterCount=>[a,b,c,...filters.values].where((x)=>x.text.trim().isNotEmpty).length;
+  int get activeDiscoverFilterCount=>[a,b,c,...filters.values].where((x)=>x.text.trim().isNotEmpty).length+(selectedFilterHobbyIds.isNotEmpty?1:0)+(selectedFilterHabitIds.isNotEmpty?1:0);
   Future<void> openDiscoverFilters()async{
     filterValidationError=null;
     await showModalBottomSheet<void>(context:context,isScrollControlled:true,useSafeArea:true,backgroundColor:AppPalette.background,builder:(ctx)=>StatefulBuilder(builder:(ctx,setModalState){
@@ -348,6 +377,9 @@ class _WorkspaceTabState extends State<_WorkspaceTab> {
           TextButton.icon(onPressed:()async{await _loadSavedDiscoverPreferences(force:true);setModalState((){});},icon:const Icon(Icons.refresh),label:const Text('Use saved preferences')),
           const SizedBox(height:10),const Text('Location',style:TextStyle(fontWeight:FontWeight.w700,color:AppPalette.maroon)),
           Wrap(spacing:8,runSpacing:8,children:[filterField('Country','countryId'),filterField('State','stateId'),filterField('City','cityId')]),
+          const SizedBox(height:10),const Text('Hobbies & habits',style:TextStyle(fontWeight:FontWeight.w700,color:AppPalette.maroon)),
+          lifestyleChips('Hobbies',discoveryOptions['hobbyIds']??const [],selectedFilterHobbyIds,loading:_loadingDiscoveryOptions.contains('hobbyIds')),
+          lifestyleChips('Habits',discoveryOptions['habitIds']??const [],selectedFilterHabitIds,loading:_loadingDiscoveryOptions.contains('habitIds')),
         ]))),
         if(filterValidationError!=null)Padding(padding:const EdgeInsets.only(bottom:8),child:Text(filterValidationError!,style:const TextStyle(color:AppPalette.error))),
         Row(children:[
@@ -502,7 +534,7 @@ class _WorkspaceTabState extends State<_WorkspaceTab> {
     }
     const ids={'religionId','casteId','subCasteId','educationFieldId','courseId','qualificationId','occupationId','professionId','countryId','stateId','cityId'};
     if(!ids.contains(key))return Padding(padding:const EdgeInsets.only(bottom:8),child:TextField(controller:prefFields[key],keyboardType:key.contains('Income')?const TextInputType.numberWithOptions(decimal:true):TextInputType.text,decoration:InputDecoration(labelText:label,filled:true)));
-    const parentKeys=<String,String>{'casteId':'religionId','subCasteId':'casteId','courseId':'educationFieldId','professionId':'occupationId','stateId':'countryId','cityId':'stateId'};
+    const parentKeys=<String,String>{'casteId':'religionId','subCasteId':'casteId','courseId':'qualificationId','educationFieldId':'courseId','professionId':'occupationId','stateId':'countryId','cityId':'stateId'};
     final parent=parentKeys[key];
     final parentReady=parent==null||prefFields[parent]!.text.trim().isNotEmpty;
     final list=prefOptions[key]??const <Map<String,dynamic>>[];final current=int.tryParse(prefFields[key]!.text);final value=list.any((x)=>(x['id'] as num?)?.toInt()==current)?current:null;
@@ -533,19 +565,20 @@ class _WorkspaceTabState extends State<_WorkspaceTab> {
     }
   }
   Future<void> _loadPreferenceOptions()async{
-    final base=<String,String>{'religionId':'/reference-data/religions','motherTongue':'/reference-data/mother-tongues','qualificationId':'/reference-data/qualifications','educationFieldId':'/reference-data/education-fields','occupationId':'/reference-data/occupations','countryId':'/locations/countries'};
+    final base=<String,String>{'religionId':'/reference-data/religions','motherTongue':'/reference-data/mother-tongues','qualificationId':'/reference-data/qualifications','occupationId':'/reference-data/occupations','countryId':'/locations/countries','hobbyIds':'/reference-data/hobbies','habitIds':'/reference-data/habits'};
     for(final e in base.entries){await _fetchPrefOptions(e.key,e.value);}
-    final religion=int.tryParse(prefFields['religionId']!.text),caste=int.tryParse(prefFields['casteId']!.text),education=int.tryParse(prefFields['educationFieldId']!.text),occupation=int.tryParse(prefFields['occupationId']!.text),country=int.tryParse(prefFields['countryId']!.text),state=int.tryParse(prefFields['stateId']!.text);
+    final religion=int.tryParse(prefFields['religionId']!.text),caste=int.tryParse(prefFields['casteId']!.text),qualification=int.tryParse(prefFields['qualificationId']!.text),course=int.tryParse(prefFields['courseId']!.text),occupation=int.tryParse(prefFields['occupationId']!.text),country=int.tryParse(prefFields['countryId']!.text),state=int.tryParse(prefFields['stateId']!.text);
     if(religion!=null)await _fetchPrefOptions('casteId','/reference-data/castes?religionId=$religion');
     if(caste!=null)await _fetchPrefOptions('subCasteId','/reference-data/sub-castes?casteId=$caste');
-    if(education!=null)await _fetchPrefOptions('courseId','/reference-data/courses?educationFieldId=$education');
+    if(qualification!=null)await _fetchPrefOptions('courseId','/reference-data/courses?qualificationId=$qualification');
+    if(course!=null)await _fetchPrefOptions('educationFieldId','/reference-data/education-fields?courseId=$course');
     if(occupation!=null)await _fetchPrefOptions('professionId','/reference-data/professions?occupationId=$occupation');
     if(country!=null)await _fetchPrefOptions('stateId','/locations/states?countryId=$country');
     if(state!=null)await _fetchPrefOptions('cityId','/locations/cities?stateId=$state');
   }
   Future<void> _changePreferenceOption(String key,int? value)async{
-    const clear={'religionId':['casteId','subCasteId'],'casteId':['subCasteId'],'educationFieldId':['courseId'],'occupationId':['professionId'],'countryId':['stateId','cityId'],'stateId':['cityId']};
-    const next=<String,String>{'religionId':'casteId','casteId':'subCasteId','educationFieldId':'courseId','occupationId':'professionId','countryId':'stateId','stateId':'cityId'};
+    const clear={'religionId':['casteId','subCasteId'],'casteId':['subCasteId'],'qualificationId':['courseId','educationFieldId'],'courseId':['educationFieldId'],'occupationId':['professionId'],'countryId':['stateId','cityId'],'stateId':['cityId']};
+    const next=<String,String>{'religionId':'casteId','casteId':'subCasteId','qualificationId':'courseId','courseId':'educationFieldId','occupationId':'professionId','countryId':'stateId','stateId':'cityId'};
     final child=next[key];
     setState((){
       prefFields[key]!.text=value?.toString()??'';
@@ -558,7 +591,7 @@ class _WorkspaceTabState extends State<_WorkspaceTab> {
     });
     if(value==null)return;
     if(child!=null){
-      final route=switch(key){'religionId'=>'/reference-data/castes?religionId=$value','casteId'=>'/reference-data/sub-castes?casteId=$value','educationFieldId'=>'/reference-data/courses?educationFieldId=$value','occupationId'=>'/reference-data/professions?occupationId=$value','countryId'=>'/locations/states?countryId=$value',_=>'/locations/cities?stateId=$value'};
+      final route=switch(key){'religionId'=>'/reference-data/castes?religionId=$value','casteId'=>'/reference-data/sub-castes?casteId=$value','qualificationId'=>'/reference-data/courses?qualificationId=$value','courseId'=>'/reference-data/education-fields?courseId=$value','occupationId'=>'/reference-data/professions?occupationId=$value','countryId'=>'/locations/states?countryId=$value',_=>'/locations/cities?stateId=$value'};
       await _fetchPrefOptions(child,route,showLoading:true);
     }
   }
@@ -585,6 +618,9 @@ Align(alignment:Alignment.centerLeft,child:Text('Match gender: ${choice.isEmpty?
       prefField('Education Level','educationFieldId'),prefField('Course / Degree','courseId'),prefField('Qualification','qualificationId'),prefField('Work Type','occupationId'),prefField('Occupation','professionId'),prefField('Work type text','workType'),prefField('Minimum yearly income (LPA)','minYearlyIncome'),prefField('Maximum yearly income (LPA)','maxYearlyIncome'),
       const Divider(),sectionLabel('Location preferences'),
       prefField('Country','countryId'),prefField('State','stateId'),prefField('City','cityId'),
+      const Divider(),sectionLabel('Hobbies & habits preferences'),
+      lifestyleChips('Hobbies',prefOptions['hobbyIds']??const [],selectedPrefHobbyIds,loading:_loadingPreferenceOptions.contains('hobbyIds')),
+      lifestyleChips('Habits',prefOptions['habitIds']??const [],selectedPrefHabitIds,loading:_loadingPreferenceOptions.contains('habitIds')),
       button('Save preferences',()=>run(()async{
         final lo=int.tryParse(a.text),hi=int.tryParse(b.text);
         if(lo!=null&&hi!=null&&lo>hi)throw Exception('Minimum partner age cannot exceed maximum age.');
@@ -603,6 +639,7 @@ Align(alignment:Alignment.centerLeft,child:Text('Match gender: ${choice.isEmpty?
           'community':{'religionId':int.tryParse(prefFields['religionId']!.text),'casteId':int.tryParse(prefFields['casteId']!.text),'subCasteId':int.tryParse(prefFields['subCasteId']!.text),'motherTongue':prefFields['motherTongue']!.text.trim().isEmpty?null:prefFields['motherTongue']!.text.trim()},
           'career':{'educationFieldId':int.tryParse(prefFields['educationFieldId']!.text),'courseId':int.tryParse(prefFields['courseId']!.text),'qualificationId':int.tryParse(prefFields['qualificationId']!.text),'occupationId':int.tryParse(prefFields['occupationId']!.text),'professionId':int.tryParse(prefFields['professionId']!.text),'workType':prefFields['workType']!.text.trim().isEmpty?null:prefFields['workType']!.text.trim(),'minYearlyIncome':minIncome,'maxYearlyIncome':maxIncome},
           'location':{'countryId':int.tryParse(prefFields['countryId']!.text),'stateId':int.tryParse(prefFields['stateId']!.text),'cityId':int.tryParse(prefFields['cityId']!.text)},
+          'lifestyle':{'hobbyIds':selectedPrefHobbyIds.toList(),'habitIds':selectedPrefHabitIds.toList()},
         },authenticated:true);
         setState(()=>notice='Partner preferences saved.');await load();
       })),

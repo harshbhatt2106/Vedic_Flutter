@@ -12,6 +12,7 @@ class UserProfileEditorScreen extends StatefulWidget{
 }
 class _UserProfileEditorScreenState extends State<UserProfileEditorScreen>{
   bool loading=true,busy=false;String? error,notice;Map<String,dynamic> profile={};
+  final Set<int> selectedHobbyIds={},selectedHabitIds={};
   final Map<String,List<Map<String,dynamic>>> options={};
   final Set<String> _loadingOptions={};
   final Map<String,String> _optionErrors={};
@@ -63,7 +64,12 @@ class _UserProfileEditorScreenState extends State<UserProfileEditorScreen>{
       field('Country','countryId'),field('State','stateId'),field('City','cityId'),field('PIN code','pinCode'),field('Native place','nativePlace'),field('Area / locality','area'),field('Residence type','residenceType'),field('Area (sq ft)','areaInSqFt',numeric:true),field('Room count','roomCount',numeric:true),
     ],()=>saveLocation()),
     section('About me',Icons.info_outline,_sectionComplete(['aboutMe']),5,[field('About me','aboutMe',lines:4)],()=>saveAbout()),
-    AdminFadeIn(delay:const Duration(milliseconds:360),child:Container(padding:const EdgeInsets.all(16),decoration:BoxDecoration(color:AppPalette.surface,borderRadius:BorderRadius.circular(16),border:Border.all(color:AppPalette.border),boxShadow:[BoxShadow(color:AppPalette.darkMaroon.withValues(alpha:.04),blurRadius:10,offset:const Offset(0,3))]),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+    section('Hobbies & habits',Icons.favorite_border_rounded,selectedHobbyIds.isNotEmpty||selectedHabitIds.isNotEmpty,6,[
+      chipGroup('Hobbies','hobbyIds',selectedHobbyIds),
+      const SizedBox(height:10),
+      chipGroup('Habits','habitIds',selectedHabitIds),
+    ],()=>saveHobbiesHabits()),
+    AdminFadeIn(delay:const Duration(milliseconds:400),child:Container(padding:const EdgeInsets.all(16),decoration:BoxDecoration(color:AppPalette.surface,borderRadius:BorderRadius.circular(16),border:Border.all(color:AppPalette.border),boxShadow:[BoxShadow(color:AppPalette.darkMaroon.withValues(alpha:.04),blurRadius:10,offset:const Offset(0,3))]),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
       Row(children:[const Icon(AppIcons.shield,size:18,color:AppPalette.maroon),const SizedBox(width:8),const Text('Review & visibility',style:TextStyle(fontWeight:FontWeight.w700,color:AppPalette.darkMaroon))]),
       const SizedBox(height:10),
       _statusRow('Review status',profile['approvalStatus']?.toString()??'Unknown'),
@@ -101,10 +107,27 @@ class _UserProfileEditorScreenState extends State<UserProfileEditorScreen>{
     const readOnlyNames={'motherTongue','education','qualification','course','occupation','profession'};
     return Padding(padding:const EdgeInsets.only(bottom:8),child:TextField(controller:fields[key],readOnly:readOnlyNames.contains(key),keyboardType:numeric?const TextInputType.numberWithOptions(decimal:true):TextInputType.text,maxLines:lines,decoration:InputDecoration(labelText:label,filled:true)));
   }
+  Widget chipGroup(String label,String optionsKey,Set<int> selected){
+    final list=options[optionsKey]??const <Map<String,dynamic>>[];
+    return Padding(padding:const EdgeInsets.only(bottom:4),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+      Text(label,style:const TextStyle(fontSize:12,fontWeight:FontWeight.w600,color:AppPalette.secondary)),
+      const SizedBox(height:8),
+      if(_loadingOptions.contains(optionsKey))const AdminShimmer(height:36,borderRadius:18)
+      else if(list.isEmpty)Text(_optionErrors[optionsKey]??'No $label options are available.',style:const TextStyle(color:AppPalette.secondary,fontSize:12))
+      else Wrap(spacing:8,runSpacing:8,children:list.map((x){
+        final id=(x['id'] as num).toInt();final name=x['name'].toString();final isSelected=selected.contains(id);
+        return FilterChip(
+          label:Text(name),selected:isSelected,
+          selectedColor:AppPalette.champagne,checkmarkColor:AppPalette.darkMaroon,
+          onSelected:(v)=>setState((){if(v){selected.add(id);}else{selected.remove(id);}}),
+        );
+      }).toList()),
+    ]));
+  }
   Widget selectField(String label,String key){
     final current=integer(key);final list=options[key]??const <Map<String,dynamic>>[];
     final value=list.any((x)=>(x['id'] as num?)?.toInt()==current)?current:null;
-    const parentKeys=<String,String>{'casteId':'religionId','subCasteId':'casteId','courseId':'educationFieldId','professionId':'occupationId','stateId':'countryId','cityId':'stateId','birthStateId':'birthCountryId','birthCityId':'birthStateId'};
+    const parentKeys=<String,String>{'casteId':'religionId','subCasteId':'casteId','courseId':'qualificationId','educationFieldId':'courseId','professionId':'occupationId','stateId':'countryId','cityId':'stateId','birthStateId':'birthCountryId','birthCityId':'birthStateId'};
     final parent=parentKeys[key];
     final parentReady=parent==null||integer(parent)!=null;
     return Padding(padding:const EdgeInsets.only(bottom:8),child:PremiumSelectField<int>(
@@ -138,14 +161,17 @@ class _UserProfileEditorScreenState extends State<UserProfileEditorScreen>{
     const dependencies=<String,Map<String,String>>{
       'religionId':{'casteId':'/reference-data/castes?religionId='},
       'casteId':{'subCasteId':'/reference-data/sub-castes?casteId='},
-      'educationFieldId':{'courseId':'/reference-data/courses?educationFieldId='},
+      // Mirrors Web's CompleteProfilePage cascade exactly: Qualification ->
+      // Course -> Education field (specialization) — not the other way round.
+      'qualificationId':{'courseId':'/reference-data/courses?qualificationId='},
+      'courseId':{'educationFieldId':'/reference-data/education-fields?courseId='},
       'occupationId':{'professionId':'/reference-data/professions?occupationId='},
       'countryId':{'stateId':'/locations/states?countryId='},
       'stateId':{'cityId':'/locations/cities?stateId='},
       'birthCountryId':{'birthStateId':'/locations/states?countryId='},
       'birthStateId':{'birthCityId':'/locations/cities?stateId='},
     };
-    const clearChildren=<String,List<String>>{'religionId':['casteId','subCasteId'],'casteId':['subCasteId'],'educationFieldId':['courseId'],'occupationId':['professionId'],'countryId':['stateId','cityId'],'stateId':['cityId'],'birthCountryId':['birthStateId','birthCityId'],'birthStateId':['birthCityId']};
+    const clearChildren=<String,List<String>>{'religionId':['casteId','subCasteId'],'casteId':['subCasteId'],'qualificationId':['courseId','educationFieldId'],'courseId':['educationFieldId'],'occupationId':['professionId'],'countryId':['stateId','cityId'],'stateId':['cityId'],'birthCountryId':['birthStateId','birthCityId'],'birthStateId':['birthCityId']};
     const pairedNames=<String,String>{'courseId':'course','professionId':'profession','birthCityId':'birthPlace'};
     setState((){
       fields[key]!.text=value?.toString()??'';
@@ -179,23 +205,30 @@ class _UserProfileEditorScreenState extends State<UserProfileEditorScreen>{
     const SizedBox(height:12),...children,
     SizedBox(width:double.infinity,child:OutlinedButton(onPressed:busy?null:()=>run(save),child:Text('Save $title'))),
   ]))));
-  Future<void> load()async{setState(() { loading=true; error=null; });try{final r=await widget.apiClient.get('/user-profile',authenticated:true);final d=r['data'];if(d is Map){profile=Map<String,dynamic>.from(d);for(final k in keys){fields[k]!.text=profile[k]?.toString()??'';}if(fields['dateOfBirth']!.text.startsWith('0001-'))fields['dateOfBirth']!.clear();await loadMasterData();}}catch(e){error=e.toString();}finally{if(mounted)setState(()=>loading=false);}}
+  Future<void> load()async{setState(() { loading=true; error=null; });try{final r=await widget.apiClient.get('/user-profile',authenticated:true);final d=r['data'];if(d is Map){profile=Map<String,dynamic>.from(d);for(final k in keys){fields[k]!.text=profile[k]?.toString()??'';}if(fields['dateOfBirth']!.text.startsWith('0001-'))fields['dateOfBirth']!.clear();
+    selectedHobbyIds.clear();selectedHabitIds.clear();
+    final hobbies=profile['hobbies'];if(hobbies is List)selectedHobbyIds.addAll(hobbies.whereType<Map>().map((x)=>(x['id'] as num?)?.toInt()).whereType<int>());
+    final habits=profile['habits'];if(habits is List)selectedHabitIds.addAll(habits.whereType<Map>().map((x)=>(x['id'] as num?)?.toInt()).whereType<int>());
+    await loadMasterData();}}catch(e){error=e.toString();}finally{if(mounted)setState(()=>loading=false);}}
   Future<void> loadMasterData()async{
     final base=<String,String>{
       'religionId':'/reference-data/religions','motherTongueId':'/reference-data/mother-tongues',
-      'qualificationId':'/reference-data/qualifications','educationFieldId':'/reference-data/education-fields',
+      'qualificationId':'/reference-data/qualifications',
       'occupationId':'/reference-data/occupations','countryId':'/locations/countries','birthCountryId':'/locations/countries',
     };
     for(final e in base.entries){await fetchOptions(e.key,e.value);}
-    final religion=integer('religionId'),caste=integer('casteId'),education=integer('educationFieldId'),occupation=integer('occupationId'),country=integer('countryId'),state=integer('stateId'),birthCountry=integer('birthCountryId'),birthState=integer('birthStateId');
+    final religion=integer('religionId'),caste=integer('casteId'),qualification=integer('qualificationId'),course=integer('courseId'),occupation=integer('occupationId'),country=integer('countryId'),state=integer('stateId'),birthCountry=integer('birthCountryId'),birthState=integer('birthStateId');
     if(religion!=null)await fetchOptions('casteId','/reference-data/castes?religionId=$religion');
     if(caste!=null)await fetchOptions('subCasteId','/reference-data/sub-castes?casteId=$caste');
-    if(education!=null)await fetchOptions('courseId','/reference-data/courses?educationFieldId=$education');
+    if(qualification!=null)await fetchOptions('courseId','/reference-data/courses?qualificationId=$qualification');
+    if(course!=null)await fetchOptions('educationFieldId','/reference-data/education-fields?courseId=$course');
     if(occupation!=null)await fetchOptions('professionId','/reference-data/professions?occupationId=$occupation');
     if(country!=null)await fetchOptions('stateId','/locations/states?countryId=$country');
     if(state!=null)await fetchOptions('cityId','/locations/cities?stateId=$state');
     if(birthCountry!=null)await fetchOptions('birthStateId','/locations/states?countryId=$birthCountry');
     if(birthState!=null)await fetchOptions('birthCityId','/locations/cities?stateId=$birthState');
+    await fetchOptions('hobbyIds','/reference-data/hobbies');
+    await fetchOptions('habitIds','/reference-data/habits');
   }
   Future<void> run(Future<void> Function() fn)async{setState(() { busy=true; error=null; notice=null; });try{await fn();if(mounted)setState(()=>notice='Changes saved successfully.');await load();}catch(e){if(mounted)setState(()=>error=e.toString());}finally{if(mounted)setState(()=>busy=false);}}
   Future<void> savePersonal()async{
@@ -214,4 +247,5 @@ class _UserProfileEditorScreenState extends State<UserProfileEditorScreen>{
   Future<void> saveFamily()async=>widget.apiClient.patch('/user-profile/family',body:{'fatherName':str('fatherName'),'motherName':str('motherName'),'brother':str('brother'),'sister':str('sister'),'marriedBrotherCount':integer('marriedBrotherCount'),'marriedSisterCount':integer('marriedSisterCount'),'nanajiName':str('nanajiName'),'mosalSurname':str('mosalSurname'),'maritalStatus':str('maritalStatus'),'rowVersion':profile['rowVersion']},authenticated:true);
   Future<void> saveLocation()async=>widget.apiClient.patch('/user-profile/location-residence',body:{'countryId':integer('countryId'),'stateId':integer('stateId'),'cityId':integer('cityId'),'pinCode':str('pinCode'),'nativePlace':str('nativePlace'),'area':str('area'),'residenceType':str('residenceType'),'areaInSqFt':number('areaInSqFt'),'roomCount':integer('roomCount'),'rowVersion':profile['rowVersion']},authenticated:true);
   Future<void> saveAbout()async=>widget.apiClient.patch('/user-profile/about',body:{'aboutMe':str('aboutMe'),'rowVersion':profile['rowVersion']},authenticated:true);
+  Future<void> saveHobbiesHabits()async=>widget.apiClient.patch('/user-profile/hobbies-habits',body:{'hobbyIds':selectedHobbyIds.toList(),'habitIds':selectedHabitIds.toList(),'rowVersion':profile['rowVersion']},authenticated:true);
 }
