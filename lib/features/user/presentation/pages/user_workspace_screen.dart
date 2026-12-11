@@ -51,7 +51,7 @@ class _UserWorkspaceScreenState extends State<UserWorkspaceScreen> with SingleTi
     backgroundColor:AppPalette.background,
     appBar:BrandAppBar(
       title:const ['Find Matches','My Profile','Photos','Partner Preferences','Messages','Support','Membership','Reference Contacts','Mentor'][tabs.index],
-      leading:IconButton(tooltip:'Open navigation menu',onPressed:widget.onOpenMenu,icon:const Icon(Icons.menu_rounded)),
+      leading:IconButton(tooltip:'Open navigation menu',onPressed:widget.onOpenMenu,icon:const Icon(Icons.menu_rounded,color:AppPalette.darkMaroon)),
       bottom:tabs.index==7?null:TabBar(controller:tabs,isScrollable:true,labelColor:widget.approvalRestricted?AppPalette.champagne:AppPalette.surface,unselectedLabelColor:widget.approvalRestricted?AppPalette.secondary:AppPalette.champagne,indicatorColor:AppPalette.gold,
         onTap:widget.approvalRestricted?(index){if(index!=1){tabs.animateTo(1);ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Your profile is under review. Other sections unlock after approval.')));}}:null,
         tabs:const [Tab(text:'Find matches'),Tab(text:'Profile'),Tab(text:'Photos'),Tab(text:'Preferences'),Tab(text:'Messages'),Tab(text:'Support'),Tab(text:'Plans'),Tab(text:'References'),Tab(text:'Mentor')]),
@@ -382,7 +382,7 @@ class _WorkspaceTabState extends State<_WorkspaceTab> {
     await showModalBottomSheet<void>(context:context,isScrollControlled:true,useSafeArea:true,backgroundColor:AppPalette.background,builder:(ctx)=>StatefulBuilder(builder:(ctx,setModalState){
       _discoverModalSetState=setModalState;
       return Padding(padding:EdgeInsets.fromLTRB(16,16,16,MediaQuery.of(ctx).viewInsets.bottom+16),child:SizedBox(height:MediaQuery.of(ctx).size.height*.82,child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
-        Row(children:[const Expanded(child:Text('Filter matches',style:TextStyle(fontSize:20,fontWeight:FontWeight.w700,color:AppPalette.darkMaroon))),IconButton(onPressed:()=>Navigator.pop(ctx),icon:const Icon(Icons.close))]),
+        Row(children:[const Expanded(child:Text('Filter matches',style:TextStyle(fontSize:20,fontWeight:FontWeight.w700,color:AppPalette.darkMaroon))),IconButton(onPressed:()=>Navigator.pop(ctx),icon:const Icon(Icons.close,color:AppPalette.darkMaroon))]),
         Expanded(child:SingleChildScrollView(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
           field('Name or keyword',a),
           Row(children:[Expanded(child:field('Minimum age',b,keyboard:TextInputType.number)),const SizedBox(width:8),Expanded(child:field('Maximum age',c,keyboard:TextInputType.number))]),
@@ -392,7 +392,7 @@ class _WorkspaceTabState extends State<_WorkspaceTab> {
           Wrap(spacing:8,runSpacing:8,children:[filterField('Preferred gender','preferredGender'),filterField('Marital status','maritalStatus'),filterField('Min height feet','minHeightFeet',numeric:true),filterField('Min height inches','minHeightInches',numeric:true),filterField('Max height feet','maxHeightFeet',numeric:true),filterField('Max height inches','maxHeightInches',numeric:true)]),
           const SizedBox(height:10),const Text('Education & career',style:TextStyle(fontWeight:FontWeight.w700,color:AppPalette.maroon)),
           Wrap(spacing:8,runSpacing:8,children:[filterField('Education field','educationFieldId'),filterField('Course','courseId'),filterField('Qualification','qualificationId'),filterField('Work type','occupationId'),filterField('Occupation','professionId'),filterField('Education','education'),filterField('Profession text','profession'),filterField('Work type text','workType'),filterField('Min yearly income (LPA)','minYearlyIncome',numeric:true),filterField('Max yearly income (LPA)','maxYearlyIncome',numeric:true)]),
-          TextButton.icon(onPressed:()async{await _loadSavedDiscoverPreferences(force:true);setModalState((){});},icon:const Icon(Icons.refresh),label:const Text('Use saved preferences')),
+          TextButton.icon(onPressed:()async{await _loadSavedDiscoverPreferences(force:true);setModalState((){});},icon:const Icon(Icons.refresh,color:Color(0xFFB68A55)),label:const Text('Use saved preferences')),
           const SizedBox(height:10),const Text('Location',style:TextStyle(fontWeight:FontWeight.w700,color:AppPalette.maroon)),
           Wrap(spacing:8,runSpacing:8,children:[filterField('Country','countryId'),filterField('State','stateId'),filterField('City','cityId')]),
           const SizedBox(height:10),const Text('Hobbies & habits',style:TextStyle(fontWeight:FontWeight.w700,color:AppPalette.maroon)),
@@ -413,7 +413,7 @@ class _WorkspaceTabState extends State<_WorkspaceTab> {
     panel(Row(children:[
       const Icon(AppIcons.search,size:18,color:AppPalette.gold),const SizedBox(width:8),
       const Expanded(child:Text('Find profiles that match your preferences.',style:TextStyle(color:AppPalette.secondary,fontSize:12))),
-      OutlinedButton.icon(onPressed:working?null:openDiscoverFilters,icon:const Icon(Icons.tune,size:16),label:Text(activeDiscoverFilterCount==0?'Filters':'Filters ($activeDiscoverFilterCount)')),
+      OutlinedButton.icon(onPressed:working?null:openDiscoverFilters,icon:const Icon(Icons.tune,size:16,color:Color(0xFF8B6A9A)),label:Text(activeDiscoverFilterCount==0?'Filters':'Filters ($activeDiscoverFilterCount)')),
     ])),
     if(items.isEmpty)panel(Column(children:[const Icon(Icons.search_off_rounded,size:36,color:AppPalette.gold),const SizedBox(height:8),const Text('No profiles found. Complete your profile and try again.',textAlign:TextAlign.center)])),
     if(items.isNotEmpty)Padding(padding:const EdgeInsets.only(bottom:8),child:Text('$totalCount verified ${totalCount==1?'profile':'profiles'} found',style:const TextStyle(color:AppPalette.secondary,fontSize:12))),
@@ -444,11 +444,11 @@ class _WorkspaceTabState extends State<_WorkspaceTab> {
          if(details.isNotEmpty)Padding(padding:const EdgeInsets.only(top:6),child:Text(details,style:const TextStyle(color:AppPalette.secondary,fontSize:12))),
          if((p['aboutMe']??'').toString().isNotEmpty)Padding(padding:const EdgeInsets.only(top:4),child:Text(p['aboutMe'].toString(),maxLines:2,overflow:TextOverflow.ellipsis)),
          const SizedBox(height:6),
-         TextButton.icon(onPressed:working||id.isEmpty?null:()=>_viewProfile(id),icon:const Icon(Icons.person_search,size:16),label:const Text('View full profile')),
+         TextButton.icon(onPressed:working||id.isEmpty?null:()=>_viewProfile(id),icon:const Icon(Icons.person_search,size:16,color:Color(0xFF477F91)),label:const Text('View full profile')),
          Row(children:[
            Expanded(child:OutlinedButton.icon(onPressed:working||id.isEmpty?null:()=>_toggleShortlist(id),icon:Icon(shortlisted?Icons.favorite_rounded:Icons.favorite_border_rounded,size:15,color:AppPalette.maroon),label:Text(shortlisted?'Remove shortlist':'Shortlist'))),
            const SizedBox(width:8),
-           Expanded(child:FilledButton.icon(onPressed:working||id.isEmpty||status=='Pending'||status=='Accepted'?null:()=>_sendInterest(id,name),icon:const Icon(Icons.favorite,size:15),label:Text(status=='Accepted'?'Connected':status=='Pending'?'Interest sent':'Send interest'))),
+           Expanded(child:FilledButton.icon(onPressed:working||id.isEmpty||status=='Pending'||status=='Accepted'?null:()=>_sendInterest(id,name),icon:const Icon(Icons.favorite,size:15,color:Color(0xFFAD5B79)),label:Text(status=='Accepted'?'Connected':status=='Pending'?'Interest sent':'Send interest'))),
          ]),
          Wrap(spacing:4,children:[
            TextButton.icon(onPressed:working||id.isEmpty?null:()=>_report(id),icon:const Icon(Icons.flag_outlined,size:14,color:AppPalette.secondary),label:const Text('Report',style:TextStyle(color:AppPalette.secondary))),
@@ -485,7 +485,7 @@ class _WorkspaceTabState extends State<_WorkspaceTab> {
         Row(children:[
           IconButton(tooltip:'Open navigation menu',onPressed:(){Navigator.pop(ctx);WidgetsBinding.instance.addPostFrameCallback((_)=>widget.onOpenMenu());},icon:const Icon(Icons.menu_rounded,color:AppPalette.maroon)),
           Expanded(child:Text('${p['firstName']??'VedicVivah'} ${p['lastName']??'member'}',style:const TextStyle(fontSize:22,fontWeight:FontWeight.w700,color:AppPalette.darkMaroon))),
-          IconButton(tooltip:'Close profile details',onPressed:()=>Navigator.pop(ctx),icon:const Icon(Icons.close)),
+          IconButton(tooltip:'Close profile details',onPressed:()=>Navigator.pop(ctx),icon:const Icon(Icons.close,color:AppPalette.darkMaroon)),
         ]),
         const SizedBox(height:10),
         Expanded(child:ListView(children:[
@@ -715,7 +715,7 @@ Align(alignment:Alignment.centerLeft,child:Text('Match gender: ${choice.isEmpty?
       lifestyleChips('Habits',prefOptions['habitIds']??const [],selectedPrefHabitIds,loading:_loadingPreferenceOptions.contains('habitIds')),
       button('Save preferences',()=>run(_savePartnerPreferences)),
       const SizedBox(height:8),
-      SizedBox(width:double.infinity,child:OutlinedButton.icon(onPressed:working?null:_resetPartnerPreferences,icon:const Icon(Icons.restart_alt_rounded,size:16),label:const Text('Reset'))),
+      SizedBox(width:double.infinity,child:OutlinedButton.icon(onPressed:working?null:_resetPartnerPreferences,icon:const Icon(Icons.restart_alt_rounded,size:16,color:Color(0xFFB68A55)),label:const Text('Reset'))),
     ])),
     panel(const Text('Existing advanced community, career, height and location preference values are retained when saving this form.',style:TextStyle(color:AppPalette.secondary,fontSize:12))),
   ];
@@ -735,7 +735,7 @@ Align(alignment:Alignment.centerLeft,child:Text('Match gender: ${choice.isEmpty?
   List<Widget> messages()=>[
     field('Search conversations',a),
     panel(Column(children:[field('Search accepted connections',b),button('Find connections',searchConnections)])),
-    ...connections.map((u)=>panel(ListTile(contentPadding:EdgeInsets.zero,leading:const CircleAvatar(backgroundColor:AppPalette.champagne,child:Icon(Icons.person,color:AppPalette.maroon)),title:Text('${u['firstName']??''} ${u['lastName']??''}'),subtitle:Text([u['profession'],u['cityName']].where((x)=>x!=null&&x.toString().isNotEmpty).join(' · ')),trailing:TextButton.icon(onPressed:working?null:()=>startChat(u),icon:const Icon(Icons.chat_bubble_outline_rounded,size:15),label:const Text('Message'))))),
+    ...connections.map((u)=>panel(ListTile(contentPadding:EdgeInsets.zero,leading:const CircleAvatar(backgroundColor:AppPalette.champagne,child:Icon(Icons.person,color:AppPalette.maroon)),title:Text('${u['firstName']??''} ${u['lastName']??''}'),subtitle:Text([u['profession'],u['cityName']].where((x)=>x!=null&&x.toString().isNotEmpty).join(' · ')),trailing:TextButton.icon(onPressed:working?null:()=>startChat(u),icon:const Icon(Icons.chat_bubble_outline_rounded,size:15,color:Color(0xFF477F91)),label:const Text('Message'))))),
     if(items.where((c)=>(c['otherUserName']??'').toString().toLowerCase().contains(a.text.toLowerCase())).isEmpty)panel(Column(children:[const Icon(Icons.chat_bubble_outline_rounded,size:34,color:AppPalette.gold),const SizedBox(height:8),const Text('No conversations found.')])),
     ...items.where((c)=>(c['otherUserName']??'').toString().toLowerCase().contains(a.text.toLowerCase())).toList().asMap().entries.map((entry){
       final c=entry.value;final unread=((c['unreadCount'] as num?)?.toInt()??0)>0;
@@ -904,7 +904,7 @@ class _ConversationSheetState extends State<_ConversationSheet>{
         Container(width:32,height:32,decoration:BoxDecoration(shape:BoxShape.circle,gradient:widget.avatar==null?const LinearGradient(colors:[AppPalette.gold,AppPalette.champagne]):null),clipBehavior:Clip.antiAlias,child:widget.avatar==null?const Icon(Icons.person,color:AppPalette.darkMaroon,size:18):Image.memory(widget.avatar!,fit:BoxFit.cover)),
         const SizedBox(width:8),
         Expanded(child:Text(widget.conversation['otherUserName']?.toString()??'Conversation',style:const TextStyle(fontWeight:FontWeight.w600))),
-        IconButton(tooltip:'Close conversation',onPressed:()=>Navigator.pop(context),icon:const Icon(Icons.close)),
+        IconButton(tooltip:'Close conversation',onPressed:()=>Navigator.pop(context),icon:const Icon(Icons.close,color:AppPalette.darkMaroon)),
       ]),
     ),
     if(error!=null)Text(error!,style:const TextStyle(color:AppPalette.error)),
