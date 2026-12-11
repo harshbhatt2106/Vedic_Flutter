@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:typed_data';
 import 'package:flutter/material.dart';
+import '../../../../../core/widgets/brand_app_bar.dart';
 import '../../../../../app/theme/app_theme.dart';
 import '../../../../../app/theme/app_icons.dart';
 import '../../../../../core/api/api_client.dart';
@@ -126,10 +127,14 @@ class _UserDashboardScreenState extends State<UserDashboardScreen>{
  const SizedBox(height:22),_heading('Your shortlist','Profiles saved for later'),const SizedBox(height:9),AdminFadeIn(delay:const Duration(milliseconds:150),child:_shortlistCard()),
  ])));
  }
- PreferredSizeWidget _appBar()=>AppBar(backgroundColor:AppPalette.background,elevation:0,leading:IconButton(tooltip:'Open navigation menu',onPressed:widget.onOpenMenu,icon:const Icon(Icons.menu_rounded,color:AppPalette.maroon)),title:const Text('VEDICVIVAH',style:TextStyle(color:AppPalette.darkMaroon,letterSpacing:2,fontSize:15,fontWeight:FontWeight.w700)),actions:[
- IconButton(onPressed:_load,icon:const Icon(AppIcons.refresh,color:AppPalette.maroon)),
- IconButton(onPressed:widget.onSignOut,icon:const Icon(AppIcons.signOut,color:AppPalette.maroon)),
- ]);
+ PreferredSizeWidget _appBar()=>BrandAppBar(
+   title:'Dashboard',
+   leading:IconButton(tooltip:'Open navigation menu',onPressed:widget.onOpenMenu,icon:const Icon(Icons.menu_rounded)),
+   actions:[
+     IconButton(tooltip:'Refresh dashboard',onPressed:_load,icon:const Icon(AppIcons.refresh)),
+     IconButton(tooltip:'Sign out',onPressed:widget.onSignOut,icon:const Icon(AppIcons.signOut)),
+   ],
+ );
  Widget _skeleton()=>ListView(padding:const EdgeInsets.fromLTRB(18,14,18,34),children:const [
    AdminShimmer(height:150,borderRadius:22),SizedBox(height:15),
    AdminShimmer(height:90,borderRadius:17),SizedBox(height:15),
