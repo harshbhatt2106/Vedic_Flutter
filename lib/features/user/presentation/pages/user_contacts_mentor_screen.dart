@@ -4,6 +4,7 @@ import '../../../../app/theme/app_icons.dart';
 import '../../../../core/api/api_client.dart';
 import '../../../../core/widgets/premium_select_field.dart';
 import '../../../admin/presentation/widgets/admin_motion.dart';
+import '../widgets/user_design_system.dart';
 
 class UserReferencesScreen extends StatefulWidget {
   const UserReferencesScreen({super.key,required this.apiClient});
@@ -110,10 +111,13 @@ class _UserReferencesScreenState extends State<UserReferencesScreen>{
   void clearForm(){++_stateRequestToken;++_cityRequestToken;setState(() { editingId=null;selectedCountryId=null;selectedStateId=null;selectedCityId=null;states=[];cities=[];_statesLoading=false;_citiesLoading=false; });name.clear();phone.clear();city.clear();relation.clear();}
   Future<void> remove(String id)async{final yes=await showDialog<bool>(context:context,builder:(ctx)=>AlertDialog(title:const Text('Delete reference?'),content:const Text('This reference contact will be removed.'),actions:[TextButton(onPressed:()=>Navigator.pop(ctx,false),child:const Text('Cancel')),FilledButton(onPressed:()=>Navigator.pop(ctx,true),child:const Text('Delete'))]));if(yes!=true)return;try{await widget.apiClient.delete('/user-references/$id',authenticated:true);await load();}catch(e){setState(()=>error=e.toString());}}
   Widget field(String label,TextEditingController c,{TextInputType? keyboard})=>Padding(padding:const EdgeInsets.only(bottom:8),child:TextField(controller:c,keyboardType:keyboard,decoration:InputDecoration(labelText:label,filled:true)));
-  Widget _panel(Widget c,{int delay=0})=>AdminFadeIn(delay:Duration(milliseconds:delay),child:Container(margin:const EdgeInsets.only(bottom:12),decoration:BoxDecoration(color:AppPalette.surface,borderRadius:BorderRadius.circular(16),border:Border.all(color:AppPalette.border),boxShadow:[BoxShadow(color:AppPalette.darkMaroon.withValues(alpha:.04),blurRadius:8,offset:const Offset(0,3))]),child:Padding(padding:const EdgeInsets.all(14),child:c)));
+  Widget _panel(Widget c,{int delay=0})=>AdminFadeIn(
+    delay:Duration(milliseconds:delay),
+    child:UserSurfaceCard(margin:const EdgeInsets.only(bottom:11),padding:const EdgeInsets.all(15),child:c),
+  );
   @override Widget build(BuildContext context){
     if(loading)return ListView(padding:const EdgeInsets.all(14),children:const [AdminShimmer(height:30,width:200,borderRadius:8),SizedBox(height:16),AdminShimmer(height:280,borderRadius:16),SizedBox(height:12),AdminShimmer(height:80,borderRadius:16)]);
-    return RefreshIndicator(onRefresh:load,child:ListView(padding:const EdgeInsets.all(14),children:[
+    return RefreshIndicator(onRefresh:load,child:ListView(padding:const EdgeInsets.fromLTRB(18,18,18,30),children:[
     Align(alignment:Alignment.centerRight,child:Container(padding:const EdgeInsets.symmetric(horizontal:10,vertical:5),decoration:BoxDecoration(color:AppPalette.champagne.withValues(alpha:.5),borderRadius:BorderRadius.circular(20)),child:Text('${refs.length}/3',style:const TextStyle(color:AppPalette.darkMaroon,fontSize:12,fontWeight:FontWeight.w700)))),
     const SizedBox(height:4),
     const Text('Add up to 3 people who can vouch for you.',style:TextStyle(color:AppPalette.secondary,fontSize:12)),
@@ -128,7 +132,7 @@ class _UserReferencesScreenState extends State<UserReferencesScreen>{
     ])),
     if(refs.isEmpty)_panel(Column(children:[const Icon(Icons.contacts_outlined,size:34,color:AppPalette.gold),const SizedBox(height:8),const Text('No reference contacts added yet.')]),delay:40),
     ...refs.asMap().entries.map((entry){final r=entry.value;final id=r['referenceId']?.toString()??'';return AdminFadeIn(delay:Duration(milliseconds:30*entry.key+40),child:_panel(Row(children:[
-      Container(width:42,height:42,decoration:const BoxDecoration(shape:BoxShape.circle,gradient:LinearGradient(colors:[AppPalette.gold,AppPalette.champagne])),child:Center(child:Text((r['name']?.toString().isNotEmpty==true?r['name'].toString()[0]:'R').toUpperCase(),style:const TextStyle(color:AppPalette.darkMaroon,fontWeight:FontWeight.w700)))),
+      Container(width:38,height:44,alignment:Alignment.center,decoration:BoxDecoration(color:AppPalette.background,border:Border.all(color:AppPalette.border),borderRadius:BorderRadius.circular(6)),child:Text((r['name']?.toString().isNotEmpty==true?r['name'].toString()[0]:'R').toUpperCase(),style:const TextStyle(color:AppPalette.maroon,fontWeight:FontWeight.w700))),
       const SizedBox(width:12),
       Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
         Text(r['name']?.toString()??'',style:const TextStyle(fontWeight:FontWeight.w700,color:AppPalette.darkMaroon)),
@@ -148,15 +152,15 @@ class _UserMentorScreenState extends State<UserMentorScreen>{
   @override void initState(){super.initState();load();}
   Future<void> load()async{setState(() { loading=true; error=null; });try{final r=await Future.wait([widget.apiClient.get('/user/mentors',authenticated:true),widget.apiClient.get('/user/mentor',authenticated:true),widget.apiClient.get('/user/mentor/suggestion',authenticated:true)]);final m=r[0]['data'];mentors=m is List?m.whereType<Map>().map((x)=>Map<String,dynamic>.from(x)).toList():[];current=r[1]['data'] is Map?Map<String,dynamic>.from(r[1]['data']):null;suggestion=r[2]['data'] is Map?Map<String,dynamic>.from(r[2]['data']):null;}catch(e){error=e.toString();}finally{if(mounted)setState(()=>loading=false);}}
   Future<void> select(String id)async{setState(()=>busy=true);try{await widget.apiClient.post('/user/mentor',body:{'mentorUserId':id},authenticated:true);await load();}catch(e){setState(()=>error=e.toString());}finally{if(mounted)setState(()=>busy=false);}}
-  Widget _mentorTile(Map<String,dynamic>? m,{bool highlight=false,Widget? trailing,String subtitle=''})=>Container(
-    decoration:BoxDecoration(color:AppPalette.surface,borderRadius:BorderRadius.circular(16),border:Border.all(color:highlight?AppPalette.gold:AppPalette.border,width:highlight?2:1),boxShadow:[BoxShadow(color:AppPalette.darkMaroon.withValues(alpha:.04),blurRadius:8,offset:const Offset(0,3))]),
-    padding:const EdgeInsets.all(14),
+  Widget _mentorTile(Map<String,dynamic>? m,{bool highlight=false,Widget? trailing,String subtitle=''})=>UserSurfaceCard(
+    borderColor:highlight?AppPalette.gold:AppPalette.border,
+    padding:const EdgeInsets.all(15),
     child:Row(children:[
-      Container(width:44,height:44,decoration:BoxDecoration(shape:BoxShape.circle,gradient:highlight?const LinearGradient(colors:[AppPalette.gold,AppPalette.champagne]):null,color:highlight?null:AppPalette.champagne),child:Icon(Icons.support_agent,color:AppPalette.maroon)),
-      const SizedBox(width:12),
+      Icon(Icons.support_agent_outlined,size:22,color:highlight?AppPalette.maroon:AppPalette.gold),
+      const SizedBox(width:13),
       Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
         Text(m==null?'No mentor selected':'${m['firstName']??''} ${m['lastName']??''}',style:const TextStyle(fontWeight:FontWeight.w700,color:AppPalette.darkMaroon)),
-        if(subtitle.isNotEmpty)Text(subtitle,style:const TextStyle(fontSize:12,color:AppPalette.secondary)),
+        if(subtitle.isNotEmpty)Padding(padding:const EdgeInsets.only(top:3),child:Text(subtitle,style:const TextStyle(fontSize:11,color:AppPalette.secondary))),
       ])),
       if(trailing!=null)trailing,
     ]),
