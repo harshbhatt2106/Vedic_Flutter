@@ -267,6 +267,13 @@ class _UserPanelShellState extends State<UserPanelShell> {
     ];
     return Scaffold(
       key: _scaffoldKey,
+      onDrawerChanged: (isOpened) {
+        // Disabled drawer entries cannot be tapped to trigger their own
+        // refresh, so re-check approval as soon as the drawer is opened.
+        if (isOpened && _approvalRestricted) {
+          _loadAccountAccess();
+        }
+      },
       drawer: _buildSidebar(),
       backgroundColor: AppPalette.background,
       body: Stack(children:[
