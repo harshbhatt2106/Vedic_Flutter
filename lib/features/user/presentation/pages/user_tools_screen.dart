@@ -9,10 +9,11 @@ import '../../../admin/presentation/widgets/admin_motion.dart';
 enum UserToolKind { notifications, shortlist, blocked, reports }
 
 class UserToolsScreen extends StatefulWidget {
-  const UserToolsScreen({super.key, required this.apiClient, required this.kind, required this.onOpenMenu});
+  const UserToolsScreen({super.key, required this.apiClient, required this.kind, required this.onOpenMenu, this.onFindMatches});
   final ApiClient apiClient;
   final UserToolKind kind;
   final VoidCallback onOpenMenu;
+  final VoidCallback? onFindMatches;
 
   @override
   State<UserToolsScreen> createState() => _UserToolsScreenState();
@@ -23,6 +24,7 @@ class _UserToolsScreenState extends State<UserToolsScreen> {
   bool _working = false;
   String? _error;
   List<Map<String, dynamic>> _items = [];
+  final Map<String, Uint8List> _avatars = {};
 
   String get _title => switch (widget.kind) {
     UserToolKind.notifications => 'Notifications',
@@ -53,10 +55,23 @@ class _UserToolsScreenState extends State<UserToolsScreen> {
       setState(() {
         _items = raw is List ? raw.whereType<Map>().map((e) => Map<String, dynamic>.from(e)).toList() : [];
       });
+      if (widget.kind == UserToolKind.shortlist) _loadAvatars();
     } catch (error) {
       if (mounted) setState(() => _error = error.toString().replaceFirst('ApiException: ', ''));
     } finally {
       if (mounted) setState(() => _loading = false);
+    }
+  }
+
+  // Mirrors ShortlistPage.tsx's avatar fetch: one primary-photo lookup per
+  // shortlisted profile, rendered as a thumbnail instead of a bare icon.
+  void _loadAvatars() {
+    for (final item in _items) {
+      final userId = _read(item, ['shortlistedUserId']);
+      if (userId.isEmpty || _avatars.containsKey(userId)) continue;
+      widget.apiClient.getBytes('/user-profile/$userId/primary-photo', authenticated: true).then((bytes) {
+        if (mounted) setState(() => _avatars[userId] = bytes);
+      }).catchError((_) {});
     }
   }
 
@@ -106,31 +121,11 @@ class _UserToolsScreenState extends State<UserToolsScreen> {
     }catch(e){if(mounted)setState(()=>_error=e.toString());}
   }
 
+  // Mirrors ShortlistPage.tsx's remove() and BlockedUsersPage's unblock: both
+  // act on a single click of the icon, with no confirmation dialog.
   Future<void> _action(Map<String, dynamic> item) async {
     final id = _itemId(item);
     if (id.isEmpty) return;
-    if (widget.kind == UserToolKind.notifications) {
-      setState(() => _working = true);
-      try { await widget.apiClient.put('/notifications/' + id + '/read', body: {}, authenticated: true); await _load(); }
-      catch (error) { if (mounted) setState(() => _error = error.toString().replaceFirst('ApiException: ', '')); }
-      finally { if (mounted) setState(() => _working = false); }
-      return;
-    }
-    final prompt = switch (widget.kind) {
-      UserToolKind.notifications => 'Mark this notification as read?',
-      UserToolKind.shortlist => 'Remove this profile from your shortlist?',
-      UserToolKind.blocked => 'Unblock this profile?',
-      UserToolKind.reports => '',
-    };
-    final yes = await showDialog<bool>(context: context, builder: (context) => AlertDialog(
-      title: const Text('Confirm action'),
-      content: Text(prompt),
-      actions: [
-        TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Cancel')),
-        FilledButton(onPressed: () => Navigator.pop(context, true), child: const Text('Confirm')),
-      ],
-    ));
-    if (yes != true) return;
     setState(() => _working = true);
     try {
       if (widget.kind == UserToolKind.notifications) {
@@ -203,10 +198,18 @@ class _UserToolsScreenState extends State<UserToolsScreen> {
                 const SizedBox(height:12),
                 Text(switch (widget.kind) {
                   UserToolKind.notifications => 'You are all caught up.',
-                  UserToolKind.shortlist => 'Profiles you save will appear here.',
-                  UserToolKind.blocked => 'You have not blocked any profiles.',
-                  UserToolKind.reports => 'You have not submitted any reports.',
+                  UserToolKind.shortlist => 'No profiles shortlisted yet',
+                  UserToolKind.blocked => 'No blocked users',
+                  UserToolKind.reports => 'No reports submitted',
+                }, textAlign: TextAlign.center, style: const TextStyle(color: AppPalette.darkMaroon, fontWeight: FontWeight.w700, fontSize: 16)),
+                const SizedBox(height:6),
+                Text(switch (widget.kind) {
+                  UserToolKind.notifications => 'New updates will appear here.',
+                  UserToolKind.shortlist => 'Go to Partner Preferences and tap the heart on a profile you want to save.',
+                  UserToolKind.blocked => 'Users you block will appear here.',
+                  UserToolKind.reports => 'Profiles you report will appear here.',
                 }, textAlign: TextAlign.center, style: const TextStyle(color: AppPalette.secondary)),
+                if(widget.kind==UserToolKind.shortlist)Padding(padding:const EdgeInsets.only(top:16),child:FilledButton(onPressed:widget.onFindMatches,child:const Text('Find matches'))),
               ])))
             : RefreshIndicator(
                 color: AppPalette.maroon,
@@ -240,6 +243,8 @@ class _UserToolsScreenState extends State<UserToolsScreen> {
       UserToolKind.reports => 'Reason: ' + _read(item, ['reason']),
     };
     final date = _date(item['createdAtUtc']);
+    final aboutMe = widget.kind == UserToolKind.shortlist ? _read(item, ['aboutMe']) : '';
+    final avatar = widget.kind == UserToolKind.shortlist ? _avatars[_read(item, ['shortlistedUserId'])] : null;
     final canAct = widget.kind != UserToolKind.reports && (widget.kind != UserToolKind.notifications || item['isRead'] != true);
     final unreadNotif = widget.kind == UserToolKind.notifications && item['isRead'] != true;
     final icon = switch (widget.kind) {
@@ -261,11 +266,12 @@ class _UserToolsScreenState extends State<UserToolsScreen> {
         decoration: BoxDecoration(color: AppPalette.surface, borderRadius: BorderRadius.circular(16), border: Border.all(color: unreadNotif?AppPalette.gold.withValues(alpha:.5):AppPalette.border), boxShadow: [BoxShadow(color: AppPalette.darkMaroon.withValues(alpha: .04), blurRadius: 8, offset: const Offset(0, 3))]),
         padding: const EdgeInsets.all(12),
         child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Container(width:42,height:42,decoration:BoxDecoration(shape:BoxShape.circle,color:tone.withValues(alpha:.12)),child:Icon(icon,color:tone,size:19)),
+          Container(width:42,height:42,clipBehavior:Clip.antiAlias,decoration:BoxDecoration(shape:BoxShape.circle,color:tone.withValues(alpha:.12)),child:avatar!=null?Image.memory(avatar,fit:BoxFit.cover):Icon(icon,color:tone,size:19)),
           const SizedBox(width:12),
           Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Text(title.isEmpty ? 'VedicVivah member' : title, style: const TextStyle(color: AppPalette.darkMaroon, fontWeight: FontWeight.w600)),
             if(detail.isNotEmpty)Padding(padding:const EdgeInsets.only(top:2),child:Text(detail,style:const TextStyle(color:AppPalette.secondary,fontSize:12))),
+            if(aboutMe.isNotEmpty)Padding(padding:const EdgeInsets.only(top:4),child:Text(aboutMe,maxLines:2,overflow:TextOverflow.ellipsis,style:const TextStyle(color:AppPalette.ink,fontSize:12))),
             if(date.isNotEmpty)Padding(padding:const EdgeInsets.only(top:2),child:Text(date,style:const TextStyle(color:AppPalette.secondary,fontSize:10))),
           ])),
           if(canAct)Padding(padding:const EdgeInsets.only(left:6),child:Material(

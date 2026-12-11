@@ -258,7 +258,7 @@ class _UserPanelShellState extends State<UserPanelShell> {
     final pages = <Widget>[
       UserDashboardScreen(apiClient: widget.apiClient, session: widget.session, onSignOut: widget.onSignOut, onNavigate: _navigateFromDashboard, onOpenMenu: _openSidebar),
       UserToolsScreen(apiClient: widget.apiClient, kind: UserToolKind.notifications, onOpenMenu: _openSidebar),
-      UserToolsScreen(apiClient: widget.apiClient, kind: UserToolKind.shortlist, onOpenMenu: _openSidebar),
+      UserToolsScreen(apiClient: widget.apiClient, kind: UserToolKind.shortlist, onOpenMenu: _openSidebar, onFindMatches: () => _navigateFromDashboard(10)),
       UserToolsScreen(apiClient: widget.apiClient, kind: UserToolKind.blocked, onOpenMenu: _openSidebar),
       UserToolsScreen(apiClient: widget.apiClient, kind: UserToolKind.reports, onOpenMenu: _openSidebar),
       UserInterestsScreen(apiClient: widget.apiClient, onOpenChat: ()=>_navigateFromDashboard(14), onOpenMenu: _openSidebar, onFindMatches: ()=>_navigateFromDashboard(10)),
