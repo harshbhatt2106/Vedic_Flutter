@@ -57,7 +57,7 @@ class _UserWorkspaceScreenState extends State<UserWorkspaceScreen> with SingleTi
       _tab('preferences',_WorkspaceTab(api:widget.apiClient,kind:'preferences',onOpenMenu:widget.onOpenMenu)),
       _tab('messages',_WorkspaceTab(api:widget.apiClient,kind:'messages',onOpenMenu:widget.onOpenMenu)),
       _WorkspaceTab(api:widget.apiClient,kind:'support',onOpenMenu:widget.onOpenMenu),
-      _tab('plans',_WorkspaceTab(api:widget.apiClient,kind:'plans',onOpenMenu:widget.onOpenMenu)),
+      _tab('plans',_WorkspaceTab(api:widget.apiClient,kind:'plans',onOpenMenu:widget.onOpenMenu,onGoToSupport:()=>tabs.animateTo(5))),
       UserReferencesScreen(apiClient:widget.apiClient),
       _tab('mentor',UserMentorScreen(apiClient:widget.apiClient)),
     ]),
@@ -65,8 +65,8 @@ class _UserWorkspaceScreenState extends State<UserWorkspaceScreen> with SingleTi
 }
 
 class _WorkspaceTab extends StatefulWidget {
-  const _WorkspaceTab({required this.api,required this.kind,required this.onOpenMenu});
-  final ApiClient api; final String kind; final VoidCallback onOpenMenu;
+  const _WorkspaceTab({required this.api,required this.kind,required this.onOpenMenu,this.onGoToSupport});
+  final ApiClient api; final String kind; final VoidCallback onOpenMenu; final VoidCallback? onGoToSupport;
   @override State<_WorkspaceTab> createState()=>_WorkspaceTabState();
 }
 class _WorkspaceTabState extends State<_WorkspaceTab> {
@@ -92,7 +92,7 @@ class _WorkspaceTabState extends State<_WorkspaceTab> {
   final Map<String,TextEditingController> filters={for(final k in ['religionId','casteId','subCasteId','preferredGender','maritalStatus','motherTongue','education','profession','minYearlyIncome','maxYearlyIncome','minHeightFeet','minHeightInches','maxHeightFeet','maxHeightInches','countryId','stateId','cityId','educationFieldId','courseId','qualificationId','occupationId','professionId','workType'])k:TextEditingController()};
   final Set<int> selectedFilterHobbyIds={},selectedFilterHabitIds={};
   final Set<int> selectedPrefHobbyIds={},selectedPrefHabitIds={};
-  int discoverPage=1,totalPages=1;
+  int discoverPage=1,totalPages=1,totalCount=0;
   String choice='',marital='';
   @override void initState(){super.initState();load();}
   @override void dispose(){for(final x in [a,b,c,d,e,...filters.values,...prefFields.values]){x.dispose();}super.dispose();}
@@ -125,6 +125,7 @@ class _WorkspaceTabState extends State<_WorkspaceTab> {
         final next=list is List?list.whereType<Map>().map((x)=>Map<String,dynamic>.from(x)).toList():<Map<String,dynamic>>[];
         items=next;
         totalPages=(raw is Map?(raw['totalPages'] as num?)?.toInt():null)??1;
+        totalCount=(raw is Map?(raw['totalCount'] as num?)?.toInt():null)??next.length;
         if(!_discoveryOptionsLoaded){
           await _loadDiscoveryOptions();_discoveryOptionsLoaded=true;
           try{final shortlist=await widget.api.get('/shortlists',authenticated:true);final values=shortlist['data'];if(values is List){shortlistedIds.addAll(values.whereType<Map>().map((x)=>(x['shortlistedUserId']??'').toString()).where((x)=>x.isNotEmpty));}}catch(_){}
@@ -403,6 +404,7 @@ class _WorkspaceTabState extends State<_WorkspaceTab> {
       OutlinedButton.icon(onPressed:working?null:openDiscoverFilters,icon:const Icon(Icons.tune,size:16),label:Text(activeDiscoverFilterCount==0?'Filters':'Filters ($activeDiscoverFilterCount)')),
     ])),
     if(items.isEmpty)panel(Column(children:[const Icon(Icons.search_off_rounded,size:36,color:AppPalette.gold),const SizedBox(height:8),const Text('No profiles found. Complete your profile and try again.',textAlign:TextAlign.center)])),
+    if(items.isNotEmpty)Padding(padding:const EdgeInsets.only(bottom:8),child:Text('$totalCount verified ${totalCount==1?'profile':'profiles'} found',style:const TextStyle(color:AppPalette.secondary,fontSize:12))),
     if(totalPages>1)Padding(padding:const EdgeInsets.only(bottom:10),child:Row(mainAxisAlignment:MainAxisAlignment.spaceBetween,children:[
       OutlinedButton(onPressed:working||discoverPage<=1?null:(){discoverPage--;load();},child:const Text('Previous')),
       Text('Page $discoverPage of $totalPages',style:const TextStyle(color:AppPalette.secondary)),
@@ -417,7 +419,12 @@ class _WorkspaceTabState extends State<_WorkspaceTab> {
        final shortlisted=shortlistedIds.contains(id);
        return AdminFadeIn(delay:Duration(milliseconds:25*entry.key),child:panel(Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
          Row(children:[
-           Container(width:50,height:50,decoration:BoxDecoration(shape:BoxShape.circle,gradient:avatar==null?const LinearGradient(colors:[AppPalette.gold,AppPalette.champagne]):null),clipBehavior:Clip.antiAlias,child:avatar==null?Center(child:Text(name.isEmpty?'V':name[0].toUpperCase(),style:const TextStyle(color:AppPalette.darkMaroon,fontWeight:FontWeight.w700,fontSize:18))):Image.memory(avatar,fit:BoxFit.cover)),
+           Stack(clipBehavior:Clip.none,children:[
+             Container(width:50,height:50,decoration:BoxDecoration(shape:BoxShape.circle,gradient:avatar==null?const LinearGradient(colors:[AppPalette.gold,AppPalette.champagne]):null),clipBehavior:Clip.antiAlias,child:avatar==null?Center(child:Text(name.isEmpty?'V':name[0].toUpperCase(),style:const TextStyle(color:AppPalette.darkMaroon,fontWeight:FontWeight.w700,fontSize:18))):Image.memory(avatar,fit:BoxFit.cover)),
+             // Every Discover result is an approved, visible profile, so Web
+             // shows this badge unconditionally on every card (DiscoverPage.tsx).
+             Positioned(right:-2,bottom:-2,child:Container(padding:const EdgeInsets.all(2),decoration:const BoxDecoration(shape:BoxShape.circle,color:AppPalette.surface),child:const Icon(Icons.check_circle,size:15,color:Color(0xFF287A55)))),
+           ]),
            const SizedBox(width:10),
            Expanded(child:Text(name.isEmpty?'VedicVivah member':name,style:const TextStyle(fontWeight:FontWeight.w700,color:AppPalette.darkMaroon,fontSize:16))),
            if(status.isNotEmpty)Container(padding:const EdgeInsets.symmetric(horizontal:8,vertical:4),decoration:BoxDecoration(color:(status=='Accepted'?const Color(0xFF287A55):AppPalette.gold).withValues(alpha:.12),borderRadius:BorderRadius.circular(20)),child:Text(status,style:TextStyle(fontSize:10,fontWeight:FontWeight.w700,color:status=='Accepted'?const Color(0xFF287A55):AppPalette.gold))),
@@ -747,6 +754,13 @@ Align(alignment:Alignment.centerLeft,child:Text('Match gender: ${choice.isEmpty?
         ])),
       ));
     }),
+    panel(Column(children:[
+      const Icon(Icons.phone_outlined,size:24,color:AppPalette.gold),
+      const SizedBox(height:8),
+      const Text('Having trouble with payment? Contact us and our team will help activate your plan.',textAlign:TextAlign.center,style:TextStyle(color:AppPalette.secondary,fontSize:12)),
+      const SizedBox(height:10),
+      OutlinedButton(onPressed:widget.onGoToSupport,child:const Text('Contact us')),
+    ])),
   ];
   Future<void> _purchasePlan(Map<String,dynamic> plan) async {
     final planId=(plan['id']??'').toString();
