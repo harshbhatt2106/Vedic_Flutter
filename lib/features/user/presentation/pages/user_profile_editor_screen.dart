@@ -108,8 +108,12 @@ class _UserProfileEditorScreenState extends State<UserProfileEditorScreen>{
       // is disabled; only AdminController.SetUserVisibility can change it) —
       // shown above as a read-only status, with no user-facing toggle here.
       const SizedBox(height:10),
-      if(!_canSubmitForReview)Padding(padding:const EdgeInsets.only(bottom:8),child:Text('Please complete all required sections and upload at least one profile photo before submitting.',style:TextStyle(color:AppPalette.secondary,fontSize:12))),
-      SizedBox(width:double.infinity,child:FilledButton.icon(onPressed:busy||!_canSubmitForReview?null:()=>run(() async { await widget.apiClient.post('/user-profile/submit-for-review',body:{},authenticated:true); }),icon:const Icon(AppIcons.taskDone,size:17,color:Color(0xFF287A55)),label:const Text('Submit profile for review'))),
+      if(profile['approvalStatus']?.toString()=='Approved')
+        Row(children:const[Icon(Icons.check_circle_rounded,size:17,color:Color(0xFF287A55)),SizedBox(width:7),Text('Your profile is approved and live.',style:TextStyle(color:Color(0xFF287A55),fontSize:12,fontWeight:FontWeight.w600))])
+      else ...[
+        if(!_canSubmitForReview)Padding(padding:const EdgeInsets.only(bottom:8),child:Text('Please complete all required sections and upload at least one profile photo before submitting.',style:TextStyle(color:AppPalette.secondary,fontSize:12))),
+        SizedBox(width:double.infinity,child:FilledButton.icon(onPressed:busy||!_canSubmitForReview?null:()=>run(() async { await widget.apiClient.post('/user-profile/submit-for-review',body:{},authenticated:true); }),icon:const Icon(AppIcons.taskDone,size:17,color:Color(0xFF287A55)),label:const Text('Submit profile for review'))),
+      ],
     ]))),
   ]));}
   Widget _skeleton()=>ListView(padding:const EdgeInsets.all(14),children:const [

@@ -19,26 +19,67 @@ class BrandAppBar extends AppBar {
           elevation: 0,
           scrolledUnderElevation: 0,
           surfaceTintColor: Colors.transparent,
-          systemOverlayStyle: SystemUiOverlayStyle.light,
+          systemOverlayStyle: const SystemUiOverlayStyle(
+            statusBarColor: AppPalette.darkMaroon,
+            statusBarIconBrightness: Brightness.light,
+            statusBarBrightness: Brightness.dark,
+          ),
           toolbarHeight: toolbarHeight,
           titleSpacing: titleSpacing,
           automaticallyImplyLeading: automaticallyImplyLeading,
           leading: leading,
           actions: actions,
-          bottom: bottom,
+          bottom: bottom ??
+              PreferredSize(
+                preferredSize: const Size.fromHeight(3),
+                child: Container(
+                  height: 3,
+                  decoration: const BoxDecoration(
+                    gradient: LinearGradient(
+                      colors: [AppPalette.gold, AppPalette.champagne, AppPalette.gold],
+                    ),
+                  ),
+                ),
+              ),
           iconTheme: const IconThemeData(color: AppPalette.surface, size: 22),
           actionsIconTheme:
               const IconThemeData(color: AppPalette.surface, size: 21),
-          title: Text(
-            title,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: const TextStyle(
-              color: AppPalette.surface,
-              fontSize: 18,
-              fontWeight: FontWeight.w700,
-              letterSpacing: .15,
-            ),
+          title: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Container(
+                width: 32,
+                height: 32,
+                alignment: Alignment.center,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  color: AppPalette.champagne.withValues(alpha: .16),
+                  border: Border.all(color: AppPalette.gold, width: 1.1),
+                ),
+                child: const Text(
+                  'V',
+                  style: TextStyle(
+                    color: AppPalette.gold,
+                    fontSize: 15,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Text(
+                  title,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    color: AppPalette.surface,
+                    fontSize: 18,
+                    fontWeight: FontWeight.w700,
+                    letterSpacing: .15,
+                  ),
+                ),
+              ),
+            ],
           ),
         );
 }
