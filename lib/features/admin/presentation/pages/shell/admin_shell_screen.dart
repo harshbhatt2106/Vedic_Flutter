@@ -122,10 +122,12 @@ class _AdminShellScreenState extends State<AdminShellScreen> {
             ),
             const Divider(color: AppPalette.border, height: 1),
             ListTile(
-              leading: Container(
-                width: 34, height: 34,
-                decoration: BoxDecoration(shape: BoxShape.circle, color: AppPalette.error.withValues(alpha: .1)),
-                child: const Icon(AppIcons.signOut, color: AppPalette.error, size: 18),
+              leading: const SizedBox(
+                width: 28,
+                child: Align(
+                  alignment: Alignment.centerLeft,
+                  child: Icon(AppIcons.signOut, color: AppPalette.secondary, size: 20),
+                ),
               ),
               title: const Text('Sign out', style: TextStyle(fontFamily: 'sans-serif', color: AppPalette.error, fontWeight: FontWeight.w600)),
               onTap: () async {
@@ -206,15 +208,14 @@ class _AdminShellScreenState extends State<AdminShellScreen> {
 }
 
 class _AdminModule {
-  const _AdminModule(this.label, this.icon, this.iconFill, this.iconColor);
+  const _AdminModule(this.label, this.icon, this.iconFill);
   final String label;
   final IconData icon;
   final IconData iconFill;
-  final Color iconColor;
 }
 
 class _DrawerTile extends StatelessWidget {
-  const _DrawerTile({required this.label, required this.icon, required this.iconFill, required this.iconColor, required this.selected, required this.onTap});
+  const _DrawerTile({required this.label, required this.icon, required this.iconFill, required this.selected, required this.onTap});
   final String label;
   final IconData icon, iconFill;
   final Color iconColor;
@@ -232,16 +233,16 @@ class _DrawerTile extends StatelessWidget {
     ),
     child: ListTile(
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-      leading: AnimatedContainer(
-        duration: const Duration(milliseconds: 180),
-        width: 34, height: 34,
-        decoration: BoxDecoration(
-          shape: BoxShape.circle,
-          gradient: selected
-              ? const LinearGradient(colors: [AppPalette.gold, AppPalette.maroon])
-              : LinearGradient(colors: [iconColor.withValues(alpha: .16), iconColor.withValues(alpha: .10)]),
+      leading: SizedBox(
+        width: 28,
+        child: Align(
+          alignment: Alignment.centerLeft,
+          child: Icon(
+            selected ? iconFill : icon,
+            size: 20,
+            color: selected ? AppPalette.darkMaroon : AppPalette.secondary,
+          ),
         ),
-        child: Icon(selected ? iconFill : icon, size: 17, color: selected ? AppPalette.champagne : iconColor),
       ),
       title: Text(label, style: TextStyle(fontFamily: 'sans-serif', fontSize: 13, fontWeight: selected ? FontWeight.w700 : FontWeight.w500, color: AppPalette.ink)),
       onTap: onTap,
