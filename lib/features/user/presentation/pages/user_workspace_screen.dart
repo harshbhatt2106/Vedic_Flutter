@@ -51,7 +51,7 @@ class _UserWorkspaceScreenState extends State<UserWorkspaceScreen> with SingleTi
     backgroundColor:AppPalette.background,
     appBar:BrandAppBar(
       title:const ['Find Matches','My Profile','Photos','Partner Preferences','Messages','Support','Membership','Reference Contacts','Mentor'][tabs.index],
-      leading:IconButton(tooltip:'Open navigation menu',onPressed:widget.onOpenMenu,icon:const Icon(Icons.menu_rounded,color:AppPalette.darkMaroon)),
+      leading:IconButton(tooltip:'Open navigation menu',onPressed:widget.onOpenMenu,icon:const Icon(Icons.menu_rounded,color:AppPalette.surface)),
 
     ),
     body:TabBarView(controller:tabs,physics:const NeverScrollableScrollPhysics(),children:[
