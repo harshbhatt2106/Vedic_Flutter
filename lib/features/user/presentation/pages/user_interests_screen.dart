@@ -141,13 +141,12 @@ class _UserInterestsScreenState extends State<UserInterestsScreen> with SingleTi
               TextButton(onPressed: _load, child: const Text('Retry')),
             ])))
           : items.isEmpty
-            ? Center(child: Padding(padding:const EdgeInsets.all(24),child:Column(mainAxisSize:MainAxisSize.min,children:[
-                Icon(receivedTab?Icons.inbox_outlined:Icons.outbox_outlined,size:40,color:AppPalette.gold),
-                const SizedBox(height:10),
-                Text(receivedTab ? 'No interests received yet.' : 'Browse Find matches and send an interest to someone you like.', style: const TextStyle(color: AppPalette.secondary), textAlign: TextAlign.center),
-                const SizedBox(height:14),
-                FilledButton.icon(onPressed: widget.onFindMatches, icon: const Icon(Icons.favorite, size:16,color:Color(0xFFAD5B79)), label: const Text('Find matches')),
-              ])))
+            ? UserEmptyState(
+                icon:receivedTab?Icons.inbox_outlined:Icons.outbox_outlined,
+                title:receivedTab?'No interests received yet':'Your sent interests will appear here',
+                message:receivedTab?'When someone expresses interest in your profile, you will see it here.':'Explore compatible profiles and send an introduction when you find someone suitable.',
+                action:FilledButton.icon(onPressed:widget.onFindMatches,icon:const Icon(Icons.search_rounded,size:16),label:const Text('Find matches')),
+              )
             : RefreshIndicator(
                 color: AppPalette.maroon,
                 onRefresh: _load,
