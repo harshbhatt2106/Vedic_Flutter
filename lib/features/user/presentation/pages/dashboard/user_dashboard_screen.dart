@@ -116,12 +116,25 @@ class _UserDashboardScreenState extends State<UserDashboardScreen>{
  if(_stories.isNotEmpty)_successStories(),const SizedBox(height:15),
  AdminFadeIn(delay:const Duration(milliseconds:30),child:_hero(p)),const SizedBox(height:15),
  AdminFadeIn(delay:const Duration(milliseconds:60),child:_strength(percent,done)),const SizedBox(height:15),
- AdminFadeIn(delay:const Duration(milliseconds:90),child:GridView.count(crossAxisCount:2,shrinkWrap:true,physics:const NeverScrollableScrollPhysics(),mainAxisSpacing:8,crossAxisSpacing:8,childAspectRatio:1.7,children:[
-   _stat('MATCHES FOR YOU',_matchCount,AppIcons.search,()=>widget.onNavigate(10)),
-   _stat('SHORTLISTED',_shortlist.length,AppIcons.successStories,()=>widget.onNavigate(2)),
-   _stat('UNREAD UPDATES',unread,Icons.notifications_none_rounded,()=>widget.onNavigate(1)),
-   _stat('PHOTOS UPLOADED',_photos.length,Icons.photo_camera_outlined,()=>widget.onNavigate(12)),
- ])),
+ AdminFadeIn(delay:const Duration(milliseconds:90),child:LayoutBuilder(builder:(context,constraints){
+   final width=constraints.maxWidth;
+   final columns=width>=900?4:width>=620?3:2;
+   final ratio=width<360?1.08:width<620?1.22:1.55;
+   return GridView.count(
+     crossAxisCount:columns,
+     shrinkWrap:true,
+     physics:const NeverScrollableScrollPhysics(),
+     mainAxisSpacing:12,
+     crossAxisSpacing:12,
+     childAspectRatio:ratio,
+     children:[
+       _stat('MATCHES FOR YOU',_matchCount,AppIcons.search,()=>widget.onNavigate(10),const Color(0xFF8B2942)),
+       _stat('SHORTLISTED',_shortlist.length,AppIcons.successStories,()=>widget.onNavigate(2),const Color(0xFFAD5B79)),
+       _stat('UNREAD UPDATES',unread,Icons.notifications_none_rounded,()=>widget.onNavigate(1),const Color(0xFFB68A55)),
+       _stat('PHOTOS UPLOADED',_photos.length,Icons.photo_camera_outlined,()=>widget.onNavigate(12),const Color(0xFF477F91)),
+     ],
+   );
+ })),
  const SizedBox(height:14),AdminFadeIn(delay:const Duration(milliseconds:110),child:_quickActions()),
  const SizedBox(height:23),_heading('Latest updates','Recent account activity'),const SizedBox(height:9),AdminFadeIn(delay:const Duration(milliseconds:130),child:_notificationsCard()),
  const SizedBox(height:22),_heading('Your shortlist','Profiles saved for later'),const SizedBox(height:9),AdminFadeIn(delay:const Duration(milliseconds:150),child:_shortlistCard()),
@@ -195,11 +208,62 @@ class _UserDashboardScreenState extends State<UserDashboardScreen>{
  ])),
  ]));
  }
- Widget _stat(String title,int value,IconData icon,VoidCallback onTap)=>Material(color:Colors.transparent,child:InkWell(onTap:onTap,borderRadius:BorderRadius.circular(17),child:_panel(Column(mainAxisAlignment:MainAxisAlignment.center,children:[
-   Container(padding:const EdgeInsets.all(7),decoration:BoxDecoration(shape:BoxShape.circle,gradient:const LinearGradient(colors:[AppPalette.gold,AppPalette.champagne])),child:Icon(icon,color:AppPalette.darkMaroon,size:16)),
-   const SizedBox(height:7),
-   AnimatedSwitcher(duration:const Duration(milliseconds:300),child:Text(value.toString(),key:ValueKey(value),style:const TextStyle(color:AppPalette.darkMaroon,fontSize:20,fontWeight:FontWeight.w700))),
-   const SizedBox(height:4),Text(title,textAlign:TextAlign.center,style:const TextStyle(color:AppPalette.secondary,fontSize:9,fontWeight:FontWeight.w700,letterSpacing:.3,fontFamily:'sans-serif'))]),padding:const EdgeInsets.symmetric(vertical:10,horizontal:5)),));
+ Widget _stat(String title,int value,IconData icon,VoidCallback onTap,Color accent)=>Material(
+   color:Colors.transparent,
+   child:InkWell(
+     onTap:onTap,
+     borderRadius:BorderRadius.circular(18),
+     child:Ink(
+       decoration:BoxDecoration(
+         color:AppPalette.surface,
+         borderRadius:BorderRadius.circular(18),
+         border:Border.all(color:accent.withValues(alpha:.22)),
+         boxShadow:[BoxShadow(color:AppPalette.darkMaroon.withValues(alpha:.055),blurRadius:14,offset:const Offset(0,5))],
+       ),
+       child:Padding(
+         padding:const EdgeInsets.all(13),
+         child:Column(
+           crossAxisAlignment:CrossAxisAlignment.start,
+           mainAxisAlignment:MainAxisAlignment.spaceBetween,
+           children:[
+             Row(children:[
+               Container(
+                 width:36,height:36,
+                 decoration:BoxDecoration(color:accent.withValues(alpha:.12),borderRadius:BorderRadius.circular(12)),
+                 child:Icon(icon,color:accent,size:19),
+               ),
+               const Spacer(),
+               Icon(Icons.arrow_outward_rounded,size:15,color:accent.withValues(alpha:.72)),
+             ]),
+             Column(
+               crossAxisAlignment:CrossAxisAlignment.start,
+               mainAxisSize:MainAxisSize.min,
+               children:[
+                 AnimatedSwitcher(
+                   duration:const Duration(milliseconds:250),
+                   child:Text(
+                     value.toString(),
+                     key:ValueKey(value),
+                     maxLines:1,
+                     overflow:TextOverflow.ellipsis,
+                     style:const TextStyle(color:AppPalette.darkMaroon,fontSize:25,fontWeight:FontWeight.w700,height:1.05,fontFeatures:[FontFeature.tabularFigures()]),
+                   ),
+                 ),
+                 const SizedBox(height:5),
+                 Text(
+                   title,
+                   maxLines:2,
+                   overflow:TextOverflow.ellipsis,
+                   style:const TextStyle(color:AppPalette.secondary,fontSize:10,fontWeight:FontWeight.w700,letterSpacing:.55,height:1.2,fontFamily:'sans-serif'),
+                 ),
+               ],
+             ),
+           ],
+         ),
+       ),
+     ),
+   ),
+ );
  Widget _quickActions()=>_panel(Wrap(spacing:8,runSpacing:8,children:[
   OutlinedButton.icon(onPressed:()=>widget.onNavigate(10),icon:Icon(AppIcons.search,size:17),label:const Text('Find matches')),
   OutlinedButton.icon(onPressed:()=>widget.onNavigate(11),icon:Icon(AppIcons.myProfile,size:17),label:const Text('Edit biodata')),
