@@ -23,8 +23,8 @@ class ApiClient {
       _request('PATCH', path, body: body, authenticated: authenticated);
   Future<Map<String, dynamic>> put(String path, {required Map<String, dynamic> body, bool authenticated = false}) =>
       _request('PUT', path, body: body, authenticated: authenticated);
-  Future<Map<String, dynamic>> delete(String path, {bool authenticated = false}) =>
-      _request('DELETE', path, authenticated: authenticated);
+  Future<Map<String, dynamic>> delete(String path, {Map<String, dynamic>? body, bool authenticated = false}) =>
+      _request('DELETE', path, body: body, authenticated: authenticated);
   Future<Map<String, dynamic>> postMultipart(
     String path, {
     required Map<String, String> fields,

@@ -1,7 +1,9 @@
 import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import '../../../../app/theme/app_theme.dart';
+import '../../../../app/theme/app_icons.dart';
 import '../../../../core/api/api_client.dart';
+import '../../../admin/presentation/widgets/admin_motion.dart';
 
 enum UserToolKind { notifications, shortlist, blocked, reports }
 
@@ -174,12 +176,12 @@ class _UserToolsScreenState extends State<UserToolsScreen> {
         title: Text(_title, style: const TextStyle(color: AppPalette.darkMaroon)),
         actions: [
           if (widget.kind == UserToolKind.notifications && unread > 0)
-            TextButton(onPressed: _working ? null : _markAllRead, child: const Text('Mark all read')),
-          IconButton(onPressed: _loading || _working ? null : _load, icon: const Icon(Icons.refresh, color: AppPalette.maroon)),
+            Padding(padding:const EdgeInsets.only(right:4),child:TextButton.icon(onPressed: _working ? null : _markAllRead, icon: const Icon(AppIcons.taskDone,size:16), label: const Text('Mark all read'))),
+          IconButton(onPressed: _loading || _working ? null : _load, icon: const Icon(AppIcons.refresh, color: AppPalette.maroon)),
         ],
       ),
       body: _loading
-        ? const Center(child: CircularProgressIndicator(color: AppPalette.maroon))
+        ? const _ToolsSkeleton()
         : _error != null
           ? Center(child: Padding(padding: const EdgeInsets.all(24), child: Column(mainAxisSize: MainAxisSize.min, children: [
               const Icon(Icons.error_outline, color: AppPalette.error, size: 40),
@@ -188,24 +190,34 @@ class _UserToolsScreenState extends State<UserToolsScreen> {
               TextButton(onPressed: _load, child: const Text('Retry')),
             ])))
           : _items.isEmpty
-            ? Center(child: Padding(padding: const EdgeInsets.all(28), child: Text(switch (widget.kind) {
-                UserToolKind.notifications => 'You are all caught up.',
-                UserToolKind.shortlist => 'Profiles you save will appear here.',
-                UserToolKind.blocked => 'You have not blocked any profiles.',
-                UserToolKind.reports => 'You have not submitted any reports.',
-              }, textAlign: TextAlign.center, style: const TextStyle(color: AppPalette.secondary))))
+            ? Center(child: Padding(padding: const EdgeInsets.all(28), child: Column(mainAxisSize:MainAxisSize.min,children:[
+                Icon(_emptyIcon,size:40,color:AppPalette.gold),
+                const SizedBox(height:12),
+                Text(switch (widget.kind) {
+                  UserToolKind.notifications => 'You are all caught up.',
+                  UserToolKind.shortlist => 'Profiles you save will appear here.',
+                  UserToolKind.blocked => 'You have not blocked any profiles.',
+                  UserToolKind.reports => 'You have not submitted any reports.',
+                }, textAlign: TextAlign.center, style: const TextStyle(color: AppPalette.secondary)),
+              ])))
             : RefreshIndicator(
                 color: AppPalette.maroon,
                 onRefresh: _load,
                 child: ListView.separated(
                   padding: const EdgeInsets.all(14),
                   itemCount: _items.length,
-                  separatorBuilder: (_, __) => const SizedBox(height: 8),
-                  itemBuilder: (context, index) => _card(_items[index]),
+                  separatorBuilder: (_, __) => const SizedBox(height: 10),
+                  itemBuilder: (context, index) => AdminFadeIn(delay:Duration(milliseconds:25*index),child:_card(_items[index])),
                 ),
               ),
     );
   }
+  IconData get _emptyIcon => switch (widget.kind) {
+    UserToolKind.notifications => Icons.notifications_none_rounded,
+    UserToolKind.shortlist => Icons.favorite_border_rounded,
+    UserToolKind.blocked => Icons.block,
+    UserToolKind.reports => Icons.flag_outlined,
+  };
 
   Widget _card(Map<String, dynamic> item) {
     final title = switch (widget.kind) {
@@ -221,26 +233,52 @@ class _UserToolsScreenState extends State<UserToolsScreen> {
     };
     final date = _date(item['createdAtUtc']);
     final canAct = widget.kind != UserToolKind.reports && (widget.kind != UserToolKind.notifications || item['isRead'] != true);
+    final unreadNotif = widget.kind == UserToolKind.notifications && item['isRead'] != true;
     final icon = switch (widget.kind) {
-      UserToolKind.notifications => item['isRead'] == true ? Icons.notifications_none : Icons.notifications_active_outlined,
-      UserToolKind.shortlist => Icons.favorite,
+      UserToolKind.notifications => unreadNotif ? Icons.notifications_active_outlined : Icons.notifications_none_rounded,
+      UserToolKind.shortlist => Icons.favorite_rounded,
       UserToolKind.blocked => Icons.block,
       UserToolKind.reports => Icons.flag_outlined,
     };
-    return Card(
-      color: AppPalette.surface,
-      elevation: 0,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(15), side: const BorderSide(color: AppPalette.border)),
-      child: ListTile(
-        onTap: widget.kind == UserToolKind.shortlist ? () => _viewShortlistedProfile(item) : widget.kind == UserToolKind.notifications && item['isRead'] != true ? () => _action(item) : null,
-        leading: CircleAvatar(backgroundColor: AppPalette.champagne, child: Icon(icon, color: AppPalette.maroon)),
-        title: Text(title.isEmpty ? 'VedicVivah member' : title, style: const TextStyle(color: AppPalette.darkMaroon, fontWeight: FontWeight.w600)),
-        subtitle: Text([detail, date].where((e) => e.isNotEmpty).join('\n')),
-        trailing: canAct ? IconButton(
-          onPressed: _working ? null : () => _action(item),
-          icon: Icon(widget.kind == UserToolKind.notifications ? Icons.done : Icons.close, color: AppPalette.maroon),
-        ) : null,
+    final tone = switch (widget.kind) {
+      UserToolKind.notifications => unreadNotif ? AppPalette.maroon : AppPalette.secondary,
+      UserToolKind.shortlist => AppPalette.maroon,
+      UserToolKind.blocked => AppPalette.error,
+      UserToolKind.reports => const Color(0xFFBF6A02),
+    };
+    return Material(color:Colors.transparent,child:InkWell(
+      borderRadius: BorderRadius.circular(16),
+      onTap: widget.kind == UserToolKind.shortlist ? () => _viewShortlistedProfile(item) : unreadNotif ? () => _action(item) : null,
+      child: Container(
+        decoration: BoxDecoration(color: AppPalette.surface, borderRadius: BorderRadius.circular(16), border: Border.all(color: unreadNotif?AppPalette.gold.withValues(alpha:.5):AppPalette.border), boxShadow: [BoxShadow(color: AppPalette.darkMaroon.withValues(alpha: .04), blurRadius: 8, offset: const Offset(0, 3))]),
+        padding: const EdgeInsets.all(12),
+        child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Container(width:42,height:42,decoration:BoxDecoration(shape:BoxShape.circle,color:tone.withValues(alpha:.12)),child:Icon(icon,color:tone,size:19)),
+          const SizedBox(width:12),
+          Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text(title.isEmpty ? 'VedicVivah member' : title, style: const TextStyle(color: AppPalette.darkMaroon, fontWeight: FontWeight.w600)),
+            if(detail.isNotEmpty)Padding(padding:const EdgeInsets.only(top:2),child:Text(detail,style:const TextStyle(color:AppPalette.secondary,fontSize:12))),
+            if(date.isNotEmpty)Padding(padding:const EdgeInsets.only(top:2),child:Text(date,style:const TextStyle(color:AppPalette.secondary,fontSize:10))),
+          ])),
+          if(canAct)Padding(padding:const EdgeInsets.only(left:6),child:Material(
+            color:(widget.kind==UserToolKind.notifications?const Color(0xFF287A55):AppPalette.error).withValues(alpha:.12),
+            shape:const CircleBorder(),
+            child:IconButton(
+              onPressed: _working ? null : () => _action(item),
+              icon: Icon(widget.kind == UserToolKind.notifications ? AppIcons.taskDone : Icons.close_rounded, size:18, color: widget.kind==UserToolKind.notifications?const Color(0xFF287A55):AppPalette.error),
+            ),
+          )),
+        ]),
       ),
-    );
+    ));
   }
+}
+
+class _ToolsSkeleton extends StatelessWidget{
+  const _ToolsSkeleton();
+  @override Widget build(BuildContext context)=>ListView.separated(
+    padding:const EdgeInsets.all(14),itemCount:6,
+    separatorBuilder:(_,__)=>const SizedBox(height:10),
+    itemBuilder:(_,__)=>const AdminShimmer(height:76,borderRadius:16),
+  );
 }

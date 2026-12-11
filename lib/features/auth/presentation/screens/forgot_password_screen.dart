@@ -58,7 +58,10 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
       final result = await widget.repository.forgotPassword(_email.text.trim().toLowerCase());
       _requestId = result.resetRequestId;
       _otp.clear();
-      _info = 'If an active account exists for this email, a 6-digit OTP has been sent.';
+      // Backend sends this OTP via SMS to the registered mobile number, not
+      // email (ForgotPasswordCommandHandler calls emailOutboxRepository.AddSms) —
+      // copy matched to Web's ForgotPasswordPage.tsx and MAUI's ForgotPasswordPage.
+      _info = 'If an active account exists for this email, a 6-digit OTP has been sent to the registered mobile number.';
       _step = _RecoveryStep.otp;
       _startCooldown();
     });
@@ -117,12 +120,12 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           AuthBrandHeader(eyebrow: 'Private account recovery', title: switch (_step) {
             _RecoveryStep.email => 'Recover your\naccount.',
-            _RecoveryStep.otp => 'Verify your\nemail.',
+            _RecoveryStep.otp => 'Verify your\nmobile number.',
             _RecoveryStep.password => 'Choose a new\npassword.',
             _RecoveryStep.success => 'All set.',
           }, subtitle: switch (_step) {
             _RecoveryStep.email => 'Enter the email address linked to your VedicVivah account.',
-            _RecoveryStep.otp => 'Enter the six-digit code sent to your email.',
+            _RecoveryStep.otp => 'Enter the six-digit code sent to your registered mobile number. The code expires in 5 minutes.',
             _RecoveryStep.password => 'Create a new password to secure your account.',
             _RecoveryStep.success => 'Your password has been updated successfully.',
           }),

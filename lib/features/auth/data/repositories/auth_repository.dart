@@ -1,4 +1,7 @@
+import 'dart:async';
+
 import '../../../../core/errors/api_exception.dart';
+import '../../../../core/notifications/push_notification_service.dart';
 import '../../../../core/storage/session_store.dart';
 import '../models/auth_models.dart';
 import '../services/auth_api_service.dart';
@@ -16,6 +19,7 @@ class AuthRepository {
     final session = await _api.login(identifier: identifier, password: password);
     _validateRole(session.role);
     await _sessions.save(session, rememberMe: rememberMe);
+    unawaited(PushNotificationService.instance.registerToken());
     return session;
   }
 
@@ -80,6 +84,7 @@ class AuthRepository {
     try {
       if (session.expiresAtUtc.isAfter(DateTime.now().toUtc().add(const Duration(seconds: 30)))) {
         _validateRole(session.role);
+        unawaited(PushNotificationService.instance.registerToken());
         return session;
       }
       if (session.refreshTokenExpiresAtUtc.isBefore(DateTime.now().toUtc())) {
@@ -89,6 +94,7 @@ class AuthRepository {
       final refreshed = await _api.refresh(session.refreshToken);
       _validateRole(refreshed.role);
       await _sessions.update(refreshed);
+      unawaited(PushNotificationService.instance.registerToken());
       return refreshed;
     } on ApiException catch (error) {
       if (error.statusCode == 0) {
@@ -106,6 +112,7 @@ class AuthRepository {
   Future<void> logout() async {
     final session = _sessions.current;
     if (session != null) {
+      await PushNotificationService.instance.unregisterToken();
       try {
         await _api.logout(session.refreshToken);
       } catch (_) {

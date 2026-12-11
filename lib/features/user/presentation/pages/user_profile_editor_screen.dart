@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
 import '../../../../app/theme/app_theme.dart';
+import '../../../../app/theme/app_icons.dart';
 import '../../../../core/api/api_client.dart';
 import '../../domain/marital_status.dart';
 import '../../../../core/widgets/premium_select_field.dart';
+import '../../../admin/presentation/widgets/admin_motion.dart';
 
 class UserProfileEditorScreen extends StatefulWidget{
   const UserProfileEditorScreen({super.key,required this.apiClient});final ApiClient apiClient;
@@ -28,44 +30,63 @@ class _UserProfileEditorScreenState extends State<UserProfileEditorScreen>{
   String? str(String key)=>val(key).isEmpty?null:val(key);
   int? integer(String key)=>int.tryParse(val(key));
   num? number(String key)=>num.tryParse(val(key));
-  @override Widget build(BuildContext context){if(loading)return const Center(child:CircularProgressIndicator(color:AppPalette.maroon));return RefreshIndicator(onRefresh:load,child:ListView(padding:const EdgeInsets.all(14),children:[
-    const Text('Your biodata',style:TextStyle(fontSize:22,color:AppPalette.darkMaroon)),
-    if(error!=null)Card(child:Padding(padding:const EdgeInsets.all(10),child:Text(error!,style:const TextStyle(color:AppPalette.error)))),
-    if(notice!=null)Card(child:Padding(padding:const EdgeInsets.all(10),child:Text(notice!,style:const TextStyle(color:AppPalette.maroon)))),
-    section('Personal information',[
+  bool _sectionComplete(List<String> keys)=>keys.every((k)=>val(k).isNotEmpty);
+  @override Widget build(BuildContext context){
+    if(loading)return Scaffold(backgroundColor:AppPalette.background,body:_skeleton());
+    return RefreshIndicator(onRefresh:load,child:ListView(padding:const EdgeInsets.all(14),children:[
+    AdminFadeIn(child:Text('Your biodata',style:const TextStyle(fontSize:22,color:AppPalette.darkMaroon))),
+    const SizedBox(height:4),
+    const Text('A complete, accurate biodata helps families and matches understand you better.',style:TextStyle(fontSize:12,color:AppPalette.secondary,fontFamily:'sans-serif')),
+    const SizedBox(height:14),
+    if(error!=null)_banner(error!,AppPalette.error,Icons.error_outline),
+    if(notice!=null)_banner(notice!,AppPalette.maroon,Icons.check_circle_outline),
+    section('Personal information',Icons.badge_outlined,_sectionComplete(['firstName','dateOfBirth','gender']),0,[
       field('First name','firstName'),field('Last name','lastName'),field('Date of birth','dateOfBirth'),field('Gender','gender'),field('Time of birth','timeOfBirth'),
       field('Birth country','birthCountryId',numeric:true),field('Birth state','birthStateId',numeric:true),field('Birth city','birthCityId',numeric:true),
       field('Disability status','disabilityStatus'),if(val('disabilityStatus').toLowerCase()=='true')field('Disability details','disabilityDetails'),
       field('Height feet','heightFeet',numeric:true),field('Height inches','heightInches',numeric:true),field('Weight (kg)','weight',numeric:true),
     ],()=>savePersonal()),
-    section('Religion & community',[
+    section('Religion & community',Icons.diversity_3_outlined,_sectionComplete(['religionId','casteId']),1,[
       field('Religion','religionId'),field('Caste','casteId'),field('Sub-caste','subCasteId'),field('Community','community'),field('Mother tongue','motherTongueId'),
     ],()=>saveCommunity()),
-    section('Education & career',[
+    section('Education & career',Icons.school_outlined,_sectionComplete(['education','profession']),2,[
       field('Education','education'),field('Qualification','qualification'),field('Course','course'),field('Occupation','occupation'),field('Profession','profession'),field('Work type','workType'),
       // Web labels professionId "Occupation" and occupationId "Work Type"
       // (its own data binding, not a Flutter choice) — field keys below are
       // unchanged, only the on-screen labels are swapped to match Web.
       field('Education field','educationFieldId'),field('Qualification','qualificationId'),field('Course','courseId'),field('Work type','occupationId'),field('Occupation','professionId'),field('Yearly income','yearlyIncome',numeric:true),
     ],()=>saveCareer()),
-    section('Family information',[
+    section('Family information',Icons.family_restroom_outlined,_sectionComplete(['fatherName','motherName']),3,[
       field('Father name','fatherName'),field('Mother name','motherName'),field('Brothers','brother'),field('Sisters','sister'),field('Married brothers count','marriedBrotherCount',numeric:true),field('Married sisters count','marriedSisterCount',numeric:true),field('Nanaji name','nanajiName'),field('Mosal surname','mosalSurname'),field('Marital status','maritalStatus'),
     ],()=>saveFamily()),
-    section('Location & residence',[
+    section('Location & residence',Icons.location_on_outlined,_sectionComplete(['countryId','stateId','cityId','pinCode']),4,[
       field('Country','countryId'),field('State','stateId'),field('City','cityId'),field('PIN code','pinCode'),field('Native place','nativePlace'),field('Area / locality','area'),field('Residence type','residenceType'),field('Area (sq ft)','areaInSqFt',numeric:true),field('Room count','roomCount',numeric:true),
     ],()=>saveLocation()),
-    section('About me',[field('About me','aboutMe',lines:4)],()=>saveAbout()),
-    Card(color:AppPalette.surface,child:Padding(padding:const EdgeInsets.all(14),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
-      Text('Review status: ${profile['approvalStatus']??'Unknown'}'),
-      Text('Profile visibility: ${profile['visibilityStatus']??'Unknown'}'),
-      if(profile['rejectionReason']!=null)Text('Review note: ${profile['rejectionReason']}',style:const TextStyle(color:AppPalette.error)),
-      Wrap(spacing:8,children:[
-        OutlinedButton(onPressed:busy?null:()=>run(() async { await widget.apiClient.patch('/user-profile/visibility',body:{'status':'Visible'},authenticated:true); }),child:const Text('Make visible')),
-        OutlinedButton(onPressed:busy?null:()=>run(() async { await widget.apiClient.patch('/user-profile/visibility',body:{'status':'Hidden'},authenticated:true); }),child:const Text('Hide profile')),
+    section('About me',Icons.info_outline,_sectionComplete(['aboutMe']),5,[field('About me','aboutMe',lines:4)],()=>saveAbout()),
+    AdminFadeIn(delay:const Duration(milliseconds:360),child:Container(padding:const EdgeInsets.all(16),decoration:BoxDecoration(color:AppPalette.surface,borderRadius:BorderRadius.circular(16),border:Border.all(color:AppPalette.border),boxShadow:[BoxShadow(color:AppPalette.darkMaroon.withValues(alpha:.04),blurRadius:10,offset:const Offset(0,3))]),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+      Row(children:[const Icon(AppIcons.shield,size:18,color:AppPalette.maroon),const SizedBox(width:8),const Text('Review & visibility',style:TextStyle(fontWeight:FontWeight.w700,color:AppPalette.darkMaroon))]),
+      const SizedBox(height:10),
+      _statusRow('Review status',profile['approvalStatus']?.toString()??'Unknown'),
+      _statusRow('Profile visibility',profile['visibilityStatus']?.toString()??'Unknown'),
+      if(profile['rejectionReason']!=null)Padding(padding:const EdgeInsets.only(top:6),child:Text('Review note: ${profile['rejectionReason']}',style:const TextStyle(color:AppPalette.error,fontSize:12))),
+      const SizedBox(height:10),
+      Wrap(spacing:8,runSpacing:8,children:[
+        OutlinedButton.icon(onPressed:busy?null:()=>run(() async { await widget.apiClient.patch('/user-profile/visibility',body:{'status':'Visible'},authenticated:true); }),icon:const Icon(AppIcons.eye,size:16),label:const Text('Make visible')),
+        OutlinedButton.icon(onPressed:busy?null:()=>run(() async { await widget.apiClient.patch('/user-profile/visibility',body:{'status':'Hidden'},authenticated:true); }),icon:const Icon(AppIcons.eyeOff,size:16),label:const Text('Hide profile')),
       ]),
-      SizedBox(width:double.infinity,child:FilledButton(onPressed:busy?null:()=>run(() async { await widget.apiClient.post('/user-profile/submit-for-review',body:{},authenticated:true); }),child:const Text('Submit profile for review'))),
+      const SizedBox(height:10),
+      SizedBox(width:double.infinity,child:FilledButton.icon(onPressed:busy?null:()=>run(() async { await widget.apiClient.post('/user-profile/submit-for-review',body:{},authenticated:true); }),icon:const Icon(AppIcons.taskDone,size:17),label:const Text('Submit profile for review'))),
     ]))),
   ]));}
+  Widget _skeleton()=>ListView(padding:const EdgeInsets.all(14),children:const [
+    AdminShimmer(height:36,borderRadius:8),SizedBox(height:16),
+    AdminShimmer(height:220,borderRadius:16),SizedBox(height:14),
+    AdminShimmer(height:140,borderRadius:16),SizedBox(height:14),
+    AdminShimmer(height:180,borderRadius:16),SizedBox(height:14),
+    AdminShimmer(height:160,borderRadius:16),
+  ]);
+  Widget _banner(String text,Color color,IconData icon)=>Container(margin:const EdgeInsets.only(bottom:12),padding:const EdgeInsets.all(12),decoration:BoxDecoration(color:color.withValues(alpha:.08),borderRadius:BorderRadius.circular(12),border:Border.all(color:color.withValues(alpha:.25))),child:Row(children:[Icon(icon,color:color,size:19),const SizedBox(width:9),Expanded(child:Text(text,style:TextStyle(color:color,fontSize:12)))]));
+  Widget _statusRow(String label,String value)=>Padding(padding:const EdgeInsets.symmetric(vertical:2),child:Row(children:[Text('$label: ',style:const TextStyle(color:AppPalette.secondary,fontSize:12)),Text(value,style:const TextStyle(color:AppPalette.ink,fontSize:12,fontWeight:FontWeight.w600))]));
   Widget field(String label,String key,{bool numeric=false,int lines=1}) {
     if(key=='dateOfBirth')return Padding(padding:const EdgeInsets.only(bottom:8),child:TextField(controller:fields[key],readOnly:true,decoration:const InputDecoration(labelText:'Date of birth',filled:true,suffixIcon:Icon(Icons.calendar_month)),onTap:()async{
       final now=DateTime.now();final maxDate=DateTime(now.year-18,now.month,now.day);final existing=DateTime.tryParse(val(key));final initial=existing!=null&&existing.isBefore(maxDate)?existing:maxDate;
@@ -145,10 +166,19 @@ class _UserProfileEditorScreenState extends State<UserProfileEditorScreen>{
       await fetchOptions(entry.key,'${entry.value}$value',showLoading:true);
     }
   }
-  Widget section(String title,List<Widget> children,Future<void> Function() save)=>Card(color:AppPalette.surface,elevation:0,shape:RoundedRectangleBorder(borderRadius:BorderRadius.circular(14),side:const BorderSide(color:AppPalette.border)),child:Padding(padding:const EdgeInsets.all(14),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
-    Text(title,style:const TextStyle(fontSize:16,fontWeight:FontWeight.w700,color:AppPalette.darkMaroon)),const SizedBox(height:10),...children,
+  Widget section(String title,IconData icon,bool complete,int index,List<Widget> children,Future<void> Function() save)=>AdminFadeIn(delay:Duration(milliseconds:40*index),child:Container(
+    margin:const EdgeInsets.only(bottom:14),
+    decoration:BoxDecoration(color:AppPalette.surface,borderRadius:BorderRadius.circular(16),border:Border.all(color:AppPalette.border),boxShadow:[BoxShadow(color:AppPalette.darkMaroon.withValues(alpha:.04),blurRadius:10,offset:const Offset(0,3))]),
+    child:Padding(padding:const EdgeInsets.all(14),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+    Row(children:[
+      Container(padding:const EdgeInsets.all(7),decoration:BoxDecoration(shape:BoxShape.circle,gradient:const LinearGradient(colors:[AppPalette.gold,AppPalette.champagne])),child:Icon(icon,size:16,color:AppPalette.darkMaroon)),
+      const SizedBox(width:10),
+      Expanded(child:Text(title,style:const TextStyle(fontSize:16,fontWeight:FontWeight.w700,color:AppPalette.darkMaroon))),
+      Icon(complete?AppIcons.taskDone:Icons.radio_button_unchecked,size:18,color:complete?const Color(0xFF287A55):AppPalette.secondary),
+    ]),
+    const SizedBox(height:12),...children,
     SizedBox(width:double.infinity,child:OutlinedButton(onPressed:busy?null:()=>run(save),child:Text('Save $title'))),
-  ])));
+  ]))));
   Future<void> load()async{setState(() { loading=true; error=null; });try{final r=await widget.apiClient.get('/user-profile',authenticated:true);final d=r['data'];if(d is Map){profile=Map<String,dynamic>.from(d);for(final k in keys){fields[k]!.text=profile[k]?.toString()??'';}if(fields['dateOfBirth']!.text.startsWith('0001-'))fields['dateOfBirth']!.clear();await loadMasterData();}}catch(e){error=e.toString();}finally{if(mounted)setState(()=>loading=false);}}
   Future<void> loadMasterData()async{
     final base=<String,String>{

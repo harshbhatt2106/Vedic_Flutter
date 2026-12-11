@@ -2,9 +2,11 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 import '../../../../app/theme/app_theme.dart';
+import '../../../../app/theme/app_icons.dart';
 import '../../../../core/api/api_client.dart';
 import '../../../../core/storage/session_store.dart';
 import '../../../auth/data/models/auth_models.dart';
+import '../../../admin/presentation/widgets/admin_motion.dart';
 
 class UserAccountPrivacyScreen extends StatefulWidget {
   const UserAccountPrivacyScreen({super.key,required this.apiClient,required this.onSignOut, required this.onOpenMenu});
@@ -186,17 +188,23 @@ class _AccountSettingsTabState extends State<_AccountSettingsTab>{
     }
   }
   Widget field(String label,TextEditingController c,{bool secret=false,ValueChanged<String>? onChanged})=>Padding(padding:const EdgeInsets.only(bottom:10),child:TextField(controller:c,obscureText:secret,onChanged:onChanged,decoration:InputDecoration(labelText:label,filled:true)));
-  Widget panel(Widget c)=>Card(color:AppPalette.surface,elevation:0,shape:RoundedRectangleBorder(borderRadius:BorderRadius.circular(14),side:const BorderSide(color:AppPalette.border)),child:Padding(padding:const EdgeInsets.all(14),child:c));
+  Widget panel(Widget c,{int delay=0})=>AdminFadeIn(delay:Duration(milliseconds:delay),child:Container(margin:const EdgeInsets.only(bottom:14),decoration:BoxDecoration(color:AppPalette.surface,borderRadius:BorderRadius.circular(16),border:Border.all(color:AppPalette.border),boxShadow:[BoxShadow(color:AppPalette.darkMaroon.withValues(alpha:.04),blurRadius:10,offset:const Offset(0,3))]),child:Padding(padding:const EdgeInsets.all(14),child:c)));
+  Widget heading(String text,IconData icon)=>Padding(padding:const EdgeInsets.only(bottom:10),child:Row(children:[
+    Container(padding:const EdgeInsets.all(7),decoration:const BoxDecoration(shape:BoxShape.circle,gradient:LinearGradient(colors:[AppPalette.gold,AppPalette.champagne])),child:Icon(icon,size:16,color:AppPalette.darkMaroon)),
+    const SizedBox(width:10),
+    Text(text,style:const TextStyle(fontWeight:FontWeight.w700,color:AppPalette.darkMaroon,fontSize:15)),
+  ]));
+  Widget _banner(String text,Color color,IconData icon)=>Container(margin:const EdgeInsets.only(bottom:14),padding:const EdgeInsets.all(12),decoration:BoxDecoration(color:color.withValues(alpha:.08),borderRadius:BorderRadius.circular(12),border:Border.all(color:color.withValues(alpha:.25))),child:Row(children:[Icon(icon,color:color,size:19),const SizedBox(width:9),Expanded(child:Text(text,style:TextStyle(color:color,fontSize:12)))]));
   Widget action(String label,VoidCallback fn)=>SizedBox(width:double.infinity,child:FilledButton(onPressed:busy?null:fn,child:Text(label)));
-  @override Widget build(BuildContext context){if(loading)return const Center(child:CircularProgressIndicator());return RefreshIndicator(onRefresh:load,child:ListView(padding:const EdgeInsets.all(15),children:[
-    if(error!=null)panel(Text(error!,style:const TextStyle(color:AppPalette.error))),if(notice!=null)panel(Text(notice!,style:const TextStyle(color:AppPalette.maroon))),
+  @override Widget build(BuildContext context){if(loading)return const _AccountSkeleton();return RefreshIndicator(onRefresh:load,child:ListView(padding:const EdgeInsets.all(15),children:[
+    if(error!=null)_banner(error!,AppPalette.error,Icons.error_outline),if(notice!=null)_banner(notice!,const Color(0xFF287A55),AppIcons.taskDone),
     panel(Column(children:[
-      const Text('Personal details',style:TextStyle(fontWeight:FontWeight.w700,color:AppPalette.maroon)),
+      heading('Personal details',Icons.badge_outlined),
       field('First name',first),field('Last name',last),
       action('Update name',()=>run(()async{if(first.text.trim().isEmpty)throw Exception('First name is required.');await widget.api.put('/account/name',body:{'firstName':first.text.trim(),'lastName':last.text.trim().isEmpty?null:last.text.trim()},authenticated:true);setState(()=>notice='Name updated.');})),
     ])),
-    panel(Column(children:[
-      const Text('Username',style:TextStyle(fontWeight:FontWeight.w700,color:AppPalette.maroon)),
+    panel(delay:30,Column(children:[
+      heading('Username',Icons.alternate_email_rounded),
       field('Username',username,onChanged:(_)=>setState(()=>usernameAvailable=false)),
       action('Check availability',()=>run(()async{
         final value=username.text.trim();
@@ -216,9 +224,8 @@ class _AccountSettingsTabState extends State<_AccountSettingsTab>{
         setState((){username.text=updated;usernameAvailable=false;notice='Username updated.';});
       })),
     ])),
-    panel(Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
-      const Text('Mobile number',style:TextStyle(fontWeight:FontWeight.w700,color:AppPalette.maroon)),
-      const SizedBox(height:4),
+    panel(delay:60,Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+      heading('Mobile number',Icons.phone_iphone_rounded),
       if(mobileStep=='idle')...[
         Text(mobile.isEmpty?'Not added':mobile),
         const SizedBox(height:8),
@@ -244,9 +251,8 @@ class _AccountSettingsTabState extends State<_AccountSettingsTab>{
         Align(alignment:Alignment.centerLeft,child:TextButton(onPressed:mobileResendCooldown>0?null:resendMobileOtp,child:Text(mobileResendCooldown>0?'Resend (${mobileResendCooldown}s)':'Resend code'))),
       ],
     ])),
-    panel(Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
-      const Text('Change email',style:TextStyle(fontWeight:FontWeight.w700,color:AppPalette.maroon)),
-      const SizedBox(height:4),
+    panel(delay:90,Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+      heading('Change email',Icons.mail_outline_rounded),
       Text('Current email: $email'),
       if(pendingEmail.isNotEmpty)Padding(padding:const EdgeInsets.only(top:4),child:Text('Change to $pendingEmail is pending admin approval.',style:const TextStyle(color:AppPalette.gold,fontWeight:FontWeight.w600))),
       const SizedBox(height:8),
@@ -262,21 +268,32 @@ class _AccountSettingsTabState extends State<_AccountSettingsTab>{
         setState((){notice='Your email change request has been submitted for review.';pendingEmail=emailValue;current.clear();});
       })),
     ])),
-    panel(Column(children:[
-      const Text('Change password',style:TextStyle(fontWeight:FontWeight.w700,color:AppPalette.maroon)),
+    panel(delay:120,Column(children:[
+      heading('Change password',Icons.lock_outline_rounded),
       field('Current password',current,secret:true),field('New password',newPassword,secret:true),field('Confirm new password',confirmPassword,secret:true),
       action('Update password',()=>run(()async{if(current.text.isEmpty)throw Exception('Enter your current password.');if(newPassword.text.length<8||newPassword.text.length>128)throw Exception('New password must be 8–128 characters.');if(newPassword.text==current.text)throw Exception('New password must be different from your current password.');if(newPassword.text!=confirmPassword.text)throw Exception('New password and confirmation do not match.');await widget.api.put('/account/password',body:{'currentPassword':current.text,'newPassword':newPassword.text},authenticated:true);setState(() { notice='Password changed.'; current.clear(); newPassword.clear(); confirmPassword.clear(); });})),
     ])),
-    panel(Column(children:[
-      const Text('Profile picture',style:TextStyle(fontWeight:FontWeight.w700,color:AppPalette.maroon)),
+    panel(delay:150,Column(children:[
+      heading('Profile picture',Icons.photo_camera_outlined),
       action('Change profile picture',uploadAccountPhoto),
     ])),
-    panel(Column(children:[
-      const Text('Account security',style:TextStyle(fontWeight:FontWeight.w700,color:AppPalette.maroon)),
-      const SizedBox(height:8),
-      SizedBox(width:double.infinity,child:OutlinedButton(onPressed:busy?null:deleteAccount,style:OutlinedButton.styleFrom(foregroundColor:AppPalette.error),child:const Text('Delete account permanently'))),
+    panel(delay:180,Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+      heading('Account security',Icons.shield_outlined),
+      Container(padding:const EdgeInsets.all(10),decoration:BoxDecoration(color:AppPalette.error.withValues(alpha:.06),borderRadius:BorderRadius.circular(10),border:Border.all(color:AppPalette.error.withValues(alpha:.2))),child:const Text('Deleting your account permanently removes your profile, photos, messages and all activity. This cannot be undone.',style:TextStyle(fontSize:12,color:AppPalette.error))),
+      const SizedBox(height:10),
+      SizedBox(width:double.infinity,child:OutlinedButton.icon(onPressed:busy?null:deleteAccount,style:OutlinedButton.styleFrom(foregroundColor:AppPalette.error,side:const BorderSide(color:AppPalette.error)),icon:const Icon(AppIcons.delete,size:16),label:const Text('Delete account permanently'))),
     ])),
   ]));}
+}
+
+class _AccountSkeleton extends StatelessWidget{
+  const _AccountSkeleton();
+  @override Widget build(BuildContext context)=>ListView(padding:const EdgeInsets.all(15),children:const [
+    AdminShimmer(height:120,borderRadius:16),SizedBox(height:14),
+    AdminShimmer(height:140,borderRadius:16),SizedBox(height:14),
+    AdminShimmer(height:100,borderRadius:16),SizedBox(height:14),
+    AdminShimmer(height:140,borderRadius:16),
+  ]);
 }
 
 class _PrivacyPoliciesTab extends StatefulWidget{const _PrivacyPoliciesTab({required this.api});final ApiClient api;@override State<_PrivacyPoliciesTab> createState()=>_PrivacyPoliciesTabState();}
@@ -288,12 +305,15 @@ class _PrivacyPoliciesTabState extends State<_PrivacyPoliciesTab>{
   void checkBottom(){if(!controller.hasClients)return;final end=controller.position.maxScrollExtent<=1||controller.position.pixels>=controller.position.maxScrollExtent-2;if(end&&!bottom&&mounted)setState(()=>bottom=true);}
   Future<void> load()async{setState(() { loading=true; error=null; bottom=false; confirmed=false; });try{final r=await widget.api.get('/privacy-policy/pending-acceptance',authenticated:true);if(r['success']==false)throw Exception(r['message']??'Unable to load required policies.');final d=r['data'];policies=d is List?d.whereType<Map>().map((x)=>Map<String,dynamic>.from(x)).toList():[];}catch(e){error=e.toString();}finally{if(mounted){setState(()=>loading=false);WidgetsBinding.instance.addPostFrameCallback((_)=>checkBottom());}}}
   Future<void> accept()async{setState(()=>busy=true);try{final accepted=await widget.api.post('/privacy-policy/accept-all',body:{},authenticated:true);if(accepted['success']!=true)throw Exception(accepted['message']??'Policy acceptance failed.');final pending=await widget.api.get('/privacy-policy/pending-acceptance',authenticated:true);if(pending['success']!=true)throw Exception(pending['message']??'Unable to verify policy acceptance.');final d=pending['data'];if(d is List&&d.isNotEmpty)throw Exception('Some required policies are still pending.');if(mounted)setState(()=>policies=[]);}catch(e){if(mounted)setState(()=>error=e.toString());}finally{if(mounted)setState(()=>busy=false);}}
-  @override Widget build(BuildContext context){if(loading)return const Center(child:CircularProgressIndicator());if(error!=null)return Center(child:Column(mainAxisSize:MainAxisSize.min,children:[Text(error!),TextButton(onPressed:load,child:const Text('Retry'))]));if(policies.isEmpty)return const Center(child:Padding(padding:EdgeInsets.all(24),child:Text('You have accepted all current privacy policies and terms.',textAlign:TextAlign.center)));
+  @override Widget build(BuildContext context){
+    if(loading)return ListView(padding:const EdgeInsets.all(15),children:const [AdminShimmer(height:160,borderRadius:16),SizedBox(height:14),AdminShimmer(height:220,borderRadius:16)]);
+    if(error!=null)return Center(child:Column(mainAxisSize:MainAxisSize.min,children:[const Icon(Icons.error_outline,color:AppPalette.error,size:34),const SizedBox(height:8),Text(error!),TextButton(onPressed:load,child:const Text('Retry'))]));
+    if(policies.isEmpty)return Center(child:Padding(padding:const EdgeInsets.all(28),child:Column(mainAxisSize:MainAxisSize.min,children:[const Icon(AppIcons.taskDone,color:Color(0xFF287A55),size:40),const SizedBox(height:10),const Text('You have accepted all current privacy policies and terms.',textAlign:TextAlign.center,style:TextStyle(color:AppPalette.secondary))])));
     return Column(children:[
-      Padding(padding:const EdgeInsets.all(14),child:Text('Read all required policies to the end before accepting.')),
-      Expanded(child:NotificationListener<ScrollNotification>(onNotification:(n){checkBottom();return false;},child:ListView(controller:controller,padding:const EdgeInsets.symmetric(horizontal:14),children:policies.map((p)=>Card(color:AppPalette.surface,child:Padding(padding:const EdgeInsets.all(15),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Text(p['title']?.toString()??'Policy',style:const TextStyle(fontSize:18,fontWeight:FontWeight.w700,color:AppPalette.darkMaroon)),const SizedBox(height:8),Text(p['details']?.toString()??'')])))).toList()))),
-      CheckboxListTile(value:confirmed,onChanged:bottom? (v)=>setState(()=>confirmed=v??false):null,title:const Text('I have read and agree to all required policies.')),
-      Padding(padding:const EdgeInsets.all(14),child:SizedBox(width:double.infinity,child:FilledButton(onPressed:busy||!bottom||!confirmed?null:accept,child:Text(busy?'Submitting...':'Accept all policies')))),
+      AdminFadeIn(child:Padding(padding:const EdgeInsets.fromLTRB(14,14,14,0),child:Row(children:[const Icon(Icons.info_outline,size:16,color:AppPalette.gold),const SizedBox(width:8),const Expanded(child:Text('Read all required policies to the end before accepting.',style:TextStyle(color:AppPalette.secondary,fontSize:12)))]))),
+      Expanded(child:NotificationListener<ScrollNotification>(onNotification:(n){checkBottom();return false;},child:ListView(controller:controller,padding:const EdgeInsets.all(14),children:policies.asMap().entries.map((entry)=>AdminFadeIn(delay:Duration(milliseconds:30*entry.key),child:Container(margin:const EdgeInsets.only(bottom:12),decoration:BoxDecoration(color:AppPalette.surface,borderRadius:BorderRadius.circular(16),border:Border.all(color:AppPalette.border),boxShadow:[BoxShadow(color:AppPalette.darkMaroon.withValues(alpha:.04),blurRadius:8,offset:const Offset(0,3))]),child:Padding(padding:const EdgeInsets.all(15),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Text(entry.value['title']?.toString()??'Policy',style:const TextStyle(fontSize:18,fontWeight:FontWeight.w700,color:AppPalette.darkMaroon)),const SizedBox(height:8),Text(entry.value['details']?.toString()??'')]))))).toList()))),
+      CheckboxListTile(value:confirmed,onChanged:bottom? (v)=>setState(()=>confirmed=v??false):null,title:const Text('I have read and agree to all required policies.'),activeColor:AppPalette.maroon),
+      Padding(padding:const EdgeInsets.all(14),child:SizedBox(width:double.infinity,child:FilledButton.icon(onPressed:busy||!bottom||!confirmed?null:accept,icon:const Icon(AppIcons.taskDone,size:17),label:Text(busy?'Submitting...':'Accept all policies')))),
     ]);
   }
 }

@@ -98,7 +98,7 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
     try {
       await widget.repository.verifyEmail(registrationId: _registrationId!, otp: _otp.text);
       if (!mounted) return;
-      setState(() { _verified = true; _info = 'Your email has been verified and your account is active.'; });
+      setState(() { _verified = true; _info = 'Your mobile number has been verified and your account is active.'; });
       await Future<void>.delayed(const Duration(milliseconds: 900));
       if (!mounted) return;
       Navigator.of(context).pushAndRemoveUntil(MaterialPageRoute(builder: (_) => LoginScreen(repository: widget.repository, apiClient: widget.apiClient)), (_) => false);
@@ -143,7 +143,13 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
         padding: const EdgeInsets.all(26),
         decoration: BoxDecoration(color: AppPalette.surface, borderRadius: BorderRadius.circular(24), border: Border.all(color: AppPalette.border), boxShadow: [BoxShadow(color: AppPalette.darkMaroon.withValues(alpha: .05), blurRadius: 30, offset: const Offset(0, 14))]),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          AuthBrandHeader(eyebrow: _registrationId == null ? 'Your details' : 'Email verification', title: _registrationId == null ? 'A meaningful\nbeginning.' : 'Verify your\nemail address.', subtitle: _registrationId == null ? 'Create your VedicVivah account with the details below.' : 'Enter the six-digit verification code sent to your registered email address.'),
+          // The OTP is an SMS to the registered mobile number, not an email —
+          // confirmed from the backend (ForgotPasswordCommandHandler /
+          // RegisterUserCommandHandler both call emailOutboxRepository.AddSms,
+          // despite the "EmailVerification" purpose name) and matched to
+          // MAUI's RegistrationPage ("sent a 6-digit verification code via
+          // SMS to your registered mobile number") and Web's copy.
+          AuthBrandHeader(eyebrow: _registrationId == null ? 'Your details' : 'Mobile verification', title: _registrationId == null ? 'A meaningful\nbeginning.' : 'Verify your\nmobile number.', subtitle: _registrationId == null ? 'Create your VedicVivah account with the details below.' : 'Enter the six-digit verification code sent via SMS to your registered mobile number.'),
           const SizedBox(height: 24),
           _StepIndicator(verified: _verified, otpStep: _registrationId != null),
           const SizedBox(height: 22),

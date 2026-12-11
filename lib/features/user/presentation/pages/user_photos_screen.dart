@@ -2,7 +2,9 @@ import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 import '../../../../app/theme/app_theme.dart';
+import '../../../../app/theme/app_icons.dart';
 import '../../../../core/api/api_client.dart';
+import '../../../admin/presentation/widgets/admin_motion.dart';
 
 class UserPhotosScreen extends StatefulWidget{
   const UserPhotosScreen({super.key,required this.apiClient});
@@ -41,6 +43,17 @@ class _UserPhotosScreenState extends State<UserPhotosScreen>{
   }
   Future<void> action(String id,bool primary)async{
     if(!mounted)return;
+    if(!primary){
+      final confirmed=await showDialog<bool>(context:context,builder:(ctx)=>AlertDialog(
+        title:const Text('Delete this photo?'),
+        content:const Text('This cannot be undone.'),
+        actions:[
+          TextButton(onPressed:()=>Navigator.pop(ctx,false),child:const Text('Cancel')),
+          FilledButton(style:FilledButton.styleFrom(backgroundColor:AppPalette.error),onPressed:()=>Navigator.pop(ctx,true),child:const Text('Delete')),
+        ],
+      ));
+      if(confirmed!=true)return;
+    }
     setState(()=>busy=true);
     try{
       if(primary){
@@ -56,23 +69,81 @@ class _UserPhotosScreenState extends State<UserPhotosScreen>{
       if(mounted)setState(()=>busy=false);
     }
   }
-  @override Widget build(BuildContext context){if(loading)return const Center(child:CircularProgressIndicator(color:AppPalette.maroon));return RefreshIndicator(color:AppPalette.maroon,onRefresh:load,child:ListView(padding:const EdgeInsets.all(16),children:[
-    const Text('Profile photo gallery',style:TextStyle(fontSize:22,color:AppPalette.darkMaroon)),
-    const SizedBox(height:8),
-    if(error!=null)Text(error!,style:const TextStyle(color:AppPalette.error)),
-    if(notice!=null)Text(notice!,style:const TextStyle(color:AppPalette.maroon)),
-    Align(alignment:Alignment.centerRight,child:FilledButton.icon(onPressed:busy?null:upload,icon:const Icon(Icons.add_a_photo),label:const Text('Upload photo'))),
-    const Text('Your profile photos and primary photo are managed here.',style:TextStyle(color:AppPalette.secondary)),
+  @override Widget build(BuildContext context){
+    if(loading)return const _PhotosSkeleton();
+    final remaining=6-photos.length;
+    return RefreshIndicator(color:AppPalette.maroon,onRefresh:load,child:ListView(padding:const EdgeInsets.all(16),children:[
+    AdminFadeIn(child:Row(children:[
+      const Expanded(child:Text('Profile photo gallery',style:TextStyle(fontSize:22,color:AppPalette.darkMaroon))),
+      Container(padding:const EdgeInsets.symmetric(horizontal:10,vertical:5),decoration:BoxDecoration(color:AppPalette.champagne.withValues(alpha:.5),borderRadius:BorderRadius.circular(20)),child:Text('${photos.length} / 6',style:const TextStyle(color:AppPalette.darkMaroon,fontSize:12,fontWeight:FontWeight.w700))),
+    ])),
+    const SizedBox(height:4),
+    const Text('Your first photo is shown as the primary photo to other members.',style:TextStyle(color:AppPalette.secondary,fontSize:12,fontFamily:'sans-serif')),
     const SizedBox(height:12),
-    if(photos.isEmpty)const Card(color:AppPalette.surface,child:Padding(padding:EdgeInsets.all(20),child:Text('No profile photos uploaded yet.'))),
-    ...photos.map((p){final id=p['id']?.toString()??'';final primary=p['isPrimary']==true;final bytes=cache[id];return Card(color:AppPalette.surface,elevation:0,shape:RoundedRectangleBorder(borderRadius:BorderRadius.circular(14),side:const BorderSide(color:AppPalette.border)),child:Padding(padding:const EdgeInsets.all(12),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
-      if(bytes!=null)ClipRRect(borderRadius:BorderRadius.circular(10),child:Image.memory(bytes,width:double.infinity,height:220,fit:BoxFit.cover))
-      else Container(height:150,width:double.infinity,decoration:BoxDecoration(color:AppPalette.champagne,borderRadius:BorderRadius.circular(10)),child:const Icon(Icons.image_not_supported_outlined,size:42,color:AppPalette.maroon)),
-      const SizedBox(height:8),Row(children:[Expanded(child:Text(primary?'Primary photo':'Profile photo',style:const TextStyle(fontWeight:FontWeight.w700,color:AppPalette.darkMaroon))),if(primary)const Chip(label:Text('Primary'))]),
-      Text('Visibility: '+(p['visibility']??'Default').toString()+' · '+((p['fileSize']??0).toString())+' bytes',style:const TextStyle(fontSize:11,color:AppPalette.secondary)),
-      Row(children:[if(!primary)Expanded(child:OutlinedButton(onPressed:busy||id.isEmpty?null:()=>action(id,true),child:const Text('Set as primary'))),if(!primary)const SizedBox(width:8),Expanded(child:TextButton(onPressed:busy||id.isEmpty?null:()=>action(id,false),child:const Text('Delete photo')))]),
-    ])));}),
-    const SizedBox(height:8),
-    
+    if(error!=null)_banner(error!,AppPalette.error,Icons.error_outline),
+    if(notice!=null)_banner(notice!,const Color(0xFF287A55),AppIcons.taskDone),
+    if(photos.isEmpty)AdminFadeIn(delay:const Duration(milliseconds:60),child:_emptyState())
+    else AdminFadeIn(delay:const Duration(milliseconds:60),child:GridView.builder(
+      shrinkWrap:true,physics:const NeverScrollableScrollPhysics(),
+      gridDelegate:const SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount:2,mainAxisSpacing:12,crossAxisSpacing:12,childAspectRatio:.78),
+      itemCount:photos.length+(remaining>0?1:0),
+      itemBuilder:(context,i){
+        if(i==photos.length)return _addTile();
+        final p=photos[i];final id=p['id']?.toString()??'';final primary=p['isPrimary']==true;final bytes=cache[id];
+        return AdminFadeIn(delay:Duration(milliseconds:30*i),child:_photoTile(p,id,primary,bytes));
+      },
+    )),
+    const SizedBox(height:12),
   ]));}
+  Widget _emptyState()=>Container(padding:const EdgeInsets.all(28),decoration:BoxDecoration(color:AppPalette.surface,borderRadius:BorderRadius.circular(18),border:Border.all(color:AppPalette.border,style:BorderStyle.solid)),child:Column(children:[
+    const Icon(Icons.photo_camera_outlined,size:38,color:AppPalette.gold),
+    const SizedBox(height:10),
+    const Text('No profile photos yet',style:TextStyle(fontWeight:FontWeight.w700,color:AppPalette.darkMaroon)),
+    const SizedBox(height:4),
+    const Text('Add at least one clear photo to help your profile stand out.',textAlign:TextAlign.center,style:TextStyle(color:AppPalette.secondary,fontSize:12)),
+    const SizedBox(height:14),
+    FilledButton.icon(onPressed:busy?null:upload,icon:const Icon(Icons.add_a_photo_rounded,size:17),label:const Text('Upload photo')),
+  ]));
+  Widget _addTile()=>InkWell(onTap:busy?null:upload,borderRadius:BorderRadius.circular(16),child:Container(
+    decoration:BoxDecoration(borderRadius:BorderRadius.circular(16),color:AppPalette.champagne.withValues(alpha:.3),border:Border.all(color:AppPalette.gold.withValues(alpha:.5))),
+    child:Column(mainAxisAlignment:MainAxisAlignment.center,children:[
+      Container(padding:const EdgeInsets.all(10),decoration:const BoxDecoration(shape:BoxShape.circle,gradient:LinearGradient(colors:[AppPalette.gold,AppPalette.champagne])),child:const Icon(Icons.add_rounded,color:AppPalette.darkMaroon)),
+      const SizedBox(height:8),
+      const Text('Add photo',style:TextStyle(color:AppPalette.darkMaroon,fontWeight:FontWeight.w700,fontSize:12)),
+    ]),
+  ));
+  Widget _photoTile(Map<String,dynamic> p,String id,bool primary,Uint8List? bytes)=>Container(
+    clipBehavior:Clip.antiAlias,
+    decoration:BoxDecoration(borderRadius:BorderRadius.circular(16),border:Border.all(color:primary?AppPalette.gold:AppPalette.border,width:primary?2:1),boxShadow:[BoxShadow(color:AppPalette.darkMaroon.withValues(alpha:.06),blurRadius:8,offset:const Offset(0,3))]),
+    child:Stack(fit:StackFit.expand,children:[
+      bytes!=null?Image.memory(bytes,fit:BoxFit.cover)
+        :Container(color:AppPalette.champagne,child:const Center(child:Icon(AppIcons.noImage,size:34,color:AppPalette.maroon))),
+      Positioned.fill(child:DecoratedBox(decoration:BoxDecoration(gradient:LinearGradient(begin:Alignment.topCenter,end:Alignment.bottomCenter,colors:[Colors.transparent,Colors.black.withValues(alpha:.55)],stops:const [0.6,1])))),
+      if(primary)Positioned(left:8,top:8,child:Container(padding:const EdgeInsets.symmetric(horizontal:8,vertical:4),decoration:BoxDecoration(color:AppPalette.gold,borderRadius:BorderRadius.circular(20)),child:const Row(mainAxisSize:MainAxisSize.min,children:[Icon(Icons.star_rounded,size:12,color:AppPalette.darkMaroon),SizedBox(width:3),Text('Primary',style:TextStyle(fontSize:10,fontWeight:FontWeight.w700,color:AppPalette.darkMaroon))]))),
+      Positioned(right:4,top:4,child:Material(color:Colors.black.withValues(alpha:.35),shape:const CircleBorder(),child:IconButton(iconSize:17,color:Colors.white,onPressed:busy||id.isEmpty?null:()=>action(id,false),icon:const Icon(AppIcons.delete))),),
+      if(!primary)Positioned(left:8,right:8,bottom:8,child:SizedBox(width:double.infinity,child:OutlinedButton(
+        style:OutlinedButton.styleFrom(backgroundColor:Colors.white.withValues(alpha:.85),side:const BorderSide(color:AppPalette.gold),padding:const EdgeInsets.symmetric(vertical:6)),
+        onPressed:busy||id.isEmpty?null:()=>action(id,true),
+        child:const Text('Set as primary',style:TextStyle(fontSize:11,color:AppPalette.darkMaroon,fontWeight:FontWeight.w700)),
+      ))),
+    ]),
+  );
+  Widget _banner(String text,Color color,IconData icon)=>Container(margin:const EdgeInsets.only(bottom:12),padding:const EdgeInsets.all(12),decoration:BoxDecoration(color:color.withValues(alpha:.08),borderRadius:BorderRadius.circular(12),border:Border.all(color:color.withValues(alpha:.25))),child:Row(children:[Icon(icon,color:color,size:19),const SizedBox(width:9),Expanded(child:Text(text,style:TextStyle(color:color,fontSize:12)))]));
+}
+
+class _PhotosSkeleton extends StatelessWidget{
+  const _PhotosSkeleton();
+  @override Widget build(BuildContext context)=>ListView(padding:const EdgeInsets.all(16),children: const [
+    AdminShimmer(height:30,width:180,borderRadius:8),SizedBox(height:16),
+    _ShimmerGridRow(),SizedBox(height:12),
+    _ShimmerGridRow(),
+  ]);
+}
+class _ShimmerGridRow extends StatelessWidget{
+  const _ShimmerGridRow();
+  @override Widget build(BuildContext context)=>const Row(children:[
+    Expanded(child:AdminShimmer(height:180,borderRadius:16)),
+    SizedBox(width:12),
+    Expanded(child:AdminShimmer(height:180,borderRadius:16)),
+  ]);
 }

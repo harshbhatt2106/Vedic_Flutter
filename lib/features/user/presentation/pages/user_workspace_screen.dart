@@ -2,8 +2,10 @@ import 'dart:async';
 import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import '../../../../app/theme/app_theme.dart';
+import '../../../../app/theme/app_icons.dart';
 import '../../../../core/api/api_client.dart';
 import '../../../../core/widgets/premium_select_field.dart';
+import '../../../admin/presentation/widgets/admin_motion.dart';
 import 'user_photos_screen.dart';
 import '../../../../core/storage/session_store.dart';
 import 'user_contacts_mentor_screen.dart';
@@ -168,13 +170,15 @@ class _WorkspaceTabState extends State<_WorkspaceTab> {
   Widget field(String label,TextEditingController controller,{int lines=1,TextInputType? keyboard})=>Padding(
     padding:const EdgeInsets.only(bottom:11),
     child:TextField(controller:controller,maxLines:lines,keyboardType:keyboard,decoration:InputDecoration(labelText:label,filled:true)));
-  Widget panel(Widget child)=>Card(color:AppPalette.surface,elevation:0,shape:RoundedRectangleBorder(borderRadius:BorderRadius.circular(14),side:const BorderSide(color:AppPalette.border)),child:Padding(padding:const EdgeInsets.all(14),child:child));
+  Widget panel(Widget child,{int delay=0})=>AdminFadeIn(delay:Duration(milliseconds:delay),child:Container(margin:const EdgeInsets.only(bottom:10),decoration:BoxDecoration(color:AppPalette.surface,borderRadius:BorderRadius.circular(16),border:Border.all(color:AppPalette.border),boxShadow:[BoxShadow(color:AppPalette.darkMaroon.withValues(alpha:.04),blurRadius:8,offset:const Offset(0,3))]),child:Padding(padding:const EdgeInsets.all(14),child:child)));
   Widget button(String label,VoidCallback fn)=>SizedBox(width:double.infinity,child:FilledButton(onPressed:working?null:fn,child:working?const SizedBox(width:18,height:18,child:CircularProgressIndicator(strokeWidth:2)):Text(label)));
-  Widget get alerts=>Column(children:[if(error!=null)panel(Text(error!,style:const TextStyle(color:AppPalette.error))),if(notice!=null)panel(Text(notice!,style:const TextStyle(color:AppPalette.maroon)))]);
+  Widget _banner(String text,Color color,IconData icon)=>Container(margin:const EdgeInsets.only(bottom:10),padding:const EdgeInsets.all(12),decoration:BoxDecoration(color:color.withValues(alpha:.08),borderRadius:BorderRadius.circular(12),border:Border.all(color:color.withValues(alpha:.25))),child:Row(children:[Icon(icon,color:color,size:19),const SizedBox(width:9),Expanded(child:Text(text,style:TextStyle(color:color,fontSize:12)))]));
+  Widget get alerts=>Column(children:[if(error!=null)_banner(error!,AppPalette.error,Icons.error_outline),if(notice!=null)_banner(notice!,const Color(0xFF287A55),AppIcons.taskDone)]);
+  Widget sectionLabel(String text)=>Padding(padding:const EdgeInsets.only(top:4,bottom:6),child:Text(text,style:const TextStyle(fontWeight:FontWeight.w700,color:AppPalette.maroon,fontSize:13)));
   @override Widget build(BuildContext context){
-    if(loading)return const Center(child:CircularProgressIndicator(color:AppPalette.maroon));
+    if(loading)return ListView(padding:const EdgeInsets.all(15),children: const [AdminShimmer(height:28,width:160,borderRadius:8),SizedBox(height:16),AdminShimmer(height:120,borderRadius:16),SizedBox(height:12),AdminShimmer(height:120,borderRadius:16),SizedBox(height:12),AdminShimmer(height:120,borderRadius:16)]);
     return RefreshIndicator(color:AppPalette.maroon,onRefresh:refresh,child:ListView(padding:const EdgeInsets.all(15),children:[
-      Text(title,style:const TextStyle(fontSize:22,color:AppPalette.darkMaroon)),const SizedBox(height:9),alerts,
+      AdminFadeIn(child:Text(title,style:const TextStyle(fontSize:22,color:AppPalette.darkMaroon))),const SizedBox(height:9),alerts,
       if(widget.kind=='discover')...discover(),
       if(widget.kind=='profile')...profile(),
       if(widget.kind=='preferences')...preferences(),
@@ -357,32 +361,42 @@ class _WorkspaceTabState extends State<_WorkspaceTab> {
   }
   List<Widget> discover()=>[
     panel(Row(children:[
-      const Expanded(child:Text('Find profiles that match your preferences.',style:TextStyle(color:AppPalette.secondary))),
-      OutlinedButton.icon(onPressed:working?null:openDiscoverFilters,icon:const Icon(Icons.tune),label:Text(activeDiscoverFilterCount==0?'Filters':'Filters ($activeDiscoverFilterCount)')),
+      const Icon(AppIcons.search,size:18,color:AppPalette.gold),const SizedBox(width:8),
+      const Expanded(child:Text('Find profiles that match your preferences.',style:TextStyle(color:AppPalette.secondary,fontSize:12))),
+      OutlinedButton.icon(onPressed:working?null:openDiscoverFilters,icon:const Icon(Icons.tune,size:16),label:Text(activeDiscoverFilterCount==0?'Filters':'Filters ($activeDiscoverFilterCount)')),
     ])),
-    if(items.isEmpty)panel(const Text('No profiles found. Complete your profile and try again.')),
-    if(totalPages>1)Row(mainAxisAlignment:MainAxisAlignment.spaceBetween,children:[
+    if(items.isEmpty)panel(Column(children:[const Icon(Icons.search_off_rounded,size:36,color:AppPalette.gold),const SizedBox(height:8),const Text('No profiles found. Complete your profile and try again.',textAlign:TextAlign.center)])),
+    if(totalPages>1)Padding(padding:const EdgeInsets.only(bottom:10),child:Row(mainAxisAlignment:MainAxisAlignment.spaceBetween,children:[
       OutlinedButton(onPressed:working||discoverPage<=1?null:(){discoverPage--;load();},child:const Text('Previous')),
       Text('Page $discoverPage of $totalPages',style:const TextStyle(color:AppPalette.secondary)),
       FilledButton(onPressed:working||discoverPage>=totalPages?null:(){discoverPage++;load();},child:const Text('Next')),
-    ]),
-    ...items.map((p){
+    ])),
+    ...items.asMap().entries.map((entry){
+       final p=entry.value;
        final id=(p['userId']??p['id']??'').toString();
        final name=(''+(p['firstName']??'').toString()+' '+(p['lastName']??'').toString()).trim();
        final details=[p['profession'],p['education'],p['cityName'],p['religionName'],p['casteName']].where((x)=>x!=null&&x.toString().isNotEmpty).join(' · ');
        final status=interestStatuses[id]??'';final avatar=discoveryAvatars[id];
-       return Padding(padding:const EdgeInsets.only(bottom:9),child:panel(Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
-         Row(children:[CircleAvatar(radius:25,backgroundColor:AppPalette.champagne,backgroundImage:avatar==null?null:MemoryImage(avatar),child:avatar==null?const Icon(Icons.person,color:AppPalette.maroon):null),const SizedBox(width:10),Expanded(child:Text(name.isEmpty?'VedicVivah member':name,style:const TextStyle(fontWeight:FontWeight.w700,color:AppPalette.darkMaroon,fontSize:16)))]),
-         if(details.isNotEmpty)Text(details,style:const TextStyle(color:AppPalette.secondary,fontSize:12)),
-         if((p['aboutMe']??'').toString().isNotEmpty)Text(p['aboutMe'].toString(),maxLines:2,overflow:TextOverflow.ellipsis),
-         TextButton.icon(onPressed:working||id.isEmpty?null:()=>_viewProfile(id),icon:const Icon(Icons.person_search),label:const Text('View full profile')),
+       final shortlisted=shortlistedIds.contains(id);
+       return AdminFadeIn(delay:Duration(milliseconds:25*entry.key),child:panel(Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
          Row(children:[
-           Expanded(child:TextButton(onPressed:working||id.isEmpty?null:()=>_toggleShortlist(id),child:Text(shortlistedIds.contains(id)?'Remove shortlist':'Shortlist'))),
-           Expanded(child:FilledButton(onPressed:working||id.isEmpty||status=='Pending'||status=='Accepted'?null:()=>_sendInterest(id,name),child:Text(status=='Accepted'?'Connected':status=='Pending'?'Interest sent':'Send interest'))),
+           Container(width:50,height:50,decoration:BoxDecoration(shape:BoxShape.circle,gradient:avatar==null?const LinearGradient(colors:[AppPalette.gold,AppPalette.champagne]):null),clipBehavior:Clip.antiAlias,child:avatar==null?Center(child:Text(name.isEmpty?'V':name[0].toUpperCase(),style:const TextStyle(color:AppPalette.darkMaroon,fontWeight:FontWeight.w700,fontSize:18))):Image.memory(avatar,fit:BoxFit.cover)),
+           const SizedBox(width:10),
+           Expanded(child:Text(name.isEmpty?'VedicVivah member':name,style:const TextStyle(fontWeight:FontWeight.w700,color:AppPalette.darkMaroon,fontSize:16))),
+           if(status.isNotEmpty)Container(padding:const EdgeInsets.symmetric(horizontal:8,vertical:4),decoration:BoxDecoration(color:(status=='Accepted'?const Color(0xFF287A55):AppPalette.gold).withValues(alpha:.12),borderRadius:BorderRadius.circular(20)),child:Text(status,style:TextStyle(fontSize:10,fontWeight:FontWeight.w700,color:status=='Accepted'?const Color(0xFF287A55):AppPalette.gold))),
          ]),
-         Wrap(spacing:8,children:[
-           TextButton(onPressed:working||id.isEmpty?null:()=>_report(id),child:const Text('Report')),
-           TextButton(onPressed:working||id.isEmpty?null:()=>_block(id),child:const Text('Block')),
+         if(details.isNotEmpty)Padding(padding:const EdgeInsets.only(top:6),child:Text(details,style:const TextStyle(color:AppPalette.secondary,fontSize:12))),
+         if((p['aboutMe']??'').toString().isNotEmpty)Padding(padding:const EdgeInsets.only(top:4),child:Text(p['aboutMe'].toString(),maxLines:2,overflow:TextOverflow.ellipsis)),
+         const SizedBox(height:6),
+         TextButton.icon(onPressed:working||id.isEmpty?null:()=>_viewProfile(id),icon:const Icon(Icons.person_search,size:16),label:const Text('View full profile')),
+         Row(children:[
+           Expanded(child:OutlinedButton.icon(onPressed:working||id.isEmpty?null:()=>_toggleShortlist(id),icon:Icon(shortlisted?Icons.favorite_rounded:Icons.favorite_border_rounded,size:15,color:AppPalette.maroon),label:Text(shortlisted?'Remove shortlist':'Shortlist'))),
+           const SizedBox(width:8),
+           Expanded(child:FilledButton.icon(onPressed:working||id.isEmpty||status=='Pending'||status=='Accepted'?null:()=>_sendInterest(id,name),icon:const Icon(Icons.favorite,size:15),label:Text(status=='Accepted'?'Connected':status=='Pending'?'Interest sent':'Send interest'))),
+         ]),
+         Wrap(spacing:4,children:[
+           TextButton.icon(onPressed:working||id.isEmpty?null:()=>_report(id),icon:const Icon(Icons.flag_outlined,size:14,color:AppPalette.secondary),label:const Text('Report',style:TextStyle(color:AppPalette.secondary))),
+           TextButton.icon(onPressed:working||id.isEmpty?null:()=>_block(id),icon:const Icon(Icons.block,size:14,color:AppPalette.error),label:const Text('Block',style:TextStyle(color:AppPalette.error))),
          ]),
        ])));
      }),
@@ -561,15 +575,15 @@ Align(alignment:Alignment.centerLeft,child:Text('Match gender: ${choice.isEmpty?
         onChanged:(x)=>setState(()=>marital=x??''),
       ),
       const SizedBox(height:10),field('Minimum age',a,keyboard:TextInputType.number),field('Maximum age',b,keyboard:TextInputType.number),field('Additional requirements',c,lines:3),
-      const Divider(),const Align(alignment:Alignment.centerLeft,child:Text('Height range',style:TextStyle(fontWeight:FontWeight.w700))),
+      const Divider(),sectionLabel('Height range'),
       prefField('Minimum height (feet)','minHeightFeet'),prefField('Minimum height (inches)','minHeightInches'),prefField('Maximum height (feet)','maxHeightFeet'),prefField('Maximum height (inches)','maxHeightInches'),
-      const Divider(),const Align(alignment:Alignment.centerLeft,child:Text('Community preferences',style:TextStyle(fontWeight:FontWeight.w700))),
+      const Divider(),sectionLabel('Community preferences'),
       prefField('Religion','religionId'),prefField('Caste','casteId'),prefField('Sub-caste','subCasteId'),prefField('Mother tongue','motherTongue'),
-      const Divider(),const Align(alignment:Alignment.centerLeft,child:Text('Education & career preferences',style:TextStyle(fontWeight:FontWeight.w700))),
+      const Divider(),sectionLabel('Education & career preferences'),
       // Web labels professionId "Occupation" and occupationId "Work Type" —
       // field keys below are unchanged, only the on-screen labels match Web.
       prefField('Education Level','educationFieldId'),prefField('Course / Degree','courseId'),prefField('Qualification','qualificationId'),prefField('Work Type','occupationId'),prefField('Occupation','professionId'),prefField('Work type text','workType'),prefField('Minimum yearly income (LPA)','minYearlyIncome'),prefField('Maximum yearly income (LPA)','maxYearlyIncome'),
-      const Divider(),const Align(alignment:Alignment.centerLeft,child:Text('Location preferences',style:TextStyle(fontWeight:FontWeight.w700))),
+      const Divider(),sectionLabel('Location preferences'),
       prefField('Country','countryId'),prefField('State','stateId'),prefField('City','cityId'),
       button('Save preferences',()=>run(()async{
         final lo=int.tryParse(a.text),hi=int.tryParse(b.text);
@@ -611,9 +625,21 @@ Align(alignment:Alignment.centerLeft,child:Text('Match gender: ${choice.isEmpty?
   List<Widget> messages()=>[
     field('Search conversations',a),
     panel(Column(children:[field('Search accepted connections',b),button('Find connections',searchConnections)])),
-    ...connections.map((u)=>panel(ListTile(title:Text('${u['firstName']??''} ${u['lastName']??''}'),subtitle:Text([u['profession'],u['cityName']].where((x)=>x!=null&&x.toString().isNotEmpty).join(' · ')),trailing:TextButton(onPressed:working?null:()=>startChat(u),child:const Text('Message'))))),
-    if(items.where((c)=>(c['otherUserName']??'').toString().toLowerCase().contains(a.text.toLowerCase())).isEmpty)panel(const Text('No conversations found.')),
-    ...items.where((c)=>(c['otherUserName']??'').toString().toLowerCase().contains(a.text.toLowerCase())).map((c)=>panel(ListTile(onTap:()=>openConversation(c),leading:const CircleAvatar(child:Icon(Icons.person)),title:Text(c['otherUserName']?.toString()??'Member'),subtitle:Text(c['lastMessage']?.toString()??''),trailing:Row(mainAxisSize:MainAxisSize.min,children:[if(((c['unreadCount'] as num?)?.toInt()??0)>0)CircleAvatar(radius:11,backgroundColor:AppPalette.maroon,child:Text((c['unreadCount'] as num).toInt().toString(),style:const TextStyle(color:Colors.white,fontSize:10))),PopupMenuButton<String>(onSelected:(v)=>deleteConversation(c['id'].toString()),itemBuilder:(_)=>const [PopupMenuItem(value:'delete',child:Text('Delete conversation'))])])))),
+    ...connections.map((u)=>panel(ListTile(contentPadding:EdgeInsets.zero,leading:const CircleAvatar(backgroundColor:AppPalette.champagne,child:Icon(Icons.person,color:AppPalette.maroon)),title:Text('${u['firstName']??''} ${u['lastName']??''}'),subtitle:Text([u['profession'],u['cityName']].where((x)=>x!=null&&x.toString().isNotEmpty).join(' · ')),trailing:TextButton.icon(onPressed:working?null:()=>startChat(u),icon:const Icon(Icons.chat_bubble_outline_rounded,size:15),label:const Text('Message'))))),
+    if(items.where((c)=>(c['otherUserName']??'').toString().toLowerCase().contains(a.text.toLowerCase())).isEmpty)panel(Column(children:[const Icon(Icons.chat_bubble_outline_rounded,size:34,color:AppPalette.gold),const SizedBox(height:8),const Text('No conversations found.')])),
+    ...items.where((c)=>(c['otherUserName']??'').toString().toLowerCase().contains(a.text.toLowerCase())).toList().asMap().entries.map((entry){
+      final c=entry.value;final unread=((c['unreadCount'] as num?)?.toInt()??0)>0;
+      return AdminFadeIn(delay:Duration(milliseconds:20*entry.key),child:panel(InkWell(onTap:()=>openConversation(c),borderRadius:BorderRadius.circular(12),child:Row(children:[
+        Container(width:44,height:44,decoration:const BoxDecoration(shape:BoxShape.circle,gradient:LinearGradient(colors:[AppPalette.gold,AppPalette.champagne])),child:const Icon(Icons.person,color:AppPalette.darkMaroon)),
+        const SizedBox(width:12),
+        Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+          Text(c['otherUserName']?.toString()??'Member',style: TextStyle(fontWeight:unread?FontWeight.w700:FontWeight.w600,color:AppPalette.darkMaroon)),
+          Text(c['lastMessage']?.toString()??'',maxLines:1,overflow:TextOverflow.ellipsis,style:const TextStyle(color:AppPalette.secondary,fontSize:12)),
+        ])),
+        if(unread)Container(margin:const EdgeInsets.only(left:6),padding:const EdgeInsets.symmetric(horizontal:7,vertical:3),decoration:BoxDecoration(color:AppPalette.maroon,borderRadius:BorderRadius.circular(20)),child:Text((c['unreadCount'] as num).toInt().toString(),style:const TextStyle(color:Colors.white,fontSize:10,fontWeight:FontWeight.w700))),
+        PopupMenuButton<String>(icon:const Icon(Icons.more_vert,size:18,color:AppPalette.secondary),onSelected:(v)=>deleteConversation(c['id'].toString()),itemBuilder:(_)=>const [PopupMenuItem(value:'delete',child:Text('Delete conversation'))]),
+      ]))));
+    }),
   ];
   Future<void> deleteConversation(String id)async{
     final yes=await showDialog<bool>(context:context,builder:(ctx)=>AlertDialog(title:const Text('Delete conversation?'),content:const Text('This removes the conversation from your inbox.'),actions:[TextButton(onPressed:()=>Navigator.pop(ctx,false),child:const Text('Cancel')),FilledButton(onPressed:()=>Navigator.pop(ctx,true),child:const Text('Delete'))]));
@@ -629,27 +655,56 @@ Align(alignment:Alignment.centerLeft,child:Text('Match gender: ${choice.isEmpty?
       field('Describe your question or issue',a,lines:4),
       button('Send query',()=>run(()async{if(a.text.trim().isEmpty)throw Exception('Please enter your query.');await widget.api.post('/support/tickets',body:{'message':a.text.trim()},authenticated:true);a.clear();setState(()=>notice='Your query has been sent.');await load();})),
     ])),
-    const Text('My queries',style:TextStyle(fontSize:17,fontWeight:FontWeight.w700,color:AppPalette.darkMaroon)),
-    if(items.isEmpty)panel(const Text('No queries yet.')),
-    ...items.map((t)=>panel(Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Text(t['status']?.toString()??'Open',style:const TextStyle(color:AppPalette.gold,fontWeight:FontWeight.w700)),Text(t['message']?.toString()??''),if(t['adminReply']!=null)Text('Admin reply: '+t['adminReply'].toString())]))),
+    sectionLabel('My queries'),
+    if(items.isEmpty)panel(Column(children:[const Icon(Icons.support_agent_outlined,size:34,color:AppPalette.gold),const SizedBox(height:8),const Text('No queries yet.')])),
+    ...items.asMap().entries.map((entry){
+      final t=entry.value;final open=(t['status']?.toString()??'Open')!='Closed'&&(t['status']?.toString()??'')!='Resolved';
+      final statusColor=open?AppPalette.gold:const Color(0xFF287A55);
+      return AdminFadeIn(delay:Duration(milliseconds:25*entry.key),child:panel(Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+        Row(children:[
+          Icon(open?Icons.hourglass_top_rounded:AppIcons.taskDone,size:15,color:statusColor),const SizedBox(width:6),
+          Text(t['status']?.toString()??'Open',style:TextStyle(color:statusColor,fontWeight:FontWeight.w700,fontSize:12)),
+        ]),
+        const SizedBox(height:6),
+        Text(t['message']?.toString()??''),
+        if(t['adminReply']!=null)Container(margin:const EdgeInsets.only(top:8),padding:const EdgeInsets.all(10),decoration:BoxDecoration(color:AppPalette.champagne.withValues(alpha:.3),borderRadius:BorderRadius.circular(10)),child:Text('Admin reply: '+t['adminReply'].toString(),style:const TextStyle(fontSize:12))),
+      ])));
+    }),
   ];
   String _dateLabel(dynamic raw){final date=DateTime.tryParse(raw?.toString()??'');if(date==null)return 'Not available';return '${date.day.toString().padLeft(2,'0')}/${date.month.toString().padLeft(2,'0')}/${date.year}';}
   List<Widget> plans()=>[
-    panel(Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
-      Text(data.isEmpty?'No current subscription.':'Current plan: ${data['planName']??'Free'} · ${data['isExpired']==true?'Expired':'Active'}',style:const TextStyle(fontWeight:FontWeight.w700,color:AppPalette.darkMaroon)),
-      if(data['expiresAtUtc']!=null)Text('Expires: ${_dateLabel(data['expiresAtUtc'])}'),
-      if(data['expiresAtUtc']!=null&&data['isExpired']!=true)Text('${DateTime.tryParse(data['expiresAtUtc'].toString())?.difference(DateTime.now()).inDays.clamp(0,9999)??0} days remaining'),
+    panel(Row(children:[
+      Container(padding:const EdgeInsets.all(9),decoration:const BoxDecoration(shape:BoxShape.circle,gradient:LinearGradient(colors:[AppPalette.gold,AppPalette.champagne])),child:const Icon(Icons.workspace_premium_outlined,size:18,color:AppPalette.darkMaroon)),
+      const SizedBox(width:12),
+      Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+        Text(data.isEmpty?'No current subscription.':'Current plan: ${data['planName']??'Free'} · ${data['isExpired']==true?'Expired':'Active'}',style:const TextStyle(fontWeight:FontWeight.w700,color:AppPalette.darkMaroon)),
+        if(data['expiresAtUtc']!=null)Text('Expires: ${_dateLabel(data['expiresAtUtc'])}',style:const TextStyle(fontSize:12,color:AppPalette.secondary)),
+        if(data['expiresAtUtc']!=null&&data['isExpired']!=true)Text('${DateTime.tryParse(data['expiresAtUtc'].toString())?.difference(DateTime.now()).inDays.clamp(0,9999)??0} days remaining',style:const TextStyle(fontSize:12,color:AppPalette.secondary)),
+      ])),
     ])),
     if(items.isEmpty)panel(const Text('No active plans are currently available.')),
-    ...items.map((p)=>panel(Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
-      Text(p['name']?.toString()??'Plan',style:const TextStyle(fontSize:18,fontWeight:FontWeight.w700,color:AppPalette.darkMaroon)),
-      Text('₹'+(p['price']??'').toString()+' / '+(p['durationMonths']??'').toString()+' months',style:const TextStyle(color:AppPalette.gold,fontWeight:FontWeight.w700)),
-      Text(p['shortDescription']?.toString()??''),
-      if((p['description']??'').toString().trim().isNotEmpty)Text(p['description'].toString()),
-      if(p['features'] is List)...(p['features'] as List).map((f)=>Text('• '+f.toString())),
-      const SizedBox(height:10),
-      button('Choose this plan',()=>_purchasePlan(p)),
-    ]))),
+    ...items.asMap().entries.map((entry){
+      final p=entry.value;
+      final isCurrent=(data['planName']?.toString()??'')==(p['name']?.toString()??'')&&data['isExpired']!=true&&(data['planName']??'').toString().isNotEmpty;
+      return AdminFadeIn(delay:Duration(milliseconds:30*entry.key),child:Container(
+        margin:const EdgeInsets.only(bottom:10),
+        decoration:BoxDecoration(color:AppPalette.surface,borderRadius:BorderRadius.circular(18),border:Border.all(color:isCurrent?AppPalette.gold:AppPalette.border,width:isCurrent?2:1),boxShadow:[BoxShadow(color:AppPalette.darkMaroon.withValues(alpha:.05),blurRadius:10,offset:const Offset(0,4))]),
+        child:Padding(padding:const EdgeInsets.all(16),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+          Row(children:[
+            Expanded(child:Text(p['name']?.toString()??'Plan',style:const TextStyle(fontSize:18,fontWeight:FontWeight.w700,color:AppPalette.darkMaroon))),
+            if(isCurrent)Container(padding:const EdgeInsets.symmetric(horizontal:9,vertical:4),decoration:BoxDecoration(color:AppPalette.gold.withValues(alpha:.15),borderRadius:BorderRadius.circular(20)),child:const Text('Current plan',style:TextStyle(fontSize:10,fontWeight:FontWeight.w700,color:AppPalette.darkMaroon))),
+          ]),
+          const SizedBox(height:4),
+          Text('₹'+(p['price']??'').toString()+' / '+(p['durationMonths']??'').toString()+' months',style:const TextStyle(color:AppPalette.gold,fontWeight:FontWeight.w700,fontSize:15)),
+          const SizedBox(height:6),
+          if((p['shortDescription']??'').toString().isNotEmpty)Text(p['shortDescription'].toString(),style:const TextStyle(color:AppPalette.secondary,fontSize:12)),
+          if((p['description']??'').toString().trim().isNotEmpty)Padding(padding:const EdgeInsets.only(top:4),child:Text(p['description'].toString())),
+          if(p['features'] is List)Padding(padding:const EdgeInsets.only(top:8),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:(p['features'] as List).map((f)=>Padding(padding:const EdgeInsets.symmetric(vertical:2),child:Row(crossAxisAlignment:CrossAxisAlignment.start,children:[const Icon(AppIcons.taskDone,size:14,color:Color(0xFF287A55)),const SizedBox(width:6),Expanded(child:Text(f.toString(),style:const TextStyle(fontSize:12.5)))]))).toList())),
+          const SizedBox(height:12),
+          button(isCurrent?'Renew this plan':'Choose this plan',()=>_purchasePlan(p)),
+        ])),
+      ));
+    }),
   ];
   Future<void> _purchasePlan(Map<String,dynamic> plan) async {
     final planId=(plan['id']??'').toString();

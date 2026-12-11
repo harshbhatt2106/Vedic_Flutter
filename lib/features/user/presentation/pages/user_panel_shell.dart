@@ -1,8 +1,11 @@
 import 'package:flutter/material.dart';
 import '../../../../app/theme/app_theme.dart';
+import '../../../../app/theme/app_icons.dart';
 import '../../../../core/api/api_client.dart';
 import '../../../../core/storage/session_store.dart';
 import '../../../auth/data/models/auth_models.dart';
+import '../../../../core/notifications/push_notification_router.dart';
+import '../../../admin/presentation/widgets/admin_motion.dart';
 import 'dashboard/user_dashboard_screen.dart';
 import 'user_tools_screen.dart';
 import 'user_interests_screen.dart';
@@ -24,6 +27,19 @@ class _UserPanelShellState extends State<UserPanelShell> {
   int _index = 0;
   int _workspaceInitialTab = 0;
   void _navigateFromDashboard(int target){setState((){if(target>=10){_workspaceInitialTab=target-10;_index=6;}else{_index=target;}});}
+  // Mirrors MAUI's FirebaseNotificationService.NavigateForType: routes a
+  // tapped push notification to the matching screen inside this shell.
+  void _handlePendingNotificationTap(){
+    final tap=PushNotificationRouter.pending.value;
+    if(tap==null||!mounted)return;
+    PushNotificationRouter.pending.value=null;
+    final target=switch(tap.type?.toLowerCase()){
+      'newmessage'=>14,
+      'profileapproved'||'profilerejected'=>11,
+      _=>1,
+    };
+    _navigateFromDashboard(target);
+  }
   void _openSidebar() {
     _scaffoldKey.currentState?.openDrawer();
   }
@@ -51,19 +67,37 @@ class _UserPanelShellState extends State<UserPanelShell> {
     required String title,
     required bool selected,
     required VoidCallback onTap,
-  }) => ListTile(
-    leading: Icon(icon, color: selected ? AppPalette.maroon : AppPalette.secondary),
-    title: Text(title, style: TextStyle(
-      color: selected ? AppPalette.darkMaroon : AppPalette.ink,
-      fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
-      fontSize: 14,
+  }) => Padding(
+    padding: const EdgeInsets.symmetric(vertical: 2),
+    child: ListTile(
+      leading: Container(
+        width: 34, height: 34,
+        decoration: BoxDecoration(
+          shape: BoxShape.circle,
+          gradient: selected ? const LinearGradient(colors: [AppPalette.gold, AppPalette.champagne]) : null,
+          color: selected ? null : AppPalette.champagne.withValues(alpha: .35),
+        ),
+        child: Icon(icon, size: 17, color: selected ? AppPalette.darkMaroon : AppPalette.secondary),
+      ),
+      title: Text(title, style: TextStyle(
+        color: selected ? AppPalette.darkMaroon : AppPalette.ink,
+        fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+        fontSize: 14,
+      )),
+      selected: selected,
+      selectedColor: AppPalette.maroon,
+      selectedTileColor: AppPalette.champagne.withValues(alpha: .4),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+      contentPadding: const EdgeInsets.symmetric(horizontal: 14),
+      onTap: onTap,
+    ),
+  );
+  Widget _sectionLabel(String text) => Padding(
+    padding: const EdgeInsets.fromLTRB(16, 18, 12, 7),
+    child: Text(text, style: const TextStyle(
+      color: AppPalette.secondary, fontSize: 10,
+      fontWeight: FontWeight.w700, letterSpacing: 1.3,
     )),
-    selected: selected,
-    selectedColor: AppPalette.maroon,
-    selectedTileColor: AppPalette.champagne.withValues(alpha: .55),
-    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-    contentPadding: const EdgeInsets.symmetric(horizontal: 18),
-    onTap: onTap,
   );
   Widget _buildSidebar() => Drawer(
     backgroundColor: AppPalette.background,
@@ -78,17 +112,24 @@ class _UserPanelShellState extends State<UserPanelShell> {
             end: Alignment.bottomRight,
           ),
         ),
-        child: const Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Icon(Icons.favorite_rounded, color: AppPalette.gold, size: 25),
-          SizedBox(height: 10),
-          Text('VedicVivah', style: TextStyle(
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          const Icon(Icons.favorite_rounded, color: AppPalette.gold, size: 25),
+          const SizedBox(height: 10),
+          const Text('VedicVivah', style: TextStyle(
             color: Colors.white, fontSize: 23, fontWeight: FontWeight.w700,
           )),
-          SizedBox(height: 3),
-          Text('YOUR PERSONAL SPACE', style: TextStyle(
+          const SizedBox(height: 3),
+          const Text('YOUR PERSONAL SPACE', style: TextStyle(
             color: AppPalette.champagne, fontSize: 10,
             letterSpacing: 1.5, fontWeight: FontWeight.w600,
           )),
+          const SizedBox(height: 16),
+          Row(children: [
+            Container(width: 38, height: 38, decoration: BoxDecoration(shape: BoxShape.circle, color: Colors.white.withValues(alpha: .12), border: Border.all(color: AppPalette.gold.withValues(alpha: .6))),
+              child: Center(child: Text(widget.session.userName.isNotEmpty ? widget.session.userName[0].toUpperCase() : 'V', style: const TextStyle(color: AppPalette.gold, fontWeight: FontWeight.w700, fontSize: 15)))),
+            const SizedBox(width: 10),
+            Expanded(child: Text(widget.session.userName.isEmpty ? 'VedicVivah member' : widget.session.userName, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w600, fontSize: 13))),
+          ]),
         ]),
       ),
       Expanded(child: ListView(padding: const EdgeInsets.fromLTRB(10, 12, 10, 16), children: [
@@ -98,13 +139,7 @@ class _UserPanelShellState extends State<UserPanelShell> {
         _drawerItem(icon: Icons.block_outlined, title: 'Blocked Users', selected: _index == 3, onTap: () => _selectPanel(3)),
         _drawerItem(icon: Icons.flag_outlined, title: 'My Reports', selected: _index == 4, onTap: () => _selectPanel(4)),
         _drawerItem(icon: Icons.favorite_outline_rounded, title: 'Interests', selected: _index == 5, onTap: () => _selectPanel(5)),
-        const Padding(
-          padding: EdgeInsets.fromLTRB(16, 18, 12, 7),
-          child: Text('MY WORKSPACE', style: TextStyle(
-            color: AppPalette.secondary, fontSize: 10,
-            fontWeight: FontWeight.w700, letterSpacing: 1.3,
-          )),
-        ),
+        _sectionLabel('MY WORKSPACE'),
         _drawerItem(icon: Icons.search_rounded, title: 'Find Matches', selected: _index == 6 && _workspaceInitialTab == 0, onTap: () => _selectPanel(6, workspaceTab: 0)),
         _drawerItem(icon: Icons.person_outline_rounded, title: 'My Profile / Biodata', selected: _index == 6 && _workspaceInitialTab == 1, onTap: () => _selectPanel(6, workspaceTab: 1)),
         _drawerItem(icon: Icons.photo_library_outlined, title: 'Photos', selected: _index == 6 && _workspaceInitialTab == 2, onTap: () => _selectPanel(6, workspaceTab: 2)),
@@ -116,6 +151,8 @@ class _UserPanelShellState extends State<UserPanelShell> {
         _drawerItem(icon: Icons.support_agent_rounded, title: 'Mentor', selected: _index == 6 && _workspaceInitialTab == 8, onTap: () => _selectPanel(6, workspaceTab: 8)),
         const Divider(height: 24, color: AppPalette.border),
         _drawerItem(icon: Icons.privacy_tip_outlined, title: 'Account & Privacy', selected: _index == 7, onTap: () => _selectPanel(7)),
+        const Divider(height: 24, color: AppPalette.border),
+        _drawerItem(icon: AppIcons.signOut, title: 'Sign out', selected: false, onTap: () { Navigator.of(context).pop(); widget.onSignOut(); }),
       ])),
     ])),
   );
@@ -124,7 +161,8 @@ class _UserPanelShellState extends State<UserPanelShell> {
   bool _subscriptionExpired = false;
   bool _approvalRestricted = false;
   List<Map<String,dynamic>> _pendingPolicies = [];
-  @override void initState(){super.initState();_checkPendingPolicies();}
+  @override void initState(){super.initState();_checkPendingPolicies();PushNotificationRouter.pending.addListener(_handlePendingNotificationTap);WidgetsBinding.instance.addPostFrameCallback((_)=>_handlePendingNotificationTap());}
+  @override void dispose(){PushNotificationRouter.pending.removeListener(_handlePendingNotificationTap);super.dispose();}
   Future<void> _checkPendingPolicies() async {
     if(mounted)setState(() { _policyLoading=true; _policyError=null; });
     try {
@@ -173,32 +211,26 @@ class _UserPanelShellState extends State<UserPanelShell> {
       drawer: _buildSidebar(),
       backgroundColor: AppPalette.background,
       body: Stack(children:[
-        if(_policyError!=null)Positioned.fill(child:Scaffold(backgroundColor:AppPalette.background,body:Center(child:Padding(padding:const EdgeInsets.all(24),child:Column(mainAxisSize:MainAxisSize.min,children:[const Icon(Icons.shield_outlined,size:42,color:AppPalette.maroon),const SizedBox(height:12),const Text('Unable to verify required privacy policies.',textAlign:TextAlign.center,style:TextStyle(fontWeight:FontWeight.w700)),const SizedBox(height:8),Text(_policyError!,textAlign:TextAlign.center),const SizedBox(height:12),FilledButton(onPressed:_checkPendingPolicies,child:const Text('Retry'))]))))),
+        if(_policyError!=null)Positioned.fill(child:Scaffold(backgroundColor:AppPalette.background,body:Center(child:Padding(padding:const EdgeInsets.all(24),child:Column(mainAxisSize:MainAxisSize.min,children:[
+          Container(padding:const EdgeInsets.all(16),decoration:const BoxDecoration(shape:BoxShape.circle,gradient:LinearGradient(colors:[AppPalette.gold,AppPalette.champagne])),child:const Icon(Icons.shield_outlined,size:28,color:AppPalette.darkMaroon)),
+          const SizedBox(height:16),
+          const Text('Unable to verify required privacy policies.',textAlign:TextAlign.center,style:TextStyle(fontWeight:FontWeight.w700,color:AppPalette.darkMaroon)),
+          const SizedBox(height:8),
+          Text(_policyError!,textAlign:TextAlign.center,style:const TextStyle(color:AppPalette.secondary)),
+          const SizedBox(height:14),
+          FilledButton.icon(onPressed:_checkPendingPolicies,icon:const Icon(AppIcons.refresh,size:16),label:const Text('Retry')),
+        ]))))),
         if(_policyError==null)IndexedStack(index: _index, children: pages),
-        if(_policyError==null&&_policyLoading)const Positioned.fill(child:ColoredBox(color:AppPalette.background,child:Center(child:CircularProgressIndicator(color:AppPalette.maroon)))),
+        if(_policyError==null&&_policyLoading)Positioned.fill(child:ColoredBox(color:AppPalette.background,child:ListView(padding:const EdgeInsets.all(16),children:const [AdminShimmer(height:120,borderRadius:16),SizedBox(height:14),AdminShimmer(height:80,borderRadius:16),SizedBox(height:14),AdminShimmer(height:80,borderRadius:16)]))),
         if(_policyError==null&&!_policyLoading&&_pendingPolicies.isNotEmpty)Positioned.fill(child:_MandatoryPrivacyGate(api:widget.apiClient,policies:_pendingPolicies,onAccepted:(){setState(()=>_pendingPolicies=[]);_loadAccountAccess();})),
       ]),
-      bottomNavigationBar: NavigationBar(
-        selectedIndex: _index,
-        onDestinationSelected: (value) {
-          final allowed = _subscriptionExpired ? const {0,6,7} : _approvalRestricted ? const {0,1,6} : const {0,1,2,3,4,5,6,7};
-          if(!allowed.contains(value)){ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('This section is unavailable until your profile or subscription status is resolved.')));return;}
-          setState(() => _index = value);
-          if(value==6||value==7)_loadAccountAccess();
-        },
-        backgroundColor: AppPalette.surface,
-        indicatorColor: AppPalette.champagne,
-        destinations: const [
-          NavigationDestination(icon: Icon(Icons.home_outlined), selectedIcon: Icon(Icons.home), label: 'Home'),
-          NavigationDestination(icon: Icon(Icons.notifications_none), selectedIcon: Icon(Icons.notifications), label: 'Updates'),
-          NavigationDestination(icon: Icon(Icons.favorite_border), selectedIcon: Icon(Icons.favorite), label: 'Shortlist'),
-          NavigationDestination(icon: Icon(Icons.block_outlined), selectedIcon: Icon(Icons.block), label: 'Blocked'),
-          NavigationDestination(icon: Icon(Icons.flag_outlined), selectedIcon: Icon(Icons.flag), label: 'Reports'),
-          NavigationDestination(icon: Icon(Icons.favorite_outline), selectedIcon: Icon(Icons.favorite), label: 'Interests'),
-          NavigationDestination(icon: Icon(Icons.grid_view_outlined), selectedIcon: Icon(Icons.grid_view), label: 'More'),
-          NavigationDestination(icon: Icon(Icons.manage_accounts_outlined), selectedIcon: Icon(Icons.manage_accounts), label: 'Account'),
-        ],
-      ),
+      // Drawer is the single navigation surface for the User side (matching
+      // AdminShellScreen's drawer-only pattern for a role with this many
+      // destinations). A bottomNavigationBar used to render here too, every
+      // one of its 8 destinations duplicating a drawer item 1:1 — that was
+      // two always-visible nav surfaces for the same set of screens. Every
+      // destination below is still reachable from the drawer, so nothing is
+      // removed, only the duplicate bottom bar.
     );
   }
 }
@@ -224,11 +256,11 @@ class _MandatoryPrivacyGateState extends State<_MandatoryPrivacyGate>{
     backgroundColor:AppPalette.background,
     appBar:AppBar(title:const Text('Review required policies'),automaticallyImplyLeading:false,backgroundColor:AppPalette.background),
     body:SafeArea(child:Column(children:[
-      const Padding(padding:EdgeInsets.all(14),child:Text('Please read all required policies to the end before accepting.')),
-      Expanded(child:NotificationListener<ScrollNotification>(onNotification:(n){checkBottom();return false;},child:ListView(controller:controller,padding:const EdgeInsets.all(14),children:widget.policies.map((p)=>Card(color:AppPalette.surface,child:Padding(padding:const EdgeInsets.all(14),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Text(p['title']?.toString()??'Policy',style:const TextStyle(fontWeight:FontWeight.w700,color:AppPalette.darkMaroon,fontSize:18)),const SizedBox(height:8),Text(p['details']?.toString()??'')])))).toList()))),
-      CheckboxListTile(value:confirmed,onChanged:bottom?(v)=>setState(()=>confirmed=v??false):null,title:const Text('I have read and agree to all required policies.')),
+      Padding(padding:const EdgeInsets.fromLTRB(14,14,14,0),child:Row(children:[const Icon(Icons.info_outline,size:16,color:AppPalette.gold),const SizedBox(width:8),const Expanded(child:Text('Please read all required policies to the end before accepting.',style:TextStyle(color:AppPalette.secondary,fontSize:12)))])),
+      Expanded(child:NotificationListener<ScrollNotification>(onNotification:(n){checkBottom();return false;},child:ListView(controller:controller,padding:const EdgeInsets.all(14),children:widget.policies.asMap().entries.map((entry)=>AdminFadeIn(delay:Duration(milliseconds:30*entry.key),child:Container(margin:const EdgeInsets.only(bottom:12),decoration:BoxDecoration(color:AppPalette.surface,borderRadius:BorderRadius.circular(16),border:Border.all(color:AppPalette.border),boxShadow:[BoxShadow(color:AppPalette.darkMaroon.withValues(alpha:.04),blurRadius:8,offset:const Offset(0,3))]),child:Padding(padding:const EdgeInsets.all(14),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Text(entry.value['title']?.toString()??'Policy',style:const TextStyle(fontWeight:FontWeight.w700,color:AppPalette.darkMaroon,fontSize:18)),const SizedBox(height:8),Text(entry.value['details']?.toString()??'')]))))).toList()))),
+      CheckboxListTile(value:confirmed,onChanged:bottom?(v)=>setState(()=>confirmed=v??false):null,title:const Text('I have read and agree to all required policies.'),activeColor:AppPalette.maroon),
       if(error!=null)Padding(padding:const EdgeInsets.all(8),child:Text(error!,style:const TextStyle(color:AppPalette.error))),
-      Padding(padding:const EdgeInsets.all(14),child:SizedBox(width:double.infinity,child:FilledButton(onPressed:busy||!bottom||!confirmed?null:accept,child:Text(busy?'Submitting...':'Accept all policies')))),
+      Padding(padding:const EdgeInsets.all(14),child:SizedBox(width:double.infinity,child:FilledButton.icon(onPressed:busy||!bottom||!confirmed?null:accept,icon:const Icon(AppIcons.taskDone,size:17),label:Text(busy?'Submitting...':'Accept all policies')))),
     ])),
   ));
 }

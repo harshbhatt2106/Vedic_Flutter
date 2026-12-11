@@ -6,6 +6,9 @@ plugins {
     id("kotlin-android")
     // The Flutter Gradle Plugin must be applied after the Android and Kotlin Gradle plugins.
     id("dev.flutter.flutter-gradle-plugin")
+    // Reads android/app/google-services.json to configure Firebase Cloud
+    // Messaging (push notifications) for this app.
+    id("com.google.gms.google-services")
 }
 
 // Release signing comes from android/key.properties, which is gitignored
@@ -67,4 +70,11 @@ kotlin {
 
 flutter {
     source = "../.."
+}
+
+dependencies {
+    // Provides the "Theme.SplashScreen" style + "postSplashScreenTheme" attr
+    // referenced in res/values-v31/styles.xml — these are not platform
+    // resources, they come from this library.
+    implementation("androidx.core:core-splashscreen:1.0.1")
 }
