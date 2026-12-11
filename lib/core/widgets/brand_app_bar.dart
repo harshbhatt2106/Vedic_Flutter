@@ -18,6 +18,7 @@ class BrandAppBar extends AppBar {
           elevation: 0,
           scrolledUnderElevation: 0,
           surfaceTintColor: Colors.transparent,
+          systemOverlayStyle: SystemUiOverlayStyle.light,
           toolbarHeight: toolbarHeight,
           titleSpacing: titleSpacing,
           automaticallyImplyLeading: automaticallyImplyLeading,
