@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 class AppPalette {
   static const background = Color(0xFFF7F1E8);
@@ -27,6 +28,23 @@ class AppTheme {
       useMaterial3: true,
       colorScheme: scheme,
       scaffoldBackgroundColor: AppPalette.background,
+      appBarTheme: const AppBarTheme(
+        backgroundColor: AppPalette.darkMaroon,
+        foregroundColor: AppPalette.surface,
+        elevation: 0,
+        scrolledUnderElevation: 0,
+        systemOverlayStyle: SystemUiOverlayStyle.light,
+        centerTitle: false,
+        toolbarHeight: 64,
+        iconTheme: IconThemeData(color: AppPalette.surface, size: 22),
+        actionsIconTheme: IconThemeData(color: AppPalette.surface, size: 21),
+        titleTextStyle: TextStyle(
+          color: AppPalette.surface,
+          fontSize: 18,
+          fontWeight: FontWeight.w700,
+          letterSpacing: .15,
+        ),
+      ),
       fontFamily: 'serif',
       textTheme: const TextTheme(
         headlineLarge: TextStyle(fontSize: 34, height: 1.12, fontWeight: FontWeight.w500, color: AppPalette.ink),

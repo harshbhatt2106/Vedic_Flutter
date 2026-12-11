@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:typed_data';
 import 'package:flutter/material.dart';
+import '../../../../../core/widgets/brand_app_bar.dart';
 import '../../../../../app/theme/app_icons.dart';
 import '../../../../../app/theme/app_theme.dart';
 import '../../../../../core/api/api_client.dart';
@@ -263,11 +264,9 @@ class _ProfileReviewDetailScreenState extends State<ProfileReviewDetailScreen> {
         ? widget.profile.fullName
         : [_value('firstName', ''), _value('lastName', '')].where((v) => v.isNotEmpty).join(' ');
     return Scaffold(
-      appBar: AppBar(
-        title: Text(widget.title),
-        backgroundColor: AppPalette.surface,
-        foregroundColor: AppPalette.darkMaroon,
-        actions: [IconButton(onPressed: _loading ? null : _load, icon: const Icon(AppIcons.refresh))],
+      appBar: BrandAppBar(
+        title: widget.title,
+        actions: [IconButton(tooltip: 'Refresh profile', onPressed: _loading ? null : _load, icon: const Icon(AppIcons.refresh))],
       ),
       body: _loading
           ? _buildSkeleton()

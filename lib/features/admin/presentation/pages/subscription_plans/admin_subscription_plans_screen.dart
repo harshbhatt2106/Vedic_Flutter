@@ -116,14 +116,14 @@ class _AdminSubscriptionPlansScreenState extends State<AdminSubscriptionPlansScr
         physics: const AlwaysScrollableScrollPhysics(),
         padding: const EdgeInsets.fromLTRB(16, 14, 16, 28),
         children: [
-          Row(children: [
-            Expanded(child: Text('Subscription plans', style: Theme.of(context).textTheme.headlineMedium)),
-            FilledButton.icon(
+          Align(
+            alignment: Alignment.centerRight,
+            child: FilledButton.icon(
               onPressed: () => _openEditSheet(null),
               icon: const Icon(Icons.add, size: 18),
               label: const Text('New plan'),
             ),
-          ]),
+          ),
           const SizedBox(height: 14),
           if (_loading && _plans.isEmpty)
             const Padding(padding: EdgeInsets.all(30), child: Center(child: CircularProgressIndicator(color: AppPalette.maroon))),

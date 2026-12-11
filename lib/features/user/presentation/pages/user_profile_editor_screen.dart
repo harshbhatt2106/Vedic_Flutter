@@ -35,8 +35,6 @@ class _UserProfileEditorScreenState extends State<UserProfileEditorScreen>{
   @override Widget build(BuildContext context){
     if(loading)return Scaffold(backgroundColor:AppPalette.background,body:_skeleton());
     return RefreshIndicator(onRefresh:load,child:ListView(padding:const EdgeInsets.all(14),children:[
-    AdminFadeIn(child:Text('Your biodata',style:const TextStyle(fontSize:22,color:AppPalette.darkMaroon))),
-    const SizedBox(height:4),
     const Text('A complete, accurate biodata helps families and matches understand you better.',style:TextStyle(fontSize:12,color:AppPalette.secondary,fontFamily:'sans-serif')),
     const SizedBox(height:14),
     if(error!=null)_banner(error!,AppPalette.error,Icons.error_outline),

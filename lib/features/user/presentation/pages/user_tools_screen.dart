@@ -1,5 +1,6 @@
 import 'dart:typed_data';
 import 'package:flutter/material.dart';
+import '../../../../core/widgets/brand_app_bar.dart';
 import '../../../../app/theme/app_theme.dart';
 import '../../../../app/theme/app_icons.dart';
 import '../../../../core/api/api_client.dart';
@@ -25,9 +26,9 @@ class _UserToolsScreenState extends State<UserToolsScreen> {
 
   String get _title => switch (widget.kind) {
     UserToolKind.notifications => 'Notifications',
-    UserToolKind.shortlist => 'Your shortlist',
-    UserToolKind.blocked => 'Blocked profiles',
-    UserToolKind.reports => 'My reports',
+    UserToolKind.shortlist => 'Shortlisted Profiles',
+    UserToolKind.blocked => 'Blocked Users',
+    UserToolKind.reports => 'My Reports',
   };
 
   String get _endpoint => switch (widget.kind) {
@@ -170,14 +171,21 @@ class _UserToolsScreenState extends State<UserToolsScreen> {
     final unread = _items.where((e) => e['isRead'] != true).length;
     return Scaffold(
       backgroundColor: AppPalette.background,
-      appBar: AppBar(
-        leading: IconButton(tooltip: 'Open navigation menu', onPressed: widget.onOpenMenu, icon: const Icon(Icons.menu_rounded, color: AppPalette.maroon)),
-        backgroundColor: AppPalette.background,
-        title: Text(_title, style: const TextStyle(color: AppPalette.darkMaroon)),
+      appBar: BrandAppBar(
+        title: _title,
+        leading: IconButton(tooltip: 'Open navigation menu', onPressed: widget.onOpenMenu, icon: const Icon(Icons.menu_rounded)),
         actions: [
           if (widget.kind == UserToolKind.notifications && unread > 0)
-            Padding(padding:const EdgeInsets.only(right:4),child:TextButton.icon(onPressed: _working ? null : _markAllRead, icon: const Icon(AppIcons.taskDone,size:16), label: const Text('Mark all read'))),
-          IconButton(onPressed: _loading || _working ? null : _load, icon: const Icon(AppIcons.refresh, color: AppPalette.maroon)),
+            Padding(
+              padding: const EdgeInsets.only(right: 4),
+              child: TextButton.icon(
+                onPressed: _working ? null : _markAllRead,
+                style: TextButton.styleFrom(foregroundColor: AppPalette.surface),
+                icon: const Icon(AppIcons.taskDone, size: 16),
+                label: const Text('Mark all read'),
+              ),
+            ),
+          IconButton(tooltip: 'Refresh', onPressed: _loading || _working ? null : _load, icon: const Icon(AppIcons.refresh)),
         ],
       ),
       body: _loading

@@ -73,10 +73,7 @@ class _UserPhotosScreenState extends State<UserPhotosScreen>{
     if(loading)return const _PhotosSkeleton();
     final remaining=6-photos.length;
     return RefreshIndicator(color:AppPalette.maroon,onRefresh:load,child:ListView(padding:const EdgeInsets.all(16),children:[
-    AdminFadeIn(child:Row(children:[
-      const Expanded(child:Text('Profile photo gallery',style:TextStyle(fontSize:22,color:AppPalette.darkMaroon))),
-      Container(padding:const EdgeInsets.symmetric(horizontal:10,vertical:5),decoration:BoxDecoration(color:AppPalette.champagne.withValues(alpha:.5),borderRadius:BorderRadius.circular(20)),child:Text('${photos.length} / 6',style:const TextStyle(color:AppPalette.darkMaroon,fontSize:12,fontWeight:FontWeight.w700))),
-    ])),
+    Align(alignment:Alignment.centerRight,child:Container(padding:const EdgeInsets.symmetric(horizontal:10,vertical:5),decoration:BoxDecoration(color:AppPalette.champagne.withValues(alpha:.5),borderRadius:BorderRadius.circular(20)),child:Text('${photos.length} / 6',style:const TextStyle(color:AppPalette.darkMaroon,fontSize:12,fontWeight:FontWeight.w700)))),
     const SizedBox(height:4),
     const Text('Your first photo is shown as the primary photo to other members.',style:TextStyle(color:AppPalette.secondary,fontSize:12,fontFamily:'sans-serif')),
     const SizedBox(height:12),

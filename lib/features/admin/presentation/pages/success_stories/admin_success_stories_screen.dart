@@ -155,10 +155,10 @@ class _AdminSuccessStoriesScreenState extends State<AdminSuccessStoriesScreen> {
         physics: const AlwaysScrollableScrollPhysics(),
         padding: const EdgeInsets.fromLTRB(16, 14, 16, 28),
         children: [
-          Row(children: [
-            Expanded(child: Text('Success stories', style: Theme.of(context).textTheme.headlineMedium)),
-            FilledButton.icon(onPressed: () => _openForm(null), icon: const Icon(Icons.add, size: 18), label: const Text('Add')),
-          ]),
+          Align(
+            alignment: Alignment.centerRight,
+            child: FilledButton.icon(onPressed: () => _openForm(null), icon: const Icon(Icons.add, size: 18), label: const Text('Add')),
+          ),
           const SizedBox(height: 14),
           if (_loading && _stories.isEmpty)
             const Padding(padding: EdgeInsets.all(30), child: Center(child: CircularProgressIndicator(color: AppPalette.maroon))),

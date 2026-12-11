@@ -4,7 +4,6 @@ import '../../../../app/theme/app_theme.dart';
 import '../../../../app/theme/brand_mark.dart';
 import '../../../../core/api/api_client.dart';
 import '../../data/repositories/auth_repository.dart';
-import 'family_registration_screen.dart';
 import 'login_screen.dart';
 
 class LandingScreen extends StatelessWidget {
@@ -25,16 +24,6 @@ class LandingScreen extends StatelessWidget {
     );
   }
 
-  // Matches Web's routing: "/register" is the family-registration selector
-  // (Myself vs a relative), not the individual form directly.
-  void _openRegistration(BuildContext context) {
-    Navigator.of(context).push(
-      MaterialPageRoute(
-        builder: (_) => FamilyRegistrationScreen(repository: repository, apiClient: apiClient),
-      ),
-    );
-  }
-
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -47,7 +36,7 @@ class LandingScreen extends StatelessWidget {
             SliverToBoxAdapter(child: _LandingHeader(onSignIn: () => _openLogin(context))),
             SliverToBoxAdapter(
               child: _HeroSection(
-                onBegin: () => _openRegistration(context),
+                onBegin: () => _openLogin(context),
                 onSignIn: () => _openLogin(context),
               ),
             ),
@@ -56,7 +45,7 @@ class LandingScreen extends StatelessWidget {
             const SliverToBoxAdapter(child: _HowItWorksSection()),
             const SliverToBoxAdapter(child: _FeaturesSection()),
             const SliverToBoxAdapter(child: _PrivacySection()),
-            SliverToBoxAdapter(child: _ClosingSection(onBegin: () => _openRegistration(context))),
+            SliverToBoxAdapter(child: _ClosingSection(onBegin: () => _openLogin(context))),
             SliverToBoxAdapter(child: _LandingFooter(onSignIn: () => _openLogin(context))),
           ],
         ),
@@ -139,7 +128,7 @@ class _HeroSection extends StatelessWidget {
               shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(13)),
             ),
             child: const Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-              Text('BEGIN YOUR JOURNEY', style: TextStyle(fontFamily: 'sans-serif', fontSize: 11, letterSpacing: 1.15, fontWeight: FontWeight.w800)),
+              Text('SIGN IN TO CONTINUE', style: TextStyle(fontFamily: 'sans-serif', fontSize: 11, letterSpacing: 1.15, fontWeight: FontWeight.w800)),
               SizedBox(width: 11),
               Icon(Icons.arrow_forward_rounded, size: 17),
             ]),
@@ -465,7 +454,7 @@ class _ClosingSection extends StatelessWidget {
           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
         ),
         child: const Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-          Text('CREATE YOUR PROFILE', style: TextStyle(fontFamily: 'sans-serif', fontSize: 10, letterSpacing: 1, fontWeight: FontWeight.w800)),
+          Text('CONTINUE TO SIGN IN', style: TextStyle(fontFamily: 'sans-serif', fontSize: 10, letterSpacing: 1, fontWeight: FontWeight.w800)),
           SizedBox(width: 9),
           Icon(Icons.arrow_forward_rounded, size: 16),
         ]),
