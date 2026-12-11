@@ -25,7 +25,7 @@ class _UserAccountPrivacyScreenState extends State<UserAccountPrivacyScreen> wit
     backgroundColor:AppPalette.background,
     appBar:BrandAppBar(
       title:'Account & Privacy',
-      leading:IconButton(tooltip:'Open navigation menu',onPressed:widget.onOpenMenu,icon:const Icon(Icons.menu_rounded)),
+      leading:IconButton(tooltip:'Open navigation menu',onPressed:widget.onOpenMenu,icon:const Icon(Icons.menu_rounded,color:AppPalette.darkMaroon)),
       bottom:TabBar(controller:tabs,labelColor:AppPalette.surface,unselectedLabelColor:AppPalette.champagne,indicatorColor:AppPalette.gold,tabs:const [Tab(text:'Account settings'),Tab(text:'Privacy policies')]),
     ),
     body:TabBarView(controller:tabs,children:[_AccountSettingsTab(api:widget.apiClient,onSignOut:widget.onSignOut),_PrivacyPoliciesTab(api:widget.apiClient)]),
@@ -317,8 +317,8 @@ class _AccountSettingsTabState extends State<_AccountSettingsTab>{
         Container(width:64,height:64,decoration:BoxDecoration(shape:BoxShape.circle,gradient:photoPreview==null&&primaryPhotoBytes==null?const LinearGradient(colors:[AppPalette.gold,AppPalette.champagne]):null),clipBehavior:Clip.antiAlias,child:photoPreview!=null?Image.memory(photoPreview!,fit:BoxFit.cover):primaryPhotoBytes!=null?Image.memory(primaryPhotoBytes!,fit:BoxFit.cover):const Icon(Icons.person,color:AppPalette.darkMaroon,size:30)),
         const SizedBox(width:14),
         if(photoPreview==null)Expanded(child:Wrap(spacing:8,runSpacing:8,children:[
-          OutlinedButton.icon(onPressed:busy?null:pickAccountPhoto,icon:const Icon(Icons.photo_camera_outlined,size:16),label:const Text('Change profile picture')),
-          if(primaryPhotoId.isNotEmpty)OutlinedButton.icon(onPressed:busy?null:removeAccountPhoto,style:OutlinedButton.styleFrom(foregroundColor:AppPalette.error,side:const BorderSide(color:AppPalette.error)),icon:const Icon(Icons.delete_outline,size:16),label:const Text('Remove')),
+          OutlinedButton.icon(onPressed:busy?null:pickAccountPhoto,icon:const Icon(Icons.photo_camera_outlined,size:16,color:Color(0xFF477F91)),label:const Text('Change profile picture')),
+          if(primaryPhotoId.isNotEmpty)OutlinedButton.icon(onPressed:busy?null:removeAccountPhoto,style:OutlinedButton.styleFrom(foregroundColor:AppPalette.error,side:const BorderSide(color:AppPalette.error)),icon:const Icon(Icons.delete_outline,size:16,color:AppPalette.error),label:const Text('Remove')),
         ])),
       ]),
       if(photoPreview!=null)Padding(padding:const EdgeInsets.only(top:12),child:Row(children:[
@@ -331,7 +331,7 @@ class _AccountSettingsTabState extends State<_AccountSettingsTab>{
       heading('Account security',Icons.shield_outlined),
       Container(padding:const EdgeInsets.all(10),decoration:BoxDecoration(color:AppPalette.error.withValues(alpha:.06),borderRadius:BorderRadius.circular(10),border:Border.all(color:AppPalette.error.withValues(alpha:.2))),child:const Text('Deleting your account permanently removes your profile, photos, messages and all activity. This cannot be undone.',style:TextStyle(fontSize:12,color:AppPalette.error))),
       const SizedBox(height:10),
-      SizedBox(width:double.infinity,child:OutlinedButton.icon(onPressed:busy?null:deleteAccount,style:OutlinedButton.styleFrom(foregroundColor:AppPalette.error,side:const BorderSide(color:AppPalette.error)),icon:const Icon(AppIcons.delete,size:16),label:const Text('Delete account permanently'))),
+      SizedBox(width:double.infinity,child:OutlinedButton.icon(onPressed:busy?null:deleteAccount,style:OutlinedButton.styleFrom(foregroundColor:AppPalette.error,side:const BorderSide(color:AppPalette.error)),icon:const Icon(AppIcons.delete,size:16,color:AppPalette.error),label:const Text('Delete account permanently'))),
     ])),
   ]));}
 }
@@ -363,7 +363,7 @@ class _PrivacyPoliciesTabState extends State<_PrivacyPoliciesTab>{
       AdminFadeIn(child:Padding(padding:const EdgeInsets.fromLTRB(14,14,14,0),child:Row(children:[const Icon(Icons.info_outline,size:16,color:AppPalette.gold),const SizedBox(width:8),const Expanded(child:Text('Read all required policies to the end before accepting.',style:TextStyle(color:AppPalette.secondary,fontSize:12)))]))),
       Expanded(child:NotificationListener<ScrollNotification>(onNotification:(n){checkBottom();return false;},child:ListView(controller:controller,padding:const EdgeInsets.all(14),children:policies.asMap().entries.map((entry)=>AdminFadeIn(delay:Duration(milliseconds:30*entry.key),child:Container(margin:const EdgeInsets.only(bottom:12),decoration:BoxDecoration(color:AppPalette.surface,borderRadius:BorderRadius.circular(16),border:Border.all(color:AppPalette.border),boxShadow:[BoxShadow(color:AppPalette.darkMaroon.withValues(alpha:.04),blurRadius:8,offset:const Offset(0,3))]),child:Padding(padding:const EdgeInsets.all(15),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Text(entry.value['title']?.toString()??'Policy',style:const TextStyle(fontSize:18,fontWeight:FontWeight.w700,color:AppPalette.darkMaroon)),const SizedBox(height:8),Text(entry.value['details']?.toString()??'')]))))).toList()))),
       CheckboxListTile(value:confirmed,onChanged:bottom? (v)=>setState(()=>confirmed=v??false):null,title:const Text('I have read and agree to all required policies.'),activeColor:AppPalette.maroon),
-      Padding(padding:const EdgeInsets.all(14),child:SizedBox(width:double.infinity,child:FilledButton.icon(onPressed:busy||!bottom||!confirmed?null:accept,icon:const Icon(AppIcons.taskDone,size:17),label:Text(busy?'Submitting...':'Accept all policies')))),
+      Padding(padding:const EdgeInsets.all(14),child:SizedBox(width:double.infinity,child:FilledButton.icon(onPressed:busy||!bottom||!confirmed?null:accept,icon:const Icon(AppIcons.taskDone,size:17,color:Color(0xFF287A55)),label:Text(busy?'Submitting...':'Accept all policies')))),
     ]);
   }
 }
