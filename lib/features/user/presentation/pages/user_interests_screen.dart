@@ -119,7 +119,7 @@ class _UserInterestsScreenState extends State<UserInterestsScreen> with SingleTi
       backgroundColor: AppPalette.background,
       appBar: BrandAppBar(
         title: 'Interests',
-        leading: IconButton(tooltip: 'Open navigation menu', onPressed: widget.onOpenMenu, icon: const Icon(Icons.menu_rounded)),
+        leading: IconButton(tooltip: 'Open navigation menu', onPressed: widget.onOpenMenu, icon: const Icon(Icons.menu_rounded,color:AppPalette.darkMaroon)),
         bottom: TabBar(
           controller: _tabs,
           labelColor: AppPalette.surface,
@@ -127,7 +127,7 @@ class _UserInterestsScreenState extends State<UserInterestsScreen> with SingleTi
           indicatorColor: AppPalette.gold,
           tabs: [Tab(text: _received.isEmpty?'Received':'Received (${_received.where((e)=>_read(e,['status'])=='Pending').length} new)'), Tab(text: 'Sent (${_sent.length})')],
         ),
-        actions: [IconButton(tooltip: 'Refresh', onPressed: _loading || _working ? null : _load, icon: const Icon(AppIcons.refresh))],
+        actions: [IconButton(tooltip: 'Refresh', onPressed: _loading || _working ? null : _load, icon: const Icon(AppIcons.refresh,color:Color(0xFFB68A55)))],
       ),
       body: _loading
         ? const _InterestsSkeleton()
@@ -145,7 +145,7 @@ class _UserInterestsScreenState extends State<UserInterestsScreen> with SingleTi
                 const SizedBox(height:10),
                 Text(receivedTab ? 'No interests received yet.' : 'Browse Find matches and send an interest to someone you like.', style: const TextStyle(color: AppPalette.secondary), textAlign: TextAlign.center),
                 const SizedBox(height:14),
-                FilledButton.icon(onPressed: widget.onFindMatches, icon: const Icon(Icons.favorite, size:16), label: const Text('Find matches')),
+                FilledButton.icon(onPressed: widget.onFindMatches, icon: const Icon(Icons.favorite, size:16,color:Color(0xFFAD5B79)), label: const Text('Find matches')),
               ])))
             : RefreshIndicator(
                 color: AppPalette.maroon,
