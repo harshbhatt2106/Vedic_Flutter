@@ -17,17 +17,19 @@ class UserDashboardScreen extends StatefulWidget {
 class _UserDashboardScreenState extends State<UserDashboardScreen>{
  bool _loading=true; String? _error; Map<String,dynamic>? _profile; Map<String,dynamic>? _myStory;
  List<dynamic> _photos=[],_shortlist=[],_notifications=[],_stories=[]; int _referenceCount=0,_matchCount=0,_unreadCount=0; Uint8List? _primaryPhotoBytes;
+ bool _notificationsFailed=false,_shortlistFailed=false;
  Timer? _autoRefreshTimer;
  @override void initState(){super.initState();_load();_autoRefreshTimer=Timer.periodic(const Duration(seconds:45),(_)=>_load(silent:true));}
  @override void dispose(){_autoRefreshTimer?.cancel();super.dispose();}
  Future<void> _load({bool silent=false}) async{
  if(!silent)setState((){_loading=true;_error=null;});
+ _notificationsFailed=false;_shortlistFailed=false;
  try{
  final r=await Future.wait([
   widget.apiClient.get('/user-profile',authenticated:true),
   widget.apiClient.get('/user-profile/photos',authenticated:true).catchError((_)=> <String,dynamic>{'data':<dynamic>[]}),
-  widget.apiClient.get('/shortlists',authenticated:true).catchError((_)=> <String,dynamic>{'data':<dynamic>[]}),
-  widget.apiClient.get('/notifications?take=4',authenticated:true).catchError((_)=> <String,dynamic>{'data':<dynamic>[]}),
+  widget.apiClient.get('/shortlists',authenticated:true).catchError((_){_shortlistFailed=true;return <String,dynamic>{'data':<dynamic>[]};}),
+  widget.apiClient.get('/notifications?take=4',authenticated:true).catchError((_){_notificationsFailed=true;return <String,dynamic>{'data':<dynamic>[]};}),
   widget.apiClient.get('/user-references',authenticated:true).catchError((_)=> <String,dynamic>{'data':<dynamic>[]}),
   widget.apiClient.get('/public/success-stories').catchError((_)=> <String,dynamic>{'data':<dynamic>[]}),
   widget.apiClient.get('/notifications/unread-count',authenticated:true).catchError((_)=> <String,dynamic>{'data':{'count':0}}),
@@ -82,22 +84,23 @@ class _UserDashboardScreenState extends State<UserDashboardScreen>{
  finally{if(mounted)setState(()=>_loading=false);}
  }
  bool _filled(Map<String,dynamic> p,List<String> keys)=>keys.every((k)=>p[k]!=null&&p[k].toString().trim().isNotEmpty);
+ // Labels and grouping mirror DashboardPage.tsx's biodataSections exactly.
  static const _sections=<String,List<String>>{
-   'Personal information':['firstName','dateOfBirth','gender'],
+   'Personal details':['firstName','dateOfBirth','gender'],
    'Religion & community':['religionId','casteId','motherTongue'],
    'Education & career':['education','profession'],
-   'Physical attributes':['heightFeet','heightInches','weight'],
-   'Family information':['fatherName','motherName'],
-   'Location & residence':['countryId','stateId','cityId'],
-   'PIN code':['pinCode'],
+   'Physical details':['heightFeet','heightInches','weight'],
+   'Family details':['fatherName','motherName'],
+   'Location':['countryId','stateId','cityId'],
+   'Residence':['pinCode'],
    'About me':['aboutMe'],
  };
  List<String> get _missingSections{final p=_profile;final out=<String>[];
    for(final entry in _sections.entries){if(p==null||!_filled(p,entry.value))out.add(entry.key);}
    // The completion meter has ten requirements: eight biodata sections,
    // three verified references, and at least one profile photo.
-   if(_referenceCount<3)out.add('Reference contacts (3 required)');
-   if(_photos.isEmpty)out.add('Photos');
+   if(_referenceCount<3)out.add('Three relative contacts');
+   if(_photos.isEmpty)out.add('Profile photo');
    return out;
  }
  int get _done=>10-_missingSections.length;
@@ -105,16 +108,16 @@ class _UserDashboardScreenState extends State<UserDashboardScreen>{
  String get _name{final n='${_profile?['firstName']??''} ${_profile?['lastName']??''}'.trim();final fallback=widget.session.userName.trim();return n.isEmpty?(fallback.isEmpty?'VedicVivah member':fallback):n;}
  String get _initial=>_name.trim().isEmpty?'V':_name.trim()[0].toUpperCase();
  String get _greeting{final h=DateTime.now().hour;return h<12?'GOOD MORNING':h<17?'GOOD AFTERNOON':'GOOD EVENING';}
+ // Mirrors toLocaleDateString('en-IN', { month: 'short', year: 'numeric' }), e.g. "Dec 2026".
+ static const _months=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+ String _shortMonthYear(DateTime d)=>'${_months[d.month-1]} ${d.year}';
  String _ago(dynamic raw){final d=DateTime.tryParse(raw?.toString()??'');if(d==null)return '';final m=DateTime.now().difference(d.toLocal()).inMinutes;if(m<1)return 'Just now';if(m<60)return '$m m ago';final h=(m/60).round();if(h<24)return '$h h ago';return '${(h/24).round()}d ago';}
  @override Widget build(BuildContext context){
  final p=_profile;final done=_done;final percent=done*10;final unread=_unreadCount;
  if(_loading)return Scaffold(backgroundColor:AppPalette.background,appBar:_appBar(),body:_skeleton());
  return Scaffold(backgroundColor:AppPalette.background,appBar:_appBar(),
  body:RefreshIndicator(color:AppPalette.maroon,onRefresh:_load,child:ListView(padding:const EdgeInsets.fromLTRB(18,8,18,34),children:[
- AdminFadeIn(child:Text(_greeting,style:const TextStyle(fontSize:11,fontWeight:FontWeight.w700,letterSpacing:2,color:AppPalette.gold,fontFamily:'sans-serif'))),
- const SizedBox(height:7),AdminFadeIn(child:Text('Namaste, ${_name.split(' ').first}',style:const TextStyle(fontSize:31,color:AppPalette.darkMaroon,height:1.08))),
- const SizedBox(height:6),const Text('Your journey towards a meaningful bond begins here.',style:TextStyle(fontSize:13,color:AppPalette.secondary,fontFamily:'sans-serif')),
- const SizedBox(height:18),if(_error!=null)_errorCard(),
+ if(_error!=null)_errorCard(),
  if(_myStory!=null)_myStoryBanner(_myStory!),
  if(_stories.isNotEmpty)_successStories(),const SizedBox(height:15),
  AdminFadeIn(delay:const Duration(milliseconds:30),child:_hero(p)),const SizedBox(height:15),
@@ -138,8 +141,8 @@ class _UserDashboardScreenState extends State<UserDashboardScreen>{
    );
  })),
  const SizedBox(height:14),AdminFadeIn(delay:const Duration(milliseconds:110),child:_quickActions()),
- const SizedBox(height:23),_heading('Latest updates','Recent account activity'),const SizedBox(height:9),AdminFadeIn(delay:const Duration(milliseconds:130),child:_notificationsCard()),
- const SizedBox(height:22),_heading('Your shortlist','Profiles saved for later'),const SizedBox(height:9),AdminFadeIn(delay:const Duration(milliseconds:150),child:_shortlistCard()),
+ const SizedBox(height:23),_heading('Latest updates','See all',()=>widget.onNavigate(1)),const SizedBox(height:9),AdminFadeIn(delay:const Duration(milliseconds:130),child:_notificationsCard()),
+ const SizedBox(height:22),_heading('Your shortlist','Open',()=>widget.onNavigate(2)),const SizedBox(height:9),AdminFadeIn(delay:const Duration(milliseconds:150),child:_shortlistCard()),
  ])));
  }
  PreferredSizeWidget _appBar()=>BrandAppBar(
@@ -168,10 +171,18 @@ class _UserDashboardScreenState extends State<UserDashboardScreen>{
      Container(width:56,height:56,clipBehavior:Clip.antiAlias,decoration:BoxDecoration(shape:BoxShape.circle,color:AppPalette.champagne.withValues(alpha:.18),border:Border.all(color:AppPalette.gold)),child:_primaryPhotoBytes!=null?Image.memory(_primaryPhotoBytes!,fit:BoxFit.cover):Center(child:Text(_initial,style:const TextStyle(color:AppPalette.champagne,fontSize:24)))),
      if(_photos.isEmpty)Positioned(right:-4,bottom:-4,child:InkWell(onTap:()=>widget.onNavigate(12),borderRadius:BorderRadius.circular(20),child:Container(padding:const EdgeInsets.all(5),decoration:const BoxDecoration(shape:BoxShape.circle,color:AppPalette.gold),child:const Icon(Icons.add_a_photo_rounded,size:13,color:AppPalette.darkMaroon)))),
    ]),
-   const SizedBox(width:12),Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Text(_name,style:const TextStyle(color:Colors.white,fontSize:20,fontWeight:FontWeight.w600)),if(sub.isNotEmpty)Text(sub,style:const TextStyle(color:AppPalette.champagne,fontSize:11,fontFamily:'sans-serif'))]))]),
+   const SizedBox(width:12),Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+     Text(_greeting,style:const TextStyle(color:AppPalette.champagne,fontSize:11,fontWeight:FontWeight.w700,letterSpacing:1.4,fontFamily:'sans-serif')),
+     const SizedBox(height:3),
+     Text(_name,style:const TextStyle(color:Colors.white,fontSize:20,fontWeight:FontWeight.w600)),
+     if(sub.isNotEmpty)Text(sub,style:const TextStyle(color:AppPalette.champagne,fontSize:11,fontFamily:'sans-serif')),
+   ]))]),
  const SizedBox(height:15),Container(padding:const EdgeInsets.symmetric(horizontal:11,vertical:7),decoration:BoxDecoration(color:Colors.white.withValues(alpha:.13),borderRadius:BorderRadius.circular(24)),child:Text(label,style:const TextStyle(color:AppPalette.champagne,fontSize:10,fontWeight:FontWeight.w700,letterSpacing:1,fontFamily:'sans-serif'))),
  if(status=='Rejected'&&(p?['rejectionReason']?.toString().isNotEmpty??false))Padding(padding:const EdgeInsets.only(top:10),child:Text('Reason: ${p?['rejectionReason']}',style:const TextStyle(color:Colors.white70,fontSize:12))),
- const SizedBox(height:14),const Text('A thoughtful introduction is the beginning of every lasting relationship.',style:TextStyle(color:Colors.white70,fontSize:12,height:1.5,fontFamily:'sans-serif')),
+ const SizedBox(height:16),Wrap(spacing:10,runSpacing:10,children:[
+   ElevatedButton(onPressed:()=>widget.onNavigate(10),style:ElevatedButton.styleFrom(backgroundColor:AppPalette.gold,foregroundColor:AppPalette.darkMaroon),child:const Row(mainAxisSize:MainAxisSize.min,children:[Text('Find matches'),SizedBox(width:6),Icon(Icons.arrow_forward_rounded,size:16)])),
+   OutlinedButton(onPressed:()=>widget.onNavigate(11),style:OutlinedButton.styleFrom(foregroundColor:Colors.white,side:const BorderSide(color:Colors.white54)),child:const Text('View my biodata')),
+ ]),
  ]));
  }
  Widget _myStoryBanner(Map<String,dynamic> story){final date=DateTime.tryParse(story['marriedOn']?.toString()??'');
@@ -180,7 +191,7 @@ class _UserDashboardScreenState extends State<UserDashboardScreen>{
     const SizedBox(height:6),
     Text('Congratulations ${story['husbandName']??''} & ${story['wifeName']??''}!',style:const TextStyle(color:AppPalette.darkMaroon,fontWeight:FontWeight.w700,fontSize:16)),
     if((story['message']??'').toString().isNotEmpty)Padding(padding:const EdgeInsets.only(top:4),child:Text(story['message'].toString(),style:const TextStyle(color: Color(0xFF5B4330),fontSize:12))),
-    if(date!=null)Padding(padding:const EdgeInsets.only(top:4),child:Text('Married ${date.month.toString().padLeft(2,'0')}/${date.year}',style:const TextStyle(color:AppPalette.darkMaroon,fontSize:11,fontWeight:FontWeight.w600))),
+    if(date!=null)Padding(padding:const EdgeInsets.only(top:4),child:Text(_shortMonthYear(date),style:const TextStyle(color:AppPalette.darkMaroon,fontSize:11,fontWeight:FontWeight.w600))),
   ])));
  }
  Widget _successStories()=>Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
@@ -193,12 +204,14 @@ class _UserDashboardScreenState extends State<UserDashboardScreen>{
   ]));}),
   const SizedBox(height:8),
  ]);
- Widget _strength(int percent,int done){final missing=_missingSections;
+ Widget _strength(int percent,int done){final missing=_missingSections;final complete=missing.isEmpty;
   return _panel(Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
  Row(children:[const Expanded(child:Text('BIODATA STRENGTH',style:TextStyle(color:AppPalette.gold,fontSize:11,fontWeight:FontWeight.w700,letterSpacing:1.4,fontFamily:'sans-serif'))),Text('$percent%',style:const TextStyle(color:AppPalette.maroon,fontSize:22,fontWeight:FontWeight.w700))]),
  const SizedBox(height:10),ClipRRect(borderRadius:BorderRadius.circular(20),child:TweenAnimationBuilder<double>(tween:Tween(begin:0,end:percent/100),duration:const Duration(milliseconds:600),curve:Curves.easeOutCubic,builder:(_,value,__)=>LinearProgressIndicator(value:value,minHeight:8,backgroundColor:AppPalette.champagne,color:AppPalette.maroon))),
- const SizedBox(height:9),Text('$done of 10 sections complete',style:const TextStyle(color:AppPalette.secondary,fontSize:12,fontFamily:'sans-serif')),
- if(missing.isNotEmpty)Padding(padding:const EdgeInsets.only(top:10),child:Wrap(spacing:6,runSpacing:6,children:[
+ const SizedBox(height:9),Text(complete?'Complete & ready':'$done of ${_sections.length+2} sections complete',style:const TextStyle(color:AppPalette.ink,fontSize:14,fontWeight:FontWeight.w600,fontFamily:'sans-serif')),
+ const SizedBox(height:3),Text(complete?'Families can see a full picture of you.':'Complete profiles receive more genuine interest.',style:const TextStyle(color:AppPalette.secondary,fontSize:12,fontFamily:'sans-serif')),
+ if(complete)Padding(padding:const EdgeInsets.only(top:10),child:Row(children:const[Icon(Icons.check_circle_rounded,size:17,color:Color(0xFF356B4A)),SizedBox(width:6),Text('All sections complete',style:TextStyle(color:Color(0xFF356B4A),fontSize:13,fontWeight:FontWeight.w600))]))
+ else Padding(padding:const EdgeInsets.only(top:10),child:Wrap(spacing:6,runSpacing:6,children:[
    ...missing.take(4).map((name)=>ActionChip(
      onPressed:()=>widget.onNavigate(11),
      backgroundColor:AppPalette.champagne.withValues(alpha:.5),
@@ -272,9 +285,27 @@ class _UserDashboardScreenState extends State<UserDashboardScreen>{
   OutlinedButton.icon(onPressed:()=>widget.onNavigate(5),icon:Icon(AppIcons.successStories,size:17,color:const Color(0xFFAD5B79)),label:const Text('Interests')),
   OutlinedButton.icon(onPressed:()=>widget.onNavigate(14),icon:const Icon(Icons.chat_bubble_outline_rounded,size:17,color:Color(0xFF477F91)),label:const Text('Messages')),
  ]));
- Widget _heading(String title,String sub)=>Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Text(title,style:const TextStyle(color:AppPalette.darkMaroon,fontSize:21,fontWeight:FontWeight.w600)),Text(sub,style:const TextStyle(color:AppPalette.secondary,fontSize:12,fontFamily:'sans-serif'))]);
- Widget _notificationsCard(){if(_notifications.isEmpty)return _empty('You are all caught up. New updates will appear here.');return _panel(Column(children:_notifications.take(4).map((raw){final x=raw as Map<String,dynamic>;return ListTile(dense:true,onTap:()=>widget.onNavigate(1),leading:Icon(x['isRead']==true?Icons.notifications_none_rounded:Icons.notifications_active_outlined,color:AppPalette.gold),title:Text(x['title']?.toString()??'Update',style:const TextStyle(fontSize:13,color:AppPalette.ink,fontWeight:FontWeight.w600)),subtitle:Text(x['message']?.toString()??'',maxLines:2,overflow:TextOverflow.ellipsis,style:const TextStyle(fontSize:11,color:AppPalette.secondary)),trailing:Text(_ago(x['createdAtUtc']),style:const TextStyle(fontSize:10,color:AppPalette.secondary)));}).toList()));}
- Widget _shortlistCard(){if(_shortlist.isEmpty)return _empty('Save profiles with the heart icon and they will appear here.');return _panel(Column(children:_shortlist.take(4).map((raw){final x=raw as Map<String,dynamic>;final name='${x['firstName']??''} ${x['lastName']??''}'.trim();final detail=[x['profession'],x['cityName']].where((v)=>v!=null&&v.toString().isNotEmpty).join(' · ');return ListTile(dense:true,onTap:()=>widget.onNavigate(2),leading:Container(width:40,height:40,decoration:const BoxDecoration(shape:BoxShape.circle,gradient:LinearGradient(colors:[AppPalette.gold,AppPalette.champagne])),child:Center(child:Text(name.isEmpty?'V':name[0].toUpperCase(),style:const TextStyle(color:AppPalette.darkMaroon,fontWeight:FontWeight.w700)))),title:Text(name.isEmpty?'VedicVivah member':name,style:const TextStyle(fontSize:13,color:AppPalette.ink,fontWeight:FontWeight.w600)),subtitle:Text(detail,style:const TextStyle(fontSize:11,color:AppPalette.secondary)),trailing:const Icon(Icons.favorite_rounded,color:AppPalette.maroon,size:17));}).toList()));}
+ Widget _heading(String title,String linkLabel,VoidCallback onLink)=>Row(children:[
+   Expanded(child:Text(title,style:const TextStyle(color:AppPalette.darkMaroon,fontSize:21,fontWeight:FontWeight.w600))),
+   TextButton(onPressed:onLink,child:Row(mainAxisSize:MainAxisSize.min,children:[Text(linkLabel,style:const TextStyle(fontSize:13,fontWeight:FontWeight.w600)),const SizedBox(width:3),const Icon(Icons.arrow_forward_rounded,size:15)])),
+ ]);
+ Widget _notificationsCard(){
+   if(_notificationsFailed)return _empty('Updates are unavailable right now.');
+   if(_notifications.isEmpty)return _empty("You're all caught up. Review decisions and other updates appear here.");
+   return _panel(Column(children:_notifications.take(4).map((raw){final x=raw as Map<String,dynamic>;return ListTile(dense:true,onTap:()=>widget.onNavigate(1),leading:Icon(x['isRead']==true?Icons.notifications_none_rounded:Icons.notifications_active_outlined,color:AppPalette.gold),title:Text(x['title']?.toString()??'Update',style:const TextStyle(fontSize:13,color:AppPalette.ink,fontWeight:FontWeight.w600)),subtitle:Text(x['message']?.toString()??'',maxLines:2,overflow:TextOverflow.ellipsis,style:const TextStyle(fontSize:11,color:AppPalette.secondary)),trailing:Text(_ago(x['createdAtUtc']),style:const TextStyle(fontSize:10,color:AppPalette.secondary)));}).toList()));
+ }
+ Widget _shortlistCard(){
+   if(_shortlistFailed)return _empty('Your shortlist is unavailable right now.');
+   if(_shortlist.isEmpty)return _empty('Tap the heart on any profile to save it here for later.');
+   return _panel(Column(children:_shortlist.take(4).map((raw){
+     final x=raw as Map<String,dynamic>;
+     final name='${x['firstName']??''} ${x['lastName']??''}'.trim();
+     final age=x['dateOfBirth']==null?null:_age(x['dateOfBirth']);
+     final nameWithAge=name.isEmpty?'VedicVivah member':(age!=null&&age>0?'$name, $age':name);
+     final detail=[x['profession'],x['cityName']].where((v)=>v!=null&&v.toString().isNotEmpty).join(' · ');
+     return ListTile(dense:true,onTap:()=>widget.onNavigate(2),leading:Container(width:40,height:40,decoration:const BoxDecoration(shape:BoxShape.circle,gradient:LinearGradient(colors:[AppPalette.gold,AppPalette.champagne])),child:Center(child:Text(name.isEmpty?'V':name[0].toUpperCase(),style:const TextStyle(color:AppPalette.darkMaroon,fontWeight:FontWeight.w700)))),title:Text(nameWithAge,style:const TextStyle(fontSize:13,color:AppPalette.ink,fontWeight:FontWeight.w600)),subtitle:Text(detail.isEmpty?'VedicVivah member':detail,style:const TextStyle(fontSize:11,color:AppPalette.secondary)),trailing:const Icon(Icons.favorite_rounded,color:AppPalette.maroon,size:17));
+   }).toList()));
+ }
  Widget _empty(String message)=>_panel(Row(children:[const Icon(Icons.auto_awesome_outlined,color:AppPalette.gold),const SizedBox(width:10),Expanded(child:Text(message,style:const TextStyle(color:AppPalette.secondary,fontSize:12,height:1.4,fontFamily:'sans-serif')))]));
  Widget _panel(Widget child,{EdgeInsets padding=const EdgeInsets.all(16)})=>Container(padding:padding,decoration:BoxDecoration(color:AppPalette.surface,borderRadius:BorderRadius.circular(17),border:Border.all(color:AppPalette.border),boxShadow:[BoxShadow(color:AppPalette.darkMaroon.withValues(alpha:.04),blurRadius:10,offset:const Offset(0,3))]),child:child);
  Widget _errorCard()=>Container(margin:const EdgeInsets.only(bottom:12),padding:const EdgeInsets.all(13),decoration:BoxDecoration(color:AppPalette.error.withValues(alpha:.07),borderRadius:BorderRadius.circular(13),border:Border.all(color:AppPalette.error.withValues(alpha:.25))),child:Row(children:[const Icon(Icons.error_outline,color:AppPalette.error),const SizedBox(width:8),Expanded(child:Text(_error!,style:const TextStyle(color:AppPalette.error,fontSize:12))),TextButton(onPressed:_load,child:const Text('Retry'))]));
