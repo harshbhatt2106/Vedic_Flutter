@@ -50,6 +50,19 @@ class AuthRepository {
         password: password,
       );
 
+  Future<FamilyRegistrationResult> registerFamily({
+    required String relationType,
+    required Map<String, dynamic> registrant,
+    required Map<String, dynamic> profileOwner,
+    required String password,
+  }) =>
+      _api.registerFamily(
+        relationType: relationType,
+        registrant: registrant,
+        profileOwner: profileOwner,
+        password: password,
+      );
+
   Future<String> verifyEmail({
     required String registrationId,
     required String otp,

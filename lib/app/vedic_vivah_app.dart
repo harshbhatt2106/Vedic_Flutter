@@ -7,6 +7,7 @@ import '../features/auth/data/services/auth_api_service.dart';
 import '../features/auth/presentation/screens/auth_gate.dart';
 import '../features/auth/presentation/screens/forgot_password_screen.dart';
 import '../features/auth/presentation/screens/login_screen.dart';
+import '../features/auth/presentation/screens/family_registration_screen.dart';
 import '../features/auth/presentation/screens/registration_screen.dart';
 import 'theme/app_theme.dart';
 class VedicVivahApp extends StatefulWidget {
@@ -21,7 +22,8 @@ class _VedicVivahAppState extends State<VedicVivahApp> {
  @override Widget build(BuildContext context)=>MaterialApp(title:'VedicVivah',debugShowCheckedModeBanner:false,scaffoldMessengerKey:rootScaffoldMessengerKey,theme:AppTheme.light,initialRoute:'/',routes:{
  '/':(_)=>AuthGate(repository:_authRepository,apiClient:_apiClient),
  '/login':(_)=>LoginScreen(repository:_authRepository,apiClient:_apiClient),
- '/register':(_)=>RegistrationScreen(repository:_authRepository,apiClient:_apiClient),
+ '/register':(_)=>FamilyRegistrationScreen(repository:_authRepository,apiClient:_apiClient),
+ '/register/individual':(_)=>RegistrationScreen(repository:_authRepository,apiClient:_apiClient),
  '/forgot-password':(_)=>ForgotPasswordScreen(repository:_authRepository,apiClient:_apiClient),
  });
 }

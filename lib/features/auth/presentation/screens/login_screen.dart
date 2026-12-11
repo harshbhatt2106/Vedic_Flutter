@@ -8,8 +8,8 @@ import '../widgets/auth_brand_header.dart';
 import '../widgets/auth_feedback.dart';
 import '../widgets/auth_text_field.dart';
 import 'auth_role_landing_screen.dart';
+import 'family_registration_screen.dart';
 import 'forgot_password_screen.dart';
-import 'registration_screen.dart';
 
 class LoginScreen extends StatefulWidget {
   const LoginScreen({super.key, required this.repository, required this.apiClient});
@@ -89,7 +89,7 @@ class _LoginScreenState extends State<LoginScreen> {
             const SizedBox(height: 22),
             Center(child: Wrap(alignment: WrapAlignment.center, children: [
               const Text('New to VedicVivah? ', style: TextStyle(fontFamily: 'sans-serif', color: AppPalette.secondary, fontSize: 13)),
-              GestureDetector(onTap: _loading ? null : () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => RegistrationScreen(repository: widget.repository, apiClient: widget.apiClient))), child: const Text('Create your account', style: TextStyle(fontFamily: 'sans-serif', color: AppPalette.maroon, fontSize: 13, fontWeight: FontWeight.w700))),
+              GestureDetector(onTap: _loading ? null : () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => FamilyRegistrationScreen(repository: widget.repository, apiClient: widget.apiClient))), child: const Text('Create your account', style: TextStyle(fontFamily: 'sans-serif', color: AppPalette.maroon, fontSize: 13, fontWeight: FontWeight.w700))),
             ])),
             const SizedBox(height: 20),
             const Divider(color: AppPalette.border),

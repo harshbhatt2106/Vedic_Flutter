@@ -43,6 +43,27 @@ class AuthApiService {
     return RegistrationResult.fromJson(payload);
   }
 
+  Future<FamilyRegistrationResult> registerFamily({
+    required String relationType,
+    required Map<String, dynamic> registrant,
+    required Map<String, dynamic> profileOwner,
+    required String password,
+  }) async {
+    final payload = await _api.post(
+      '/auth/register-family',
+      body: {
+        'relationType': relationType,
+        'registrant': registrant,
+        'profileOwner': profileOwner,
+        'password': password,
+      },
+    );
+    if (payload['success'] != true) {
+      throw FormatException(payload['message']?.toString() ?? 'Family registration failed.');
+    }
+    return FamilyRegistrationResult.fromJson(payload);
+  }
+
   Future<String> verifyEmail({
     required String registrationId,
     required String otp,

@@ -86,6 +86,23 @@ class RegistrationResult {
   }
 }
 
+class FamilyRegistrationResult {
+  const FamilyRegistrationResult({required this.profileOwnerVerificationId, required this.message});
+  final String profileOwnerVerificationId;
+  final String message;
+
+  factory FamilyRegistrationResult.fromJson(Map<String, dynamic> json) {
+    final data = json['data'];
+    if (data is! Map<String, dynamic> || data['profileOwnerVerificationId'] == null) {
+      throw const FormatException('Family registration response is missing profileOwnerVerificationId.');
+    }
+    return FamilyRegistrationResult(
+      profileOwnerVerificationId: data['profileOwnerVerificationId'].toString(),
+      message: json['message']?.toString() ?? 'A verification OTP has been sent to your mobile number.',
+    );
+  }
+}
+
 class ResetRequestResult {
   const ResetRequestResult({required this.resetRequestId, required this.message});
   final String resetRequestId;

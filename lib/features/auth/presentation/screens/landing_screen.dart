@@ -4,8 +4,8 @@ import '../../../../app/theme/app_theme.dart';
 import '../../../../app/theme/brand_mark.dart';
 import '../../../../core/api/api_client.dart';
 import '../../data/repositories/auth_repository.dart';
+import 'family_registration_screen.dart';
 import 'login_screen.dart';
-import 'registration_screen.dart';
 
 class LandingScreen extends StatelessWidget {
   const LandingScreen({
@@ -25,10 +25,12 @@ class LandingScreen extends StatelessWidget {
     );
   }
 
+  // Matches Web's routing: "/register" is the family-registration selector
+  // (Myself vs a relative), not the individual form directly.
   void _openRegistration(BuildContext context) {
     Navigator.of(context).push(
       MaterialPageRoute(
-        builder: (_) => RegistrationScreen(repository: repository, apiClient: apiClient),
+        builder: (_) => FamilyRegistrationScreen(repository: repository, apiClient: apiClient),
       ),
     );
   }
