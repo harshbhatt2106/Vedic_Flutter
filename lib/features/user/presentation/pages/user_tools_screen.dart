@@ -174,7 +174,7 @@ class _UserToolsScreenState extends State<UserToolsScreen> {
       backgroundColor: AppPalette.background,
       appBar: BrandAppBar(
         title: _title,
-        leading: IconButton(tooltip: 'Open navigation menu', onPressed: widget.onOpenMenu, icon: const Icon(Icons.menu_rounded,color:AppPalette.darkMaroon)),
+        leading: IconButton(tooltip: 'Open navigation menu', onPressed: widget.onOpenMenu, icon: const Icon(Icons.menu_rounded,color:AppPalette.surface)),
         actions: [
           if (widget.kind == UserToolKind.notifications && unread > 0)
             Padding(
