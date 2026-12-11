@@ -82,20 +82,25 @@ class _UserPanelShellState extends State<UserPanelShell> {
     required IconData icon,
     required String title,
     required bool selected,
-    required Color iconColor,
     bool enabled = true,
     required VoidCallback onTap,
   }) => Padding(
     padding: const EdgeInsets.symmetric(vertical: 2),
     child: ListTile(
-      leading: Container(
-        width: 34, height: 34,
-        decoration: BoxDecoration(
-          shape: BoxShape.circle,
-          gradient: selected ? const LinearGradient(colors: [AppPalette.gold, AppPalette.champagne]) : null,
-          color: selected ? null : AppPalette.champagne.withValues(alpha: .35),
+      leading: SizedBox(
+        width: 28,
+        child: Align(
+          alignment: Alignment.centerLeft,
+          child: Icon(
+            icon,
+            size: 20,
+            color: !enabled
+                ? AppPalette.secondary.withValues(alpha: .38)
+                : selected
+                    ? AppPalette.darkMaroon
+                    : AppPalette.secondary,
+          ),
         ),
-        child: Icon(icon, size: 17, color: !enabled ? iconColor.withValues(alpha: .35) : iconColor),
       ),
       title: Text(title, style: TextStyle(
         color: !enabled ? AppPalette.secondary.withValues(alpha: .55) : selected ? AppPalette.darkMaroon : AppPalette.ink,
