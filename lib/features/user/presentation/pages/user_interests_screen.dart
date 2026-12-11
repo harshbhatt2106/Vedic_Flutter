@@ -7,10 +7,11 @@ import '../../../../core/api/api_client.dart';
 import '../../../admin/presentation/widgets/admin_motion.dart';
 
 class UserInterestsScreen extends StatefulWidget {
-  const UserInterestsScreen({super.key, required this.apiClient, required this.onOpenChat, required this.onOpenMenu});
+  const UserInterestsScreen({super.key, required this.apiClient, required this.onOpenChat, required this.onOpenMenu, required this.onFindMatches});
   final ApiClient apiClient;
   final VoidCallback onOpenChat;
   final VoidCallback onOpenMenu;
+  final VoidCallback onFindMatches;
 
   @override
   State<UserInterestsScreen> createState() => _UserInterestsScreenState();
@@ -142,7 +143,9 @@ class _UserInterestsScreenState extends State<UserInterestsScreen> with SingleTi
             ? Center(child: Padding(padding:const EdgeInsets.all(24),child:Column(mainAxisSize:MainAxisSize.min,children:[
                 Icon(receivedTab?Icons.inbox_outlined:Icons.outbox_outlined,size:40,color:AppPalette.gold),
                 const SizedBox(height:10),
-                Text(receivedTab ? 'No interests received yet.' : 'You have not sent any interests yet.', style: const TextStyle(color: AppPalette.secondary)),
+                Text(receivedTab ? 'No interests received yet.' : 'Browse Find matches and send an interest to someone you like.', style: const TextStyle(color: AppPalette.secondary), textAlign: TextAlign.center),
+                const SizedBox(height:14),
+                FilledButton.icon(onPressed: widget.onFindMatches, icon: const Icon(Icons.favorite, size:16), label: const Text('Find matches')),
               ])))
             : RefreshIndicator(
                 color: AppPalette.maroon,
@@ -194,6 +197,10 @@ class _UserInterestsScreenState extends State<UserInterestsScreen> with SingleTi
             Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Text(name.isEmpty ? 'VedicVivah member' : name, style: const TextStyle(fontWeight: FontWeight.w600, color: AppPalette.darkMaroon)),
               if (details.isNotEmpty) Text(details, style: const TextStyle(fontSize: 12, color: AppPalette.secondary)),
+              if (status == 'Accepted')
+                Text(_read(item, ['contactNumber']).isEmpty ? 'Contact number unavailable.' : 'Contact: ${_read(item, ['contactNumber'])}', style: const TextStyle(fontSize: 12, color: AppPalette.maroon, fontWeight: FontWeight.w600))
+              else if (status == 'Pending' || status == 'Rejected')
+                const Text('Contact visible after accept', style: TextStyle(fontSize: 11, color: AppPalette.secondary, fontStyle: FontStyle.italic)),
             ])),
             Container(padding:const EdgeInsets.symmetric(horizontal:9,vertical:4),decoration:BoxDecoration(color:statusColor.withValues(alpha:.12),borderRadius:BorderRadius.circular(20)),child:Text(status, style: TextStyle(fontSize: 11, color: statusColor, fontWeight: FontWeight.w700))),
           ]),

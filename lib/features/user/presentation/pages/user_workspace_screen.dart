@@ -86,6 +86,7 @@ class _WorkspaceTabState extends State<_WorkspaceTab> {
   final Set<String> shortlistedIds={};
   final Map<String,String> interestStatuses={};
   final Map<String,Uint8List> discoveryAvatars={};
+  final Map<String,Uint8List> conversationAvatars={};
   StateSetter? _discoverModalSetState;
   String? filterValidationError;
   final Map<String,TextEditingController> filters={for(final k in ['religionId','casteId','subCasteId','preferredGender','maritalStatus','motherTongue','education','profession','minYearlyIncome','maxYearlyIncome','minHeightFeet','minHeightInches','maxHeightFeet','maxHeightInches','countryId','stateId','cityId','educationFieldId','courseId','qualificationId','occupationId','professionId','workType'])k:TextEditingController()};
@@ -160,6 +161,10 @@ class _WorkspaceTabState extends State<_WorkspaceTab> {
       } else if(widget.kind=='messages'){
         final r=await widget.api.get('/conversations',authenticated:true);final raw=r['data'];
         items=raw is List?raw.whereType<Map>().map((x)=>Map<String,dynamic>.from(x)).toList():[];
+        for(final c in items){
+          final otherUserId=(c['otherUserId']??'').toString();if(otherUserId.isEmpty||conversationAvatars.containsKey(otherUserId))continue;
+          unawaited(widget.api.getBytes('/user-profile/$otherUserId/primary-photo',authenticated:true).then((bytes){if(mounted)setState(()=>conversationAvatars[otherUserId]=bytes);}).catchError((_){}));
+        }
       } else if(widget.kind=='support'){
         final r=await widget.api.get('/support/tickets',authenticated:true);final raw=r['data'];
         items=raw is List?raw.whereType<Map>().map((x)=>Map<String,dynamic>.from(x)).toList():[];
@@ -664,8 +669,9 @@ Align(alignment:Alignment.centerLeft,child:Text('Match gender: ${choice.isEmpty?
     if(items.where((c)=>(c['otherUserName']??'').toString().toLowerCase().contains(a.text.toLowerCase())).isEmpty)panel(Column(children:[const Icon(Icons.chat_bubble_outline_rounded,size:34,color:AppPalette.gold),const SizedBox(height:8),const Text('No conversations found.')])),
     ...items.where((c)=>(c['otherUserName']??'').toString().toLowerCase().contains(a.text.toLowerCase())).toList().asMap().entries.map((entry){
       final c=entry.value;final unread=((c['unreadCount'] as num?)?.toInt()??0)>0;
+      final avatar=conversationAvatars[(c['otherUserId']??'').toString()];
       return AdminFadeIn(delay:Duration(milliseconds:20*entry.key),child:panel(InkWell(onTap:()=>openConversation(c),borderRadius:BorderRadius.circular(12),child:Row(children:[
-        Container(width:44,height:44,decoration:const BoxDecoration(shape:BoxShape.circle,gradient:LinearGradient(colors:[AppPalette.gold,AppPalette.champagne])),child:const Icon(Icons.person,color:AppPalette.darkMaroon)),
+        Container(width:44,height:44,decoration:BoxDecoration(shape:BoxShape.circle,gradient:avatar==null?const LinearGradient(colors:[AppPalette.gold,AppPalette.champagne]):null),clipBehavior:Clip.antiAlias,child:avatar==null?const Icon(Icons.person,color:AppPalette.darkMaroon):Image.memory(avatar,fit:BoxFit.cover)),
         const SizedBox(width:12),
         Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
           Text(c['otherUserName']?.toString()??'Member',style: TextStyle(fontWeight:unread?FontWeight.w700:FontWeight.w600,color:AppPalette.darkMaroon)),
@@ -682,7 +688,8 @@ Align(alignment:Alignment.centerLeft,child:Text('Match gender: ${choice.isEmpty?
     await run(()async{await widget.api.delete('/conversations/$id',authenticated:true);await load();});
   }
   Future<void> openConversation(Map<String,dynamic> c)async{
-    await showModalBottomSheet(context:context,isScrollControlled:true,builder:(ctx)=>_ConversationSheet(api:widget.api,conversation:c,onOpenMenu:widget.onOpenMenu));
+    final avatar=conversationAvatars[(c['otherUserId']??'').toString()];
+    await showModalBottomSheet(context:context,isScrollControlled:true,builder:(ctx)=>_ConversationSheet(api:widget.api,conversation:c,onOpenMenu:widget.onOpenMenu,avatar:avatar));
     if(mounted)await load();
   }
   List<Widget> support()=>[
@@ -752,8 +759,8 @@ Align(alignment:Alignment.centerLeft,child:Text('Match gender: ${choice.isEmpty?
 }
 
 class _ConversationSheet extends StatefulWidget {
-  const _ConversationSheet({required this.api,required this.conversation,required this.onOpenMenu});
-  final ApiClient api;final Map<String,dynamic> conversation;final VoidCallback onOpenMenu;
+  const _ConversationSheet({required this.api,required this.conversation,required this.onOpenMenu,this.avatar});
+  final ApiClient api;final Map<String,dynamic> conversation;final VoidCallback onOpenMenu;final Uint8List? avatar;
   @override State<_ConversationSheet> createState()=>_ConversationSheetState();
 }
 class _ConversationSheetState extends State<_ConversationSheet>{
@@ -817,6 +824,8 @@ class _ConversationSheetState extends State<_ConversationSheet>{
       padding: const EdgeInsets.symmetric(horizontal: 8),
       child: Row(children:[
         IconButton(tooltip:'Open navigation menu',onPressed:(){Navigator.pop(context);WidgetsBinding.instance.addPostFrameCallback((_)=>widget.onOpenMenu());},icon:const Icon(Icons.menu_rounded,color:AppPalette.maroon)),
+        Container(width:32,height:32,decoration:BoxDecoration(shape:BoxShape.circle,gradient:widget.avatar==null?const LinearGradient(colors:[AppPalette.gold,AppPalette.champagne]):null),clipBehavior:Clip.antiAlias,child:widget.avatar==null?const Icon(Icons.person,color:AppPalette.darkMaroon,size:18):Image.memory(widget.avatar!,fit:BoxFit.cover)),
+        const SizedBox(width:8),
         Expanded(child:Text(widget.conversation['otherUserName']?.toString()??'Conversation',style:const TextStyle(fontWeight:FontWeight.w600))),
         IconButton(tooltip:'Close conversation',onPressed:()=>Navigator.pop(context),icon:const Icon(Icons.close)),
       ]),

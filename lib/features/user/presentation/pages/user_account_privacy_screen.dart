@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 import '../../../../app/theme/app_theme.dart';
@@ -32,14 +33,30 @@ class _AccountSettingsTabState extends State<_AccountSettingsTab>{
   bool loading=true,busy=false,usernameAvailable=false;int resendCooldown=0;Timer? resendTimer;String? error,notice;String email='',pendingEmail='',mobile='',verificationId='';
   String mobileStep='idle';int mobileResendCooldown=0;Timer? mobileResendTimer;String mobileVerificationId='';
   final picker=ImagePicker();final confirmPassword=TextEditingController();
+  Uint8List? photoPreview,primaryPhotoBytes;String primaryPhotoId='';
   final first=TextEditingController(),last=TextEditingController(),username=TextEditingController(),newEmail=TextEditingController(),current=TextEditingController(),newPassword=TextEditingController();
   final newMobile=TextEditingController(),mobilePassword=TextEditingController(),mobileOtp=TextEditingController();
   @override void initState(){super.initState();load();}
   @override void dispose(){resendTimer?.cancel();mobileResendTimer?.cancel();for(final c in [first,last,username,newEmail,current,newPassword,confirmPassword,newMobile,mobilePassword,mobileOtp]){c.dispose();}
     super.dispose();}
-  Future<void> load()async{setState(() { loading=true; error=null; });try{final r=await widget.api.get('/account',authenticated:true);final d=r['data'];if(d is Map){first.text=d['firstName']?.toString()??'';last.text=d['lastName']?.toString()??'';username.text=d['userName']?.toString()??'';email=d['email']?.toString()??'';pendingEmail=d['pendingEmail']?.toString()??'';mobile=d['mobileNumber']?.toString()??'';newEmail.text=email;}}catch(e){error=e.toString();}finally{if(mounted)setState(()=>loading=false);}}
+  Future<void> load()async{setState(() { loading=true; error=null; });try{final r=await widget.api.get('/account',authenticated:true);final d=r['data'];if(d is Map){first.text=d['firstName']?.toString()??'';last.text=d['lastName']?.toString()??'';username.text=d['userName']?.toString()??'';email=d['email']?.toString()??'';pendingEmail=d['pendingEmail']?.toString()??'';mobile=d['mobileNumber']?.toString()??'';newEmail.text=email;}await _loadPrimaryPhoto();}catch(e){error=e.toString();}finally{if(mounted)setState(()=>loading=false);}}
+  Future<void> _loadPrimaryPhoto()async{
+    primaryPhotoId='';primaryPhotoBytes=null;
+    try{
+      final r=await widget.api.get('/user-profile/photos',authenticated:true);final list=r['data'];
+      if(list is List){
+        final primary=list.whereType<Map>().firstWhere((x)=>x['isPrimary']==true,orElse:()=>const {});
+        final id=primary['id']?.toString()??'';
+        if(id.isNotEmpty){primaryPhotoId=id;primaryPhotoBytes=await widget.api.getBytes('/user-profile/photos/$id/content',authenticated:true);}
+      }
+    }catch(_){}
+  }
   Future<void> run(Future<void> Function() fn)async{setState(() { busy=true; error=null; notice=null; });try{await fn();}catch(e){if(mounted)setState(()=>error=e.toString().replaceFirst('ApiException: ',''));}finally{if(mounted)setState(()=>busy=false);}}
-  Future<void> uploadAccountPhoto() async {
+  String photoPreviewName='';
+  // Mirrors Web's AccountSettingsPage: picking a photo only previews it —
+  // the upload happens on an explicit "Save photo", with a "Cancel" to
+  // discard the pick, rather than uploading immediately on selection.
+  Future<void> pickAccountPhoto() async {
     final file=await picker.pickImage(source:ImageSource.gallery,imageQuality:88);
     if(!mounted||file==null)return;
     final bytes=await file.readAsBytes();
@@ -47,9 +64,26 @@ class _AccountSettingsTabState extends State<_AccountSettingsTab>{
     if(bytes.length>5*1024*1024){setState(()=>error='Photo size cannot exceed 5 MB.');return;}
     final ext=file.name.split('.').last.toLowerCase();
     if(!['jpg','jpeg','png','webp'].contains(ext)){setState(()=>error='Choose JPG, PNG or WEBP.');return;}
+    setState((){photoPreview=bytes;photoPreviewName=file.name;error=null;notice=null;});
+  }
+  void cancelAccountPhoto()=>setState((){photoPreview=null;photoPreviewName='';});
+  Future<void> confirmAccountPhoto() async {
+    final bytes=photoPreview;final name=photoPreviewName;
+    if(bytes==null)return;
     await run(()async{
-      await widget.api.putMultipartFile('/account/profile-picture',bytes:bytes,filename:file.name,authenticated:true);
-      if(mounted)setState(()=>notice='Profile picture updated.');
+      await widget.api.putMultipartFile('/account/profile-picture',bytes:bytes,filename:name,authenticated:true);
+      if(mounted)setState((){notice='Profile picture updated.';photoPreview=null;photoPreviewName='';});
+      await _loadPrimaryPhoto();if(mounted)setState((){});
+    });
+  }
+  Future<void> removeAccountPhoto() async {
+    if(primaryPhotoId.isEmpty)return;
+    final confirmed=await showDialog<bool>(context:context,builder:(ctx)=>AlertDialog(title:const Text('Remove profile picture?'),content:const Text('This removes your current profile photo.'),actions:[TextButton(onPressed:()=>Navigator.pop(ctx,false),child:const Text('Cancel')),FilledButton(onPressed:()=>Navigator.pop(ctx,true),child:const Text('Remove'))]));
+    if(confirmed!=true)return;
+    await run(()async{
+      await widget.api.delete('/user-profile/photos/$primaryPhotoId',authenticated:true);
+      if(mounted)setState(()=>notice='Profile picture removed.');
+      await _loadPrimaryPhoto();if(mounted)setState((){});
     });
   }
   void startResendCooldown(){
@@ -273,9 +307,21 @@ class _AccountSettingsTabState extends State<_AccountSettingsTab>{
       field('Current password',current,secret:true),field('New password',newPassword,secret:true),field('Confirm new password',confirmPassword,secret:true),
       action('Update password',()=>run(()async{if(current.text.isEmpty)throw Exception('Enter your current password.');if(newPassword.text.length<8||newPassword.text.length>128)throw Exception('New password must be 8–128 characters.');if(newPassword.text==current.text)throw Exception('New password must be different from your current password.');if(newPassword.text!=confirmPassword.text)throw Exception('New password and confirmation do not match.');await widget.api.put('/account/password',body:{'currentPassword':current.text,'newPassword':newPassword.text},authenticated:true);setState(() { notice='Password changed.'; current.clear(); newPassword.clear(); confirmPassword.clear(); });})),
     ])),
-    panel(delay:150,Column(children:[
+    panel(delay:150,Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
       heading('Profile picture',Icons.photo_camera_outlined),
-      action('Change profile picture',uploadAccountPhoto),
+      Row(children:[
+        Container(width:64,height:64,decoration:BoxDecoration(shape:BoxShape.circle,gradient:photoPreview==null&&primaryPhotoBytes==null?const LinearGradient(colors:[AppPalette.gold,AppPalette.champagne]):null),clipBehavior:Clip.antiAlias,child:photoPreview!=null?Image.memory(photoPreview!,fit:BoxFit.cover):primaryPhotoBytes!=null?Image.memory(primaryPhotoBytes!,fit:BoxFit.cover):const Icon(Icons.person,color:AppPalette.darkMaroon,size:30)),
+        const SizedBox(width:14),
+        if(photoPreview==null)Expanded(child:Wrap(spacing:8,runSpacing:8,children:[
+          OutlinedButton.icon(onPressed:busy?null:pickAccountPhoto,icon:const Icon(Icons.photo_camera_outlined,size:16),label:const Text('Change profile picture')),
+          if(primaryPhotoId.isNotEmpty)OutlinedButton.icon(onPressed:busy?null:removeAccountPhoto,style:OutlinedButton.styleFrom(foregroundColor:AppPalette.error,side:const BorderSide(color:AppPalette.error)),icon:const Icon(Icons.delete_outline,size:16),label:const Text('Remove')),
+        ])),
+      ]),
+      if(photoPreview!=null)Padding(padding:const EdgeInsets.only(top:12),child:Row(children:[
+        Expanded(child:OutlinedButton(onPressed:busy?null:cancelAccountPhoto,child:const Text('Cancel'))),
+        const SizedBox(width:10),
+        Expanded(child:FilledButton(onPressed:busy?null:confirmAccountPhoto,child:const Text('Save photo'))),
+      ])),
     ])),
     panel(delay:180,Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
       heading('Account security',Icons.shield_outlined),
