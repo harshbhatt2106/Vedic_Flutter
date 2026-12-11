@@ -75,11 +75,9 @@ class _UserProfileEditorScreenState extends State<UserProfileEditorScreen>{
       _statusRow('Review status',profile['approvalStatus']?.toString()??'Unknown'),
       _statusRow('Profile visibility',profile['visibilityStatus']?.toString()??'Unknown'),
       if(profile['rejectionReason']!=null)Padding(padding:const EdgeInsets.only(top:6),child:Text('Review note: ${profile['rejectionReason']}',style:const TextStyle(color:AppPalette.error,fontSize:12))),
-      const SizedBox(height:10),
-      Wrap(spacing:8,runSpacing:8,children:[
-        OutlinedButton.icon(onPressed:busy?null:()=>run(() async { await widget.apiClient.patch('/user-profile/visibility',body:{'status':'Visible'},authenticated:true); }),icon:const Icon(AppIcons.eye,size:16),label:const Text('Make visible')),
-        OutlinedButton.icon(onPressed:busy?null:()=>run(() async { await widget.apiClient.patch('/user-profile/visibility',body:{'status':'Hidden'},authenticated:true); }),icon:const Icon(AppIcons.eyeOff,size:16),label:const Text('Hide profile')),
-      ]),
+      // Visibility is admin-only (backend's /user-profile/visibility endpoint
+      // is disabled; only AdminController.SetUserVisibility can change it) —
+      // shown above as a read-only status, with no user-facing toggle here.
       const SizedBox(height:10),
       SizedBox(width:double.infinity,child:FilledButton.icon(onPressed:busy?null:()=>run(() async { await widget.apiClient.post('/user-profile/submit-for-review',body:{},authenticated:true); }),icon:const Icon(AppIcons.taskDone,size:17),label:const Text('Submit profile for review'))),
     ]))),

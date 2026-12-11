@@ -513,11 +513,9 @@ class _WorkspaceTabState extends State<_WorkspaceTab> {
       button('Save About Me',()=>run(()async{await widget.api.patch('/user-profile/about',body:{'aboutMe':e.text.trim(),'rowVersion':data['rowVersion']},authenticated:true);setState(()=>notice='About Me saved.');await load();})),
       const SizedBox(height:8),
       Text('Profile status: '+(data['approvalStatus']??'Unknown').toString()),
+      // Visibility is admin-only (the backend's /user-profile/visibility
+      // endpoint is disabled) — shown read-only, with no user-facing toggle.
       Text('Visibility: '+(data['visibilityStatus']??'Unknown').toString()),
-      Wrap(spacing:8,children:[
-        OutlinedButton(onPressed:working?null:()=>run(()async{await widget.api.patch('/user-profile/visibility',body:{'status':'Visible'},authenticated:true);setState(()=>notice='Profile visible.');await load();}),child:const Text('Visible')),
-        OutlinedButton(onPressed:working?null:()=>run(()async{await widget.api.patch('/user-profile/visibility',body:{'status':'Hidden'},authenticated:true);setState(()=>notice='Profile hidden.');await load();}),child:const Text('Hidden')),
-      ]),
       button('Submit for review',()=>run(()async{await widget.api.post('/user-profile/submit-for-review',body:{},authenticated:true);setState(()=>notice='Profile submitted for review.');await load();})),
     ])),
   ];
