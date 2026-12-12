@@ -315,28 +315,65 @@ class _LoginScreenState extends State<LoginScreen> {
   }
 }
 
-class _LoginOrnament extends StatelessWidget {
+class _LoginOrnament extends StatefulWidget {
   const _LoginOrnament({required this.size});
   final double size;
 
   @override
+  State<_LoginOrnament> createState() => _LoginOrnamentState();
+}
+
+class _LoginOrnamentState extends State<_LoginOrnament>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _rotation = AnimationController(
+    vsync: this,
+    duration: const Duration(seconds: 32),
+  )..repeat();
+
+  @override
+  void dispose() {
+    _rotation.dispose();
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) => IgnorePointer(
-        child: SizedBox(
-          width: size,
-          height: size,
-          child: DecoratedBox(
-            decoration: BoxDecoration(
-              shape: BoxShape.circle,
-              border: Border.all(color: AppPalette.gold.withValues(alpha: .16)),
-            ),
-            child: Padding(
-              padding: const EdgeInsets.all(13),
-              child: DecoratedBox(
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  border: Border.all(color: AppPalette.gold.withValues(alpha: .10)),
+        child: RotationTransition(
+          turns: _rotation,
+          child: SizedBox(
+            width: widget.size,
+            height: widget.size,
+            child: Stack(
+              children: [
+                Positioned.fill(
+                  child: DecoratedBox(
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      border: Border.all(color: AppPalette.gold.withValues(alpha: .16)),
+                    ),
+                    child: Padding(
+                      padding: const EdgeInsets.all(13),
+                      child: DecoratedBox(
+                        decoration: BoxDecoration(
+                          shape: BoxShape.circle,
+                          border: Border.all(color: AppPalette.gold.withValues(alpha: .10)),
+                        ),
+                      ),
+                    ),
+                  ),
                 ),
-              ),
+                Align(
+                  alignment: Alignment.topCenter,
+                  child: Container(
+                    width: 7,
+                    height: 7,
+                    decoration: const BoxDecoration(
+                      color: AppPalette.gold,
+                      shape: BoxShape.circle,
+                    ),
+                  ),
+                ),
+              ],
             ),
           ),
         ),
