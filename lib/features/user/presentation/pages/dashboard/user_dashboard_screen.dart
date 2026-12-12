@@ -100,16 +100,9 @@ class UserDashboardScreenState extends State<UserDashboardScreen>{
  }
  bool _filled(Map<String,dynamic> p,List<String> keys)=>keys.every((k)=>p[k]!=null&&p[k].toString().trim().isNotEmpty);
  bool _truthy(Map<String,dynamic> p,String key)=>p[key]?.toString().toLowerCase()=='true';
- // Labels, grouping and field lists mirror UserProfileEditorScreen's 7 wizard
- // cards (_wizardSectionsComplete) field-for-field, including the two
- // conditional fields - not DashboardPage.tsx's 8 narrower groups, because
- // Web's own biodata editor never merges Personal/Physical or
- // Location/Residence into one card the way this app's wizard does. Counting
- // by this app's actual 7 cards (instead of 8 narrower labels that split two
- // of those cards in two) is what keeps this screen's total in step with the
- // editor's: both now count the same 9 requirements (7 cards + photo +
- // 3 references), so one can never show 100% while the other still has
- // something outstanding.
+ // Labels and field groups mirror the eight wizard requirements plus the
+ // independent Photo requirement. Reference Contacts is represented by its
+ // live referenceCount rather than profile fields.
  static const _sections=<String,List<String>>{
    'Personal information':['firstName','lastName','dateOfBirth','gender','timeOfBirth','birthCountryId','birthStateId','birthCityId','disabilityStatus','heightFeet','heightInches','weight'],
    'Religion & community':['religionId','casteId','subCasteId','community','motherTongueId'],
