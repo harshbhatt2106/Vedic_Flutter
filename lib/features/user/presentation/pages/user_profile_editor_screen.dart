@@ -62,7 +62,7 @@ class UserProfileEditorScreenState extends State<UserProfileEditorScreen>{
   // Every field in each wizard card is now mandatory (not just the subset Web
   // treats as "required") before the user can move on to the next card - a
   // deliberate product decision for the mobile app, not a Web-parity mirror.
-  // The 7 entries line up 1:1 with the 7 cards rendered in the wizard below.
+  // The 8 entries line up 1:1 with the 8 cards rendered in the wizard below.
   List<bool> get _wizardSectionsComplete=>[
     _sectionComplete(['firstName','lastName','dateOfBirth','gender','timeOfBirth','birthCountryId','birthStateId','birthCityId','disabilityStatus','heightFeet','heightInches','weight'])&&(val('disabilityStatus').toLowerCase()!='true'||str('disabilityDetails')!=null),
     _sectionComplete(['religionId','casteId','subCasteId','community','motherTongueId']),
