@@ -10,55 +10,62 @@ class AuthBrandHeader extends StatelessWidget {
   Widget build(BuildContext context) => Column(
     crossAxisAlignment: CrossAxisAlignment.start,
     children: [
-      Row(
-        children: [
-          const BrandMark(size: 48, ring: true),
-          const SizedBox(width: 13),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                const Text(
-                  'VEDICVIVAH',
-                  style: TextStyle(
-                    color: AppPalette.darkMaroon,
-                    fontFamily: 'serif',
-                    fontWeight: FontWeight.w700,
-                    letterSpacing: 2.5,
-                    fontSize: 17,
+      LayoutBuilder(
+        builder: (context, constraints) => Row(
+          children: [
+            const BrandMark(size: 48, ring: true),
+            const SizedBox(width: 13),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Text(
+                    'VEDICVIVAH',
+                    style: TextStyle(
+                      color: AppPalette.darkMaroon,
+                      fontFamily: 'serif',
+                      fontWeight: FontWeight.w700,
+                      letterSpacing: 2.5,
+                      fontSize: 17,
+                    ),
                   ),
-                ),
-                const SizedBox(height: 3),
-                Text(
-                  'A MORE MEANINGFUL BEGINNING',
-                  style: TextStyle(
-                    fontFamily: 'sans-serif',
-                    fontSize: 8,
-                    letterSpacing: 1.25,
-                    fontWeight: FontWeight.w700,
-                    color: AppPalette.secondary.withValues(alpha: .9),
+                  const SizedBox(height: 3),
+                  Text(
+                    'A MORE MEANINGFUL BEGINNING',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontFamily: 'sans-serif',
+                      fontSize: 8,
+                      letterSpacing: 1.25,
+                      fontWeight: FontWeight.w700,
+                      color: AppPalette.secondary.withValues(alpha: .9),
+                    ),
                   ),
+                ],
+              ),
+            ),
+            if (constraints.maxWidth >= 270) ...[
+              const SizedBox(width: 8),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+                decoration: BoxDecoration(
+                  color: AppPalette.champagne.withValues(alpha: .45),
+                  borderRadius: BorderRadius.circular(30),
+                  border: Border.all(color: AppPalette.gold.withValues(alpha: .25)),
                 ),
-              ],
-            ),
-          ),
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
-            decoration: BoxDecoration(
-              color: AppPalette.champagne.withValues(alpha: .45),
-              borderRadius: BorderRadius.circular(30),
-              border: Border.all(color: AppPalette.gold.withValues(alpha: .25)),
-            ),
-            child: const Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Icon(Icons.verified_user_outlined, size: 12, color: AppPalette.maroon),
-                SizedBox(width: 5),
-                Text('TRUSTED', style: TextStyle(fontFamily: 'sans-serif', fontSize: 8, letterSpacing: .8, fontWeight: FontWeight.w700, color: AppPalette.darkMaroon)),
-              ],
-            ),
-          ),
-        ],
+                child: const Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(Icons.verified_user_outlined, size: 12, color: AppPalette.maroon),
+                    SizedBox(width: 5),
+                    Text('TRUSTED', style: TextStyle(fontFamily: 'sans-serif', fontSize: 8, letterSpacing: .8, fontWeight: FontWeight.w700, color: AppPalette.darkMaroon)),
+                  ],
+                ),
+              ),
+            ],
+          ],
+        ),
       ),
       const SizedBox(height: 26),
       Row(
