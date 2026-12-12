@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import '../../../../../core/widgets/brand_app_bar.dart';
-import '../../../../../core/widgets/brand_sidebar_logo.dart';
 import '../../../../../app/theme/app_theme.dart';
 import '../../../../../app/theme/app_icons.dart';
 import '../../../../../core/api/api_client.dart';
