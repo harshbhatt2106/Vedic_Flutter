@@ -184,22 +184,51 @@ class _UserPanelShellState extends State<UserPanelShell> {
     child: SafeArea(child: Column(children: [
       Container(
         width: double.infinity,
-        padding: const EdgeInsets.fromLTRB(20, 18, 20, 18),
-        decoration: const BoxDecoration(
-          color: AppPalette.darkMaroon,
-        ),
+        padding: const EdgeInsets.fromLTRB(16, 16, 16, 16),
+        decoration: const BoxDecoration(color: AppPalette.darkMaroon),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           const Text('YOUR PERSONAL SPACE', style: TextStyle(
             color: AppPalette.champagne, fontSize: 10,
             letterSpacing: 1.5, fontWeight: FontWeight.w600,
           )),
-          const SizedBox(height: 14),
-          Row(children: [
-            Container(width: 38, height: 38, decoration: BoxDecoration(shape: BoxShape.circle, color: Colors.white.withValues(alpha: .12), border: Border.all(color: AppPalette.gold.withValues(alpha: .6))),
-              child: Center(child: Text(widget.session.userName.isNotEmpty ? widget.session.userName[0].toUpperCase() : 'V', style: const TextStyle(color: AppPalette.gold, fontWeight: FontWeight.w700, fontSize: 15)))),
-            const SizedBox(width: 10),
-            Expanded(child: Text(widget.session.userName.isEmpty ? 'VedicVivah member' : widget.session.userName, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w600, fontSize: 13))),
-          ]),
+          const SizedBox(height: 12),
+          Material(
+            color: Colors.white.withValues(alpha: .07),
+            borderRadius: BorderRadius.circular(14),
+            child: InkWell(
+              borderRadius: BorderRadius.circular(14),
+              onTap: () => _selectPanel(6, workspaceTab: 1),
+              child: Padding(
+                padding: const EdgeInsets.all(11),
+                child: Row(children: [
+                  Container(
+                    width: 46, height: 46,
+                    alignment: Alignment.center,
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      color: AppPalette.gold.withValues(alpha: .18),
+                      border: Border.all(color: AppPalette.gold.withValues(alpha: .75), width: 1.3),
+                    ),
+                    child: Text(
+                      _sidebarDisplayName.isNotEmpty ? _sidebarDisplayName[0].toUpperCase() : 'V',
+                      style: const TextStyle(color: AppPalette.champagne, fontWeight: FontWeight.w700, fontSize: 18),
+                    ),
+                  ),
+                  const SizedBox(width: 11),
+                  Expanded(child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(_sidebarDisplayName, maxLines: 1, overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w700, fontSize: 14)),
+                      const SizedBox(height: 3),
+                      const Text('View your profile', style: TextStyle(color: AppPalette.champagne, fontSize: 11)),
+                    ],
+                  )),
+                  const Icon(Icons.chevron_right_rounded, color: AppPalette.gold, size: 21),
+                ]),
+              ),
+            ),
+          ),
         ]),
       ),
       Expanded(child: ListView(padding: const EdgeInsets.fromLTRB(10, 12, 10, 16), children: [
@@ -229,6 +258,7 @@ class _UserPanelShellState extends State<UserPanelShell> {
   String? _policyError;
   bool _subscriptionExpired = false;
   bool _approvalRestricted = false;
+  Map<String,dynamic> _sidebarProfile = {};
   List<Map<String,dynamic>> _pendingPolicies = [];
   @override void initState(){super.initState();_checkPendingPolicies();PushNotificationRouter.pending.addListener(_handlePendingNotificationTap);WidgetsBinding.instance.addPostFrameCallback((_)=>_handlePendingNotificationTap());}
   @override void dispose(){PushNotificationRouter.pending.removeListener(_handlePendingNotificationTap);super.dispose();}
@@ -249,6 +279,13 @@ class _UserPanelShellState extends State<UserPanelShell> {
   Future<Map<String,dynamic>?> _safeGet(String path) async {
     try{return await widget.apiClient.get(path,authenticated:true);}catch(_){return null;}
   }
+  String get _sidebarDisplayName {
+    final first = (_sidebarProfile['firstName'] ?? '').toString().trim();
+    final last = (_sidebarProfile['lastName'] ?? '').toString().trim();
+    final full = [first, last].where((part) => part.isNotEmpty).join(' ');
+    if (full.isNotEmpty) return full;
+    return widget.session.userName.trim().isEmpty ? 'VedicVivah member' : widget.session.userName.trim();
+  }
   Future<void> _loadAccountAccess() async {
     final results=await Future.wait([
       _safeGet('/subscription-plans/my-subscription'),
@@ -259,7 +296,7 @@ class _UserPanelShellState extends State<UserPanelShell> {
     if(!mounted)return;
     setState((){
       if(subscription!=null){final data=subscription['data'];_subscriptionExpired=data==null||(data is Map&&data['isExpired']==true);}
-      if(profile!=null){final data=profile['data'];final status=data is Map?data['approvalStatus']?.toString()??'Approved':'Approved';_approvalRestricted=status.toLowerCase()!='approved';}
+      if(profile!=null){final data=profile['data'];if(data is Map)_sidebarProfile=Map<String,dynamic>.from(data);final status=data is Map?data['approvalStatus']?.toString()??'Approved':'Approved';_approvalRestricted=status.toLowerCase()!='approved';}
     });
   }
 
