@@ -142,12 +142,24 @@ class _LoginScreenState extends State<LoginScreen> {
         child: LayoutBuilder(
           builder: (context, constraints) {
             final isWide = constraints.maxWidth >= 820;
-            return AnimatedSwitcher(
-              duration: const Duration(milliseconds: 350),
-              switchInCurve: Curves.easeOutCubic,
-              child: isWide
-                  ? _buildWideLayout(constraints)
-                  : _buildMobileLayout(constraints),
+            return TweenAnimationBuilder<double>(
+              tween: Tween(begin: 0, end: 1),
+              duration: const Duration(milliseconds: 620),
+              curve: Curves.easeOutCubic,
+              builder: (context, progress, child) => Opacity(
+                opacity: progress,
+                child: Transform.translate(
+                  offset: Offset(0, 18 * (1 - progress)),
+                  child: child,
+                ),
+              ),
+              child: AnimatedSwitcher(
+                duration: const Duration(milliseconds: 350),
+                switchInCurve: Curves.easeOutCubic,
+                child: isWide
+                    ? _buildWideLayout(constraints)
+                    : _buildMobileLayout(constraints),
+              ),
             );
           },
         ),
@@ -159,6 +171,7 @@ class _LoginScreenState extends State<LoginScreen> {
     final panelHeight = constraints.maxHeight > 700
         ? constraints.maxHeight - 52
         : 650.0;
+    final formInset = constraints.maxWidth < 1000 ? 34.0 : 58.0;
     return Center(
       key: const ValueKey('wide-login'),
       child: SingleChildScrollView(
@@ -186,8 +199,11 @@ class _LoginScreenState extends State<LoginScreen> {
                 const Expanded(flex: 5, child: _HeritageWelcomePanel()),
                 Expanded(
                   flex: 5,
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 58, vertical: 54),
+                  child: SingleChildScrollView(
+                    padding: EdgeInsets.symmetric(
+                      horizontal: formInset,
+                      vertical: 36,
+                    ),
                     child: _buildForm(isWide: true),
                   ),
                 ),
@@ -516,7 +532,7 @@ class _HeritageWelcomePanel extends StatelessWidget {
         ),
         const Positioned.fill(child: CustomPaint(painter: _HeritagePatternPainter())),
         Padding(
-          padding: const EdgeInsets.fromLTRB(52, 48, 46, 45),
+          padding: const EdgeInsets.fromLTRB(36, 42, 34, 38),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
@@ -604,14 +620,18 @@ class _HeritageWelcomePanel extends StatelessWidget {
                     ),
                   ),
                   const SizedBox(width: 9),
-                  const Text(
-                    'A NEW CHAPTER BEGINS WITH A MEANINGFUL CONNECTION',
-                    style: TextStyle(
-                      color: AppPalette.champagne,
-                      fontFamily: 'sans-serif',
-                      fontSize: 8,
-                      letterSpacing: 1.05,
-                      fontWeight: FontWeight.w600,
+                  const Flexible(
+                    child: Text(
+                      'A NEW CHAPTER BEGINS WITH A MEANINGFUL CONNECTION',
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        color: AppPalette.champagne,
+                        fontFamily: 'sans-serif',
+                        fontSize: 8,
+                        letterSpacing: 1.05,
+                        fontWeight: FontWeight.w600,
+                      ),
                     ),
                   ),
                 ],
