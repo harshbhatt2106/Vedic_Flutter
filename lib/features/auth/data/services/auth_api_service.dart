@@ -103,8 +103,8 @@ class AuthApiService {
     return payload['message']?.toString() ?? 'A new OTP has been requested.';
   }
 
-  Future<ResetRequestResult> forgotPassword(String email) async {
-    final payload = await _api.post('/auth/forgot-password', body: {'email': email});
+  Future<ResetRequestResult> forgotPassword(String mobileNumber) async {
+    final payload = await _api.post('/auth/forgot-password', body: {'mobileNumber': mobileNumber});
     if (payload['success'] != true) {
       throw FormatException(payload['message']?.toString() ?? 'Unable to start password reset.');
     }

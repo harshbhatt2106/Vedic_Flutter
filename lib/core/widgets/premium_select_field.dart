@@ -160,11 +160,14 @@ class PremiumSelectField<T> extends StatelessWidget {
               decoration: InputDecoration(
                 labelText: label,
                 // Without this, an empty field rests its label at the same
-                // spot as hintText instead of floating above it - the two
-                // strings (e.g. "Religion" and "Select Religion") rendered
-                // on top of each other read as overlapping/garbled text.
+                // spot as the placeholder instead of floating above it.
                 floatingLabelBehavior: FloatingLabelBehavior.always,
-                hintText: hintText ?? 'Select $label',
+                // No hintText here: the `child` Text below already renders
+                // its own placeholder ("Choose an option" / hintText) when
+                // nothing is selected. Setting hintText too made
+                // InputDecorator draw a second, independent placeholder
+                // string in the same spot - the two overlapped (e.g.
+                // "Select Education level" over "Choose an option").
                 helperText: helperText,
                 errorText: errorText,
                 enabled: enabled && !loading,

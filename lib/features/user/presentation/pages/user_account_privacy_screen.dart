@@ -36,7 +36,13 @@ class _UserAccountPrivacyScreenState extends State<UserAccountPrivacyScreen> wit
 
 class _AccountSettingsTab extends StatefulWidget{const _AccountSettingsTab({required this.api,required this.onSignOut});final ApiClient api;final Future<void> Function() onSignOut;@override State<_AccountSettingsTab> createState()=>_AccountSettingsTabState();}
 class _AccountSettingsTabState extends State<_AccountSettingsTab>{
-  bool loading=true,busy=false,usernameAvailable=false;int resendCooldown=0;Timer? resendTimer;String? error,notice;String email='',pendingEmail='',mobile='',verificationId='';
+  bool loading=true,usernameAvailable=false;int resendCooldown=0;Timer? resendTimer;String? error,notice;String email='',pendingEmail='',mobile='',verificationId='';
+  // Which single action is in flight, if any - was previously one shared
+  // `busy` bool, which disabled (and visually dimmed) every button on this
+  // whole tab the moment any one of them was clicked. Tracking the specific
+  // action's id instead means clicking "Update name" no longer also greys
+  // out the mobile/email/password/photo/delete buttons.
+  String? busyId;
   String mobileStep='idle';int mobileResendCooldown=0;Timer? mobileResendTimer;String mobileVerificationId='';
   final picker=ImagePicker();final confirmPassword=TextEditingController();
   Uint8List? photoPreview,primaryPhotoBytes;String primaryPhotoId='';
@@ -57,7 +63,7 @@ class _AccountSettingsTabState extends State<_AccountSettingsTab>{
       }
     }catch(_){}
   }
-  Future<void> run(Future<void> Function() fn)async{setState(() { busy=true; error=null; notice=null; });try{await fn();}catch(e){if(mounted)setState(()=>error=e.toString().replaceFirst('ApiException: ',''));}finally{if(mounted)setState(()=>busy=false);}}
+  Future<void> run(String id,Future<void> Function() fn)async{setState(() { busyId=id; error=null; notice=null; });try{await fn();}catch(e){if(mounted)setState(()=>error=e.toString().replaceFirst('ApiException: ',''));}finally{if(mounted)setState(()=>busyId=null);}}
   String photoPreviewName='';
   // Mirrors Web's AccountSettingsPage: picking a photo only previews it —
   // the upload happens on an explicit "Save photo", with a "Cancel" to
@@ -76,7 +82,7 @@ class _AccountSettingsTabState extends State<_AccountSettingsTab>{
   Future<void> confirmAccountPhoto() async {
     final bytes=photoPreview;final name=photoPreviewName;
     if(bytes==null)return;
-    await run(()async{
+    await run('photo',()async{
       await widget.api.putMultipartFile('/account/profile-picture',bytes:bytes,filename:name,authenticated:true);
       if(mounted)setState((){notice='Profile picture updated.';photoPreview=null;photoPreviewName='';});
       await _loadPrimaryPhoto();if(mounted)setState((){});
@@ -86,7 +92,7 @@ class _AccountSettingsTabState extends State<_AccountSettingsTab>{
     if(primaryPhotoId.isEmpty)return;
     final confirmed=await showDialog<bool>(context:context,builder:(ctx)=>AlertDialog(title:const Text('Remove profile picture?'),content:const Text('This removes your current profile photo.'),actions:[TextButton(onPressed:()=>Navigator.pop(ctx,false),child:const Text('Cancel')),FilledButton(onPressed:()=>Navigator.pop(ctx,true),child:const Text('Remove'))]));
     if(confirmed!=true)return;
-    await run(()async{
+    await run('photo',()async{
       await widget.api.delete('/user-profile/photos/$primaryPhotoId',authenticated:true);
       if(mounted)setState(()=>notice='Profile picture removed.');
       await _loadPrimaryPhoto();if(mounted)setState((){});
@@ -115,7 +121,7 @@ class _AccountSettingsTabState extends State<_AccountSettingsTab>{
   // Mirrors AccountSettingsPage.tsx's 3-step flow exactly: request (password
   // + new number) -> OTP to the CURRENT number -> OTP to the NEW number.
   Future<void> requestMobileChange() async {
-    await run(()async{
+    await run('mobileStep',()async{
       final value=newMobile.text.trim().replaceAll(RegExp(r'\D'),'');
       if(!RegExp(r'^\d{10}$').hasMatch(value))throw Exception('Enter a valid 10-digit mobile number.');
       if(mobilePassword.text.isEmpty)throw Exception('Enter your current password to continue.');
@@ -129,7 +135,7 @@ class _AccountSettingsTabState extends State<_AccountSettingsTab>{
     });
   }
   Future<void> verifyCurrentMobileOtp() async {
-    await run(()async{
+    await run('mobileStep',()async{
       final otp=mobileOtp.text.trim();
       if(otp.length!=6)throw Exception('Enter the 6-digit code sent to your current mobile number.');
       await widget.api.post('/account/mobile-change/verify-current',body:{'verificationId':mobileVerificationId,'newMobileNumber':newMobile.text.trim(),'otp':otp},authenticated:true);
@@ -139,7 +145,7 @@ class _AccountSettingsTabState extends State<_AccountSettingsTab>{
     });
   }
   Future<void> verifyNewMobileOtp() async {
-    await run(()async{
+    await run('mobileStep',()async{
       final otp=mobileOtp.text.trim();
       if(otp.length!=6)throw Exception('Enter the 6-digit code sent to your new mobile number.');
       await widget.api.post('/account/mobile-change/verify-new',body:{'verificationId':mobileVerificationId,'newMobileNumber':newMobile.text.trim(),'otp':otp},authenticated:true);
@@ -150,7 +156,7 @@ class _AccountSettingsTabState extends State<_AccountSettingsTab>{
   }
   Future<void> resendMobileOtp() async {
     if(mobileResendCooldown>0||mobileVerificationId.isEmpty)return;
-    await run(()async{
+    await run('mobileStep',()async{
       await widget.api.post('/account/mobile-change/resend',body:{'verificationId':mobileVerificationId,'newMobileNumber':newMobile.text.trim()},authenticated:true);
       setState(()=>notice='A new code has been sent.');
       startMobileResendCooldown();
@@ -178,7 +184,7 @@ class _AccountSettingsTabState extends State<_AccountSettingsTab>{
     )));
     if(confirmed!=true||married==null)return;
     verificationId='';
-    await run(()async{
+    await run('delete',()async{
       final r=await widget.api.post('/account/delete/request',body:const {},authenticated:true);
       final d=r['data'];
       final id=d is Map?d['verificationId']?.toString()??'':'';
@@ -241,25 +247,28 @@ class _AccountSettingsTabState extends State<_AccountSettingsTab>{
     ]),
   );
   Widget _banner(String text,Color color,IconData icon)=>Container(margin:const EdgeInsets.only(bottom:14),padding:const EdgeInsets.all(12),decoration:BoxDecoration(color:color.withValues(alpha:.08),borderRadius:BorderRadius.circular(12),border:Border.all(color:color.withValues(alpha:.25))),child:Row(children:[Icon(icon,color:color,size:19),const SizedBox(width:9),Expanded(child:Text(text,style:TextStyle(color:color,fontSize:12)))]));
-  Widget action(String label,VoidCallback fn)=>SizedBox(width:double.infinity,child:FilledButton(onPressed:busy?null:fn,child:Text(label)));
+  Widget action(String id,String label,VoidCallback fn)=>SizedBox(width:double.infinity,child:FilledButton(
+    onPressed:busyId==id?null:fn,
+    child:busyId==id?const SizedBox(height:18,width:18,child:CircularProgressIndicator(strokeWidth:2,color:AppPalette.champagne)):Text(label),
+  ));
   @override Widget build(BuildContext context){if(loading)return const _AccountSkeleton();return RefreshIndicator(onRefresh:load,child:ListView(padding:const EdgeInsets.fromLTRB(18,18,18,30),children:[
     if(error!=null)_banner(error!,AppPalette.error,Icons.error_outline),if(notice!=null)_banner(notice!,const Color(0xFF287A55),AppIcons.taskDone),
     panel(Column(children:[
       heading('Personal details',Icons.badge_outlined),
       field('First name',first),field('Last name',last),
-      action('Update name',()=>run(()async{if(first.text.trim().isEmpty)throw Exception('First name is required.');await widget.api.put('/account/name',body:{'firstName':first.text.trim(),'lastName':last.text.trim().isEmpty?null:last.text.trim()},authenticated:true);setState(()=>notice='Name updated.');})),
+      action('name','Update name',()=>run('name',()async{if(first.text.trim().isEmpty)throw Exception('First name is required.');await widget.api.put('/account/name',body:{'firstName':first.text.trim(),'lastName':last.text.trim().isEmpty?null:last.text.trim()},authenticated:true);setState(()=>notice='Name updated.');})),
     ])),
     panel(delay:30,Column(children:[
       heading('Username',Icons.alternate_email_rounded),
       field('Username',username,onChanged:(_)=>setState(()=>usernameAvailable=false)),
-      action('Check availability',()=>run(()async{
+      action('checkUsername','Check availability',()=>run('checkUsername',()async{
         final value=username.text.trim();
         if(!RegExp(r'^[a-zA-Z0-9._]{3,30}$').hasMatch(value))throw Exception('Use 3–30 letters, numbers, dots or underscores.');
         final r=await widget.api.get('/account/username-availability?username='+Uri.encodeQueryComponent(value),authenticated:true);
         final d=r['data'];usernameAvailable=d is Map&&d['available']==true;
         setState(()=>notice=usernameAvailable?'Username is available.':'Username is not available.');
       })),
-      action('Update username',()=>run(()async{
+      action('updateUsername','Update username',()=>run('updateUsername',()async{
         final value=username.text.trim();
         if(!RegExp(r'^[a-zA-Z0-9._]{3,30}$').hasMatch(value))throw Exception('Use 3–30 letters, numbers, dots or underscores.');
         if(!usernameAvailable)throw Exception('Check that the username is available before saving.');
@@ -275,13 +284,13 @@ class _AccountSettingsTabState extends State<_AccountSettingsTab>{
       if(mobileStep=='idle')...[
         Text(mobile.isEmpty?'Not added':mobile),
         const SizedBox(height:8),
-        Align(alignment:Alignment.centerLeft,child:TextButton(onPressed:busy?null:()=>setState((){mobileStep='step1';newMobile.text=mobile;}),child:const Text('Edit'))),
+        Align(alignment:Alignment.centerLeft,child:TextButton(onPressed:()=>setState((){mobileStep='step1';newMobile.text=mobile;}),child:const Text('Edit'))),
       ],
       if(mobileStep=='step1')...[
         field('New 10-digit mobile number',newMobile,onChanged: (_){}),
         field('Current password',mobilePassword,secret:true),
         Row(children:[
-          Expanded(child:action('Send code',requestMobileChange)),
+          Expanded(child:action('mobileStep','Send code',requestMobileChange)),
           const SizedBox(width:8),
           TextButton(onPressed:resetMobile,child:const Text('Cancel')),
         ]),
@@ -290,7 +299,7 @@ class _AccountSettingsTabState extends State<_AccountSettingsTab>{
         Text(mobileStep=='step2'?'Enter the 6-digit code sent to your current mobile number, to confirm it\'s you':'Enter the 6-digit code sent to ${newMobile.text.trim()}'),
         field('6-digit code',mobileOtp),
         Row(children:[
-          Expanded(child:action(busy?'Verifying...':'Verify',mobileStep=='step2'?verifyCurrentMobileOtp:verifyNewMobileOtp)),
+          Expanded(child:action('mobileStep','Verify',mobileStep=='step2'?verifyCurrentMobileOtp:verifyNewMobileOtp)),
           const SizedBox(width:8),
           TextButton(onPressed:resetMobile,child:const Text('Cancel')),
         ]),
@@ -306,7 +315,7 @@ class _AccountSettingsTabState extends State<_AccountSettingsTab>{
       // Mirrors AccountSettingsPage.xaml.cs's OnSubmitEmailChangeClicked: this
       // is a one-step request for admin review, not an OTP flow — the
       // backend's /account/email-change route has no verify/resend step.
-      action('Submit for review',()=>run(()async{
+      action('email','Submit for review',()=>run('email',()async{
         final emailValue=newEmail.text.trim();
         if(!emailValue.contains('@')||!emailValue.split('@').last.contains('.'))throw Exception('Enter a valid email address.');
         if(current.text.isEmpty)throw Exception('Enter your current password to continue.');
@@ -317,7 +326,7 @@ class _AccountSettingsTabState extends State<_AccountSettingsTab>{
     panel(delay:120,Column(children:[
       heading('Change password',Icons.lock_outline_rounded),
       field('Current password',current,secret:true),field('New password',newPassword,secret:true),field('Confirm new password',confirmPassword,secret:true),
-      action('Update password',()=>run(()async{if(current.text.isEmpty)throw Exception('Enter your current password.');if(newPassword.text.length<8||newPassword.text.length>128)throw Exception('New password must be 8–128 characters.');if(newPassword.text==current.text)throw Exception('New password must be different from your current password.');if(newPassword.text!=confirmPassword.text)throw Exception('New password and confirmation do not match.');await widget.api.put('/account/password',body:{'currentPassword':current.text,'newPassword':newPassword.text},authenticated:true);setState(() { notice='Password changed.'; current.clear(); newPassword.clear(); confirmPassword.clear(); });})),
+      action('password','Update password',()=>run('password',()async{if(current.text.isEmpty)throw Exception('Enter your current password.');if(newPassword.text.length<8||newPassword.text.length>128)throw Exception('New password must be 8–128 characters.');if(newPassword.text==current.text)throw Exception('New password must be different from your current password.');if(newPassword.text!=confirmPassword.text)throw Exception('New password and confirmation do not match.');await widget.api.put('/account/password',body:{'currentPassword':current.text,'newPassword':newPassword.text},authenticated:true);setState(() { notice='Password changed.'; current.clear(); newPassword.clear(); confirmPassword.clear(); });})),
     ])),
     panel(delay:150,Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
       heading('Profile picture',Icons.photo_camera_outlined),
@@ -325,21 +334,21 @@ class _AccountSettingsTabState extends State<_AccountSettingsTab>{
         Container(width:64,height:64,decoration:BoxDecoration(shape:BoxShape.circle,gradient:photoPreview==null&&primaryPhotoBytes==null?const LinearGradient(colors:[AppPalette.gold,AppPalette.champagne]):null),clipBehavior:Clip.antiAlias,child:photoPreview!=null?Image.memory(photoPreview!,fit:BoxFit.cover):primaryPhotoBytes!=null?Image.memory(primaryPhotoBytes!,fit:BoxFit.cover):const Icon(Icons.person,color:AppPalette.darkMaroon,size:30)),
         const SizedBox(width:14),
         if(photoPreview==null)Expanded(child:Wrap(spacing:8,runSpacing:8,children:[
-          OutlinedButton.icon(onPressed:busy?null:pickAccountPhoto,icon:const Icon(Icons.photo_camera_outlined,size:16,color:Color(0xFF477F91)),label:const Text('Change profile picture')),
-          if(primaryPhotoId.isNotEmpty)OutlinedButton.icon(onPressed:busy?null:removeAccountPhoto,style:OutlinedButton.styleFrom(foregroundColor:AppPalette.error,side:const BorderSide(color:AppPalette.error)),icon:const Icon(Icons.delete_outline,size:16,color:AppPalette.error),label:const Text('Remove')),
+          OutlinedButton.icon(onPressed:busyId=='photo'?null:pickAccountPhoto,icon:const Icon(Icons.photo_camera_outlined,size:16,color:Color(0xFF477F91)),label:const Text('Change profile picture')),
+          if(primaryPhotoId.isNotEmpty)OutlinedButton.icon(onPressed:busyId=='photo'?null:removeAccountPhoto,style:OutlinedButton.styleFrom(foregroundColor:AppPalette.error,side:const BorderSide(color:AppPalette.error)),icon:const Icon(Icons.delete_outline,size:16,color:AppPalette.error),label:const Text('Remove')),
         ])),
       ]),
       if(photoPreview!=null)Padding(padding:const EdgeInsets.only(top:12),child:Row(children:[
-        Expanded(child:OutlinedButton(onPressed:busy?null:cancelAccountPhoto,child:const Text('Cancel'))),
+        Expanded(child:OutlinedButton(onPressed:busyId=='photo'?null:cancelAccountPhoto,child:const Text('Cancel'))),
         const SizedBox(width:10),
-        Expanded(child:FilledButton(onPressed:busy?null:confirmAccountPhoto,child:const Text('Save photo'))),
+        Expanded(child:FilledButton(onPressed:busyId=='photo'?null:confirmAccountPhoto,child:const Text('Save photo'))),
       ])),
     ])),
     panel(delay:180,Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
       heading('Account security',Icons.shield_outlined),
       Container(padding:const EdgeInsets.all(10),decoration:BoxDecoration(color:AppPalette.error.withValues(alpha:.06),borderRadius:BorderRadius.circular(10),border:Border.all(color:AppPalette.error.withValues(alpha:.2))),child:const Text('Deleting your account permanently removes your profile, photos, messages and all activity. This cannot be undone.',style:TextStyle(fontSize:12,color:AppPalette.error))),
       const SizedBox(height:10),
-      SizedBox(width:double.infinity,child:OutlinedButton.icon(onPressed:busy?null:deleteAccount,style:OutlinedButton.styleFrom(foregroundColor:AppPalette.error,side:const BorderSide(color:AppPalette.error)),icon:const Icon(AppIcons.delete,size:16,color:AppPalette.error),label:const Text('Delete account permanently'))),
+      SizedBox(width:double.infinity,child:OutlinedButton.icon(onPressed:busyId=='delete'?null:deleteAccount,style:OutlinedButton.styleFrom(foregroundColor:AppPalette.error,side:const BorderSide(color:AppPalette.error)),icon:const Icon(AppIcons.delete,size:16,color:AppPalette.error),label:const Text('Delete account permanently'))),
     ])),
   ]));}
 }

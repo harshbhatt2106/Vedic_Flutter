@@ -76,8 +76,8 @@ class AuthRepository {
   Future<String> resendEmailOtp(String registrationId) =>
       _api.resendEmailOtp(registrationId);
 
-  Future<ResetRequestResult> forgotPassword(String email) =>
-      _api.forgotPassword(email);
+  Future<ResetRequestResult> forgotPassword(String mobileNumber) =>
+      _api.forgotPassword(mobileNumber);
 
   Future<void> verifyPasswordResetOtp({
     required String resetRequestId,

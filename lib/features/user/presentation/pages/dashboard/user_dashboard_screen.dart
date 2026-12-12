@@ -10,18 +10,32 @@ import '../../../../admin/presentation/widgets/admin_motion.dart';
 import '../../../../auth/data/models/auth_models.dart';
 
 class UserDashboardScreen extends StatefulWidget {
- const UserDashboardScreen({super.key,required this.apiClient,required this.session,required this.onSignOut,required this.onNavigate, required this.onOpenMenu});
+ const UserDashboardScreen({super.key,required this.apiClient,required this.session,required this.onSignOut,required this.onNavigate, required this.onOpenMenu, this.onOpenBiodataSection});
  final ApiClient apiClient; final AuthSession session; final Future<void> Function() onSignOut; final ValueChanged<int> onNavigate;
   final VoidCallback onOpenMenu;
- @override State<UserDashboardScreen> createState()=>_UserDashboardScreenState();
+  // Opens My Profile / Biodata straight to the given wizard section id
+  // (UserProfileEditorScreen._sectionIds) instead of just the editor's
+  // first/last-viewed card.
+  final void Function(String sectionId)? onOpenBiodataSection;
+ @override State<UserDashboardScreen> createState()=>UserDashboardScreenState();
 }
-class _UserDashboardScreenState extends State<UserDashboardScreen>{
+// Public (not _-prefixed) so the shell can hold a GlobalKey to it and force
+// a refresh when the user returns to this tab - this screen lives inside an
+// IndexedStack, so switching back to it does not rebuild or re-run initState,
+// and its own 45s auto-refresh timer is not quick enough to reflect a biodata
+// save made moments ago on another tab.
+class UserDashboardScreenState extends State<UserDashboardScreen>{
  bool _loading=true; String? _error; Map<String,dynamic>? _profile; Map<String,dynamic>? _myStory;
  List<dynamic> _photos=[],_shortlist=[],_notifications=[],_stories=[]; int _referenceCount=0,_matchCount=0,_unreadCount=0; Uint8List? _primaryPhotoBytes;
  bool _notificationsFailed=false,_shortlistFailed=false;
  Timer? _autoRefreshTimer;
  @override void initState(){super.initState();_load();_autoRefreshTimer=Timer.periodic(const Duration(seconds:45),(_)=>_load(silent:true));}
  @override void dispose(){_autoRefreshTimer?.cancel();super.dispose();}
+ // Called by the shell via GlobalKey whenever the user lands back on this
+ // tab, so profile/photo/reference counts saved elsewhere show up right away
+ // instead of waiting for the 45s timer. silent: true keeps the existing
+ // content on screen instead of flashing the loading skeleton.
+ Future<void> refresh()=>_load(silent:true);
  Future<void> _load({bool silent=false}) async{
  if(!silent)setState((){_loading=true;_error=null;});
  _notificationsFailed=false;_shortlistFailed=false;
@@ -85,26 +99,57 @@ class _UserDashboardScreenState extends State<UserDashboardScreen>{
  finally{if(mounted)setState(()=>_loading=false);}
  }
  bool _filled(Map<String,dynamic> p,List<String> keys)=>keys.every((k)=>p[k]!=null&&p[k].toString().trim().isNotEmpty);
- // Labels and grouping mirror DashboardPage.tsx's biodataSections exactly.
+ bool _truthy(Map<String,dynamic> p,String key)=>p[key]?.toString().toLowerCase()=='true';
+ // Labels, grouping and field lists mirror UserProfileEditorScreen's 7 wizard
+ // cards (_wizardSectionsComplete) field-for-field, including the two
+ // conditional fields - not DashboardPage.tsx's 8 narrower groups, because
+ // Web's own biodata editor never merges Personal/Physical or
+ // Location/Residence into one card the way this app's wizard does. Counting
+ // by this app's actual 7 cards (instead of 8 narrower labels that split two
+ // of those cards in two) is what keeps this screen's total in step with the
+ // editor's: both now count the same 9 requirements (7 cards + photo +
+ // 3 references), so one can never show 100% while the other still has
+ // something outstanding.
  static const _sections=<String,List<String>>{
-   'Personal details':['firstName','dateOfBirth','gender'],
-   'Religion & community':['religionId','casteId','motherTongue'],
-   'Education & career':['education','profession'],
-   'Physical details':['heightFeet','heightInches','weight'],
-   'Family details':['fatherName','motherName'],
-   'Location':['countryId','stateId','cityId'],
-   'Residence':['pinCode'],
+   'Personal information':['firstName','lastName','dateOfBirth','gender','timeOfBirth','birthCountryId','birthStateId','birthCityId','disabilityStatus','heightFeet','heightInches','weight'],
+   'Religion & community':['religionId','casteId','subCasteId','community','motherTongueId'],
+   'Education & career':['qualificationId','courseId','educationFieldId','occupationId','professionId','yearlyIncome'],
+   'Family information':['fatherName','motherName','brother','sister','marriedBrotherCount','marriedSisterCount','nanajiName','mosalSurname','maritalStatus'],
+   'Location & residence':['countryId','stateId','cityId','pinCode','nativePlace','area','residenceType','areaInSqFt','roomCount'],
    'About me':['aboutMe'],
  };
+ // Maps each label above to the matching wizard section id
+ // (UserProfileEditorScreen._sectionIds), so tapping a missing chip opens
+ // My Profile / Biodata straight to that card.
+ static const _bioDataSectionFor=<String,String>{
+   'Personal information':'personal',
+   'Religion & community':'community',
+   'Education & career':'education',
+   'Family information':'family',
+   'Location & residence':'location',
+   'About me':'about',
+   'Hobbies & habits':'hobbies-habits',
+ };
  List<String> get _missingSections{final p=_profile;final out=<String>[];
-   for(final entry in _sections.entries){if(p==null||!_filled(p,entry.value))out.add(entry.key);}
-   // The completion meter has ten requirements: eight biodata sections,
-   // three verified references, and at least one profile photo.
+   for(final entry in _sections.entries){
+     if(p==null||!_filled(p,entry.value)){out.add(entry.key);continue;}
+     // Same two conditional requirements as _wizardSectionsComplete: a
+     // disability explanation once disability status is set, and a yearly
+     // income figure unless the user marked it private.
+     if(entry.key=='Personal information'&&_truthy(p,'disabilityStatus')&&!_filled(p,['disabilityDetails'])){out.add(entry.key);continue;}
+     if(entry.key=='Family information'&&!_truthy(p,'isYearlyIncomePrivate')&&!_filled(p,['familyYearlyIncome'])){out.add(entry.key);continue;}
+   }
+   // The completion meter has nine requirements: the 6 field-based cards
+   // above, hobbies & habits, three verified references, and at least one
+   // profile photo - the exact same 9 My Bio Data's own wizard counts
+   // (_overallComplete), so this count and that screen's can never disagree.
+   final hobbies=p?['hobbies'],habits=p?['habits'];
+   if((hobbies is! List||hobbies.isEmpty)||(habits is! List||habits.isEmpty))out.add('Hobbies & habits');
    if(_referenceCount<3)out.add('Three relative contacts');
    if(_photos.isEmpty)out.add('Profile photo');
    return out;
  }
- int get _done=>10-_missingSections.length;
+ int get _done=>9-_missingSections.length;
  int _age(dynamic raw){final d=DateTime.tryParse(raw?.toString()??'');if(d==null)return 0;final now=DateTime.now();var a=now.year-d.year;if(now.month<d.month||(now.month==d.month&&now.day<d.day))a--;return a;}
  String get _name{final n='${_profile?['firstName']??''} ${_profile?['lastName']??''}'.trim();final fallback=widget.session.userName.trim();return n.isEmpty?(fallback.isEmpty?'VedicVivah member':fallback):n;}
  String get _initial=>_name.trim().isEmpty?'V':_name.trim()[0].toUpperCase();
@@ -117,7 +162,12 @@ class _UserDashboardScreenState extends State<UserDashboardScreen>{
  Widget build(BuildContext context) {
    final p=_profile;
    final done=_done;
-   final percent=done*10;
+   // Was hardcoded as done*10 (assuming a 10-item total that predates
+   // hobbies & habits being added as its own requirement) - that silently
+   // drifted from whatever _done's real denominator is. Deriving it from the
+   // actual 9-item total keeps this percent and the "$done of 9" text below
+   // in agreement with each other and with My Bio Data's own percent.
+   final percent=(done/9*100).round();
    if(_loading)return Scaffold(backgroundColor:AppPalette.background,appBar:_appBar(),body:_skeleton());
    return Scaffold(
      backgroundColor:AppPalette.background,
@@ -240,6 +290,17 @@ class _UserDashboardScreenState extends State<UserDashboardScreen>{
    }),
    const SizedBox(height:6),
  ]);
+ // 'Profile photo' and 'Three relative contacts' live on their own tabs, not
+ // in the biodata wizard, so they still route through the generic
+ // onNavigate(workspace-tab) scheme; every other missing item opens My
+ // Profile / Biodata straight to its matching wizard card.
+ void _openMissing(String label){
+   if(label=='Profile photo'){widget.onNavigate(12);return;}
+   if(label=='Three relative contacts'){widget.onNavigate(16);return;}
+   final section=_bioDataSectionFor[label];
+   if(section!=null&&widget.onOpenBiodataSection!=null){widget.onOpenBiodataSection!(section);}
+   else{widget.onNavigate(11);}
+ }
  Widget _strength(int percent,int done){
    final missing=_missingSections;final complete=missing.isEmpty;
    return UserSurfaceCard(padding:const EdgeInsets.all(15),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
@@ -249,12 +310,12 @@ class _UserDashboardScreenState extends State<UserDashboardScreen>{
      const SizedBox(height:8),
      // Mirrors DashboardPage.tsx's 100%-complete state: heading/subtext switch
      // to "Complete & ready" with a check confirmation instead of the chip list.
-     Text(complete?'Complete & ready':'$done of ${_sections.length+2} sections complete',style:const TextStyle(color:AppPalette.ink,fontSize:13,fontWeight:FontWeight.w600,fontFamily:'sans-serif')),
+     Text(complete?'Complete & ready':'$done of ${_sections.length+3} sections complete',style:const TextStyle(color:AppPalette.ink,fontSize:13,fontWeight:FontWeight.w600,fontFamily:'sans-serif')),
      const SizedBox(height:3),
      Text(complete?'Families can see a full picture of you.':'Complete profiles receive more genuine interest.',style:const TextStyle(color:AppPalette.secondary,fontSize:11,fontFamily:'sans-serif')),
      if(complete)Padding(padding:const EdgeInsets.only(top:11),child:Row(children:const[Icon(Icons.check_circle_rounded,size:16,color:Color(0xFF356B4A)),SizedBox(width:6),Text('All sections complete',style:TextStyle(color:Color(0xFF356B4A),fontSize:12,fontWeight:FontWeight.w600))]))
      else Padding(padding:const EdgeInsets.only(top:11),child:Wrap(spacing:7,runSpacing:7,children:[
-       ...missing.take(4).map((name)=>ActionChip(onPressed:()=>widget.onNavigate(11),backgroundColor:AppPalette.background,side:const BorderSide(color:AppPalette.border),label:Text(name,style:const TextStyle(fontSize:10,color:AppPalette.darkMaroon,fontWeight:FontWeight.w600)),labelPadding:const EdgeInsets.symmetric(horizontal:2))),
+       ...missing.take(4).map((name)=>ActionChip(onPressed:()=>_openMissing(name),backgroundColor:AppPalette.background,side:const BorderSide(color:AppPalette.border),label:Text(name,style:const TextStyle(fontSize:10,color:AppPalette.darkMaroon,fontWeight:FontWeight.w600)),labelPadding:const EdgeInsets.symmetric(horizontal:2))),
        if(missing.length>4)Padding(padding:const EdgeInsets.symmetric(vertical:7),child:Text('+ ${missing.length-4} more',style:const TextStyle(color:AppPalette.secondary,fontSize:10))),
      ])),
    ]));

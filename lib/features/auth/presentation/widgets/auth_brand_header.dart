@@ -9,15 +9,15 @@ class AuthBrandHeader extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
     Row(children: [
-      const BrandMark(size: 42),
-      const SizedBox(width: 12),
-      const Text('VEDICVIVAH', style: TextStyle(color: AppPalette.darkMaroon, fontFamily: 'serif', fontWeight: FontWeight.w700, letterSpacing: 2.5, fontSize: 16)),
+      const BrandMark(size: 32),
+      const SizedBox(width: 10),
+      const Text('VEDICVIVAH', style: TextStyle(color: AppPalette.darkMaroon, fontFamily: 'serif', fontWeight: FontWeight.w700, letterSpacing: 2.2, fontSize: 14)),
     ]),
-    const SizedBox(height: 30),
-    Row(children: [Container(width: 28, height: 1, color: AppPalette.gold), const SizedBox(width: 10), Text(eyebrow.toUpperCase(), style: const TextStyle(fontFamily: 'sans-serif', fontSize: 10, letterSpacing: 2, fontWeight: FontWeight.w700, color: AppPalette.gold))]),
-    const SizedBox(height: 12),
-    Text(title, style: Theme.of(context).textTheme.headlineLarge),
-    const SizedBox(height: 9),
-    Text(subtitle, style: const TextStyle(fontFamily: 'sans-serif', color: AppPalette.secondary, fontSize: 14, height: 1.55)),
+    const SizedBox(height: 20),
+    Row(children: [Container(width: 24, height: 1, color: AppPalette.gold), const SizedBox(width: 9), Text(eyebrow.toUpperCase(), style: const TextStyle(fontFamily: 'sans-serif', fontSize: 9, letterSpacing: 1.8, fontWeight: FontWeight.w700, color: AppPalette.gold))]),
+    const SizedBox(height: 10),
+    Text(title, style: const TextStyle(fontSize: 26, height: 1.18, fontWeight: FontWeight.w600, color: AppPalette.ink)),
+    const SizedBox(height: 7),
+    Text(subtitle, style: const TextStyle(fontFamily: 'sans-serif', color: AppPalette.secondary, fontSize: 13, height: 1.5)),
   ]);
 }

@@ -7,7 +7,7 @@ import '../../../../core/api/api_client.dart';
 import '../../data/models/auth_models.dart';
 import '../../data/repositories/auth_repository.dart';
 import 'auth_role_landing_screen.dart';
-import 'landing_screen.dart';
+import 'login_screen.dart';
 
 class AuthGate extends StatefulWidget {
   const AuthGate({
@@ -36,7 +36,7 @@ class _AuthGateState extends State<AuthGate> {
 
       final session = snapshot.data;
       return session == null
-          ? LandingScreen(
+          ? LoginScreen(
               repository: widget.repository,
               apiClient: widget.apiClient,
             )

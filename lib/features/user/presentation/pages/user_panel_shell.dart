@@ -25,8 +25,22 @@ class UserPanelShell extends StatefulWidget {
 
 class _UserPanelShellState extends State<UserPanelShell> {
   final GlobalKey<ScaffoldState> _scaffoldKey = GlobalKey<ScaffoldState>();
+  final GlobalKey<UserDashboardScreenState> _dashboardKey = GlobalKey<UserDashboardScreenState>();
   int _index = 0;
   int _workspaceInitialTab = 0;
+  String? _biodataSection;
+  // The dashboard's "what's missing" chips route here instead of through
+  // _navigateFromDashboard(11), so the biodata editor opens straight to the
+  // relevant card rather than wherever it was last left.
+  Future<void> _openBiodataSection(String sectionId) async {
+    if (_approvalRestricted) await _loadAccountAccess();
+    if (!mounted) return;
+    setState(() {
+      _biodataSection = sectionId;
+      _workspaceInitialTab = 1;
+      _index = 6;
+    });
+  }
   Future<void> _navigateFromDashboard(int target) async {
     // Approval may have changed while this session was open. Refresh before
     // enforcing the restriction so an approved member is not left locked.
@@ -48,6 +62,7 @@ class _UserPanelShellState extends State<UserPanelShell> {
         _index = target;
       }
     });
+    if (_index == 0) _dashboardKey.currentState?.refresh();
   }
   // Mirrors MAUI's FirebaseNotificationService.NavigateForType: routes a
   // tapped push notification to the matching screen inside this shell.
@@ -104,6 +119,7 @@ class _UserPanelShellState extends State<UserPanelShell> {
       _index = index;
       if (index == 6) _workspaceInitialTab = workspaceTab ?? 0;
     });
+    if (index == 0) _dashboardKey.currentState?.refresh();
 
     // Preserve the existing account/subscription refresh when entering these
     // areas, without issuing the same request twice after an approval refresh.
@@ -250,13 +266,13 @@ class _UserPanelShellState extends State<UserPanelShell> {
   @override
   Widget build(BuildContext context) {
     final pages = <Widget>[
-      UserDashboardScreen(apiClient: widget.apiClient, session: widget.session, onSignOut: widget.onSignOut, onNavigate: _navigateFromDashboard, onOpenMenu: _openSidebar),
+      UserDashboardScreen(key: _dashboardKey, apiClient: widget.apiClient, session: widget.session, onSignOut: widget.onSignOut, onNavigate: _navigateFromDashboard, onOpenBiodataSection: _openBiodataSection, onOpenMenu: _openSidebar),
       UserToolsScreen(apiClient: widget.apiClient, kind: UserToolKind.notifications, onOpenMenu: _openSidebar),
       UserToolsScreen(apiClient: widget.apiClient, kind: UserToolKind.shortlist, onOpenMenu: _openSidebar, onFindMatches: () => _navigateFromDashboard(10)),
       UserToolsScreen(apiClient: widget.apiClient, kind: UserToolKind.blocked, onOpenMenu: _openSidebar),
       UserToolsScreen(apiClient: widget.apiClient, kind: UserToolKind.reports, onOpenMenu: _openSidebar),
       UserInterestsScreen(apiClient: widget.apiClient, onOpenChat: ()=>_navigateFromDashboard(13), onOpenMenu: _openSidebar, onFindMatches: ()=>_navigateFromDashboard(10)),
-      UserWorkspaceScreen(apiClient: widget.apiClient, initialTab: _workspaceInitialTab, subscriptionExpired: _subscriptionExpired, approvalRestricted: _approvalRestricted, onSubscriptionCheck: (){_loadAccountAccess();}, onOpenMenu: _openSidebar, onWorkspaceTabChanged: (tab){if(mounted&&_workspaceInitialTab!=tab)setState(()=>_workspaceInitialTab=tab);}),
+      UserWorkspaceScreen(apiClient: widget.apiClient, initialTab: _workspaceInitialTab, initialBiodataSection: _biodataSection, subscriptionExpired: _subscriptionExpired, approvalRestricted: _approvalRestricted, onSubscriptionCheck: (){_loadAccountAccess();}, onOpenMenu: _openSidebar, onWorkspaceTabChanged: (tab){if(mounted&&_workspaceInitialTab!=tab)setState(()=>_workspaceInitialTab=tab);}),
       UserAccountPrivacyScreen(apiClient: widget.apiClient, onSignOut: widget.onSignOut, onOpenMenu: _openSidebar),
     ];
     // This shell has no Navigator stack of its own (sections are swapped via
@@ -266,7 +282,10 @@ class _UserPanelShellState extends State<UserPanelShell> {
     return PopScope(
       canPop: _index == 0,
       onPopInvokedWithResult: (didPop, result) {
-        if (!didPop) setState(() => _index = 0);
+        if (!didPop) {
+          setState(() => _index = 0);
+          _dashboardKey.currentState?.refresh();
+        }
       },
       child: Scaffold(
       key: _scaffoldKey,

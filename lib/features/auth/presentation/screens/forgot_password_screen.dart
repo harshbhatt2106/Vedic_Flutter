@@ -10,7 +10,7 @@ import '../widgets/auth_feedback.dart';
 import '../widgets/auth_text_field.dart';
 import 'login_screen.dart';
 
-enum _RecoveryStep { email, otp, password, success }
+enum _RecoveryStep { mobile, otp, password, success }
 
 class ForgotPasswordScreen extends StatefulWidget {
   const ForgotPasswordScreen({super.key, required this.repository, required this.apiClient});
@@ -21,15 +21,15 @@ class ForgotPasswordScreen extends StatefulWidget {
 }
 
 class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
-  final _email = TextEditingController(), _otp = TextEditingController(), _password = TextEditingController(), _confirm = TextEditingController();
-  _RecoveryStep _step = _RecoveryStep.email;
+  final _mobile = TextEditingController(), _otp = TextEditingController(), _password = TextEditingController(), _confirm = TextEditingController();
+  _RecoveryStep _step = _RecoveryStep.mobile;
   String? _requestId, _error, _info;
   bool _loading = false, _showPassword = false, _showConfirm = false;
   int _cooldown = 0;
   Timer? _timer;
 
   @override
-  void dispose() { _timer?.cancel(); _email.dispose(); _otp.dispose(); _password.dispose(); _confirm.dispose(); super.dispose(); }
+  void dispose() { _timer?.cancel(); _mobile.dispose(); _otp.dispose(); _password.dispose(); _confirm.dispose(); super.dispose(); }
 
   void _startCooldown() {
     _timer?.cancel();
@@ -51,17 +51,14 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
     } finally { if (mounted) setState(() => _loading = false); }
   }
 
-  Future<void> _sendEmail() async {
-    final error = AuthValidation.email(_email.text);
+  Future<void> _sendMobile() async {
+    final error = AuthValidation.mobile(_mobile.text.trim());
     if (error != null) { setState(() => _error = error); return; }
     await _run(() async {
-      final result = await widget.repository.forgotPassword(_email.text.trim().toLowerCase());
+      final result = await widget.repository.forgotPassword(_mobile.text.trim());
       _requestId = result.resetRequestId;
       _otp.clear();
-      // Backend sends this OTP via SMS to the registered mobile number, not
-      // email (ForgotPasswordCommandHandler calls emailOutboxRepository.AddSms) —
-      // copy matched to Web's ForgotPasswordPage.tsx and MAUI's ForgotPasswordPage.
-      _info = 'If an active account exists for this email, a 6-digit OTP has been sent to the registered mobile number.';
+      _info = 'If an active account exists for this mobile number, a 6-digit OTP has been sent to it.';
       _step = _RecoveryStep.otp;
       _startCooldown();
     });
@@ -102,11 +99,11 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
     backgroundColor: AppPalette.background,
     appBar: AppBar(backgroundColor: AppPalette.background, elevation: 0, leading: IconButton(
       onPressed: _loading ? null : () {
-        if (_step == _RecoveryStep.email || _step == _RecoveryStep.success) { Navigator.of(context).pop(); return; }
+        if (_step == _RecoveryStep.mobile || _step == _RecoveryStep.success) { Navigator.of(context).pop(); return; }
         setState(() {
           _error = null; _info = null;
-          _step = _step == _RecoveryStep.password ? _RecoveryStep.otp : _RecoveryStep.email;
-          if (_step == _RecoveryStep.email) { _requestId = null; _timer?.cancel(); _cooldown = 0; }
+          _step = _step == _RecoveryStep.password ? _RecoveryStep.otp : _RecoveryStep.mobile;
+          if (_step == _RecoveryStep.mobile) { _requestId = null; _timer?.cancel(); _cooldown = 0; }
         });
       },
       icon: const Icon(Icons.arrow_back_rounded, color: AppPalette.darkMaroon),
@@ -119,22 +116,25 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
         decoration: BoxDecoration(color: AppPalette.surface, borderRadius: BorderRadius.circular(24), border: Border.all(color: AppPalette.border)),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           AuthBrandHeader(eyebrow: 'Private account recovery', title: switch (_step) {
-            _RecoveryStep.email => 'Recover your\naccount.',
+            _RecoveryStep.mobile => 'Recover your\naccount.',
             _RecoveryStep.otp => 'Verify your\nmobile number.',
             _RecoveryStep.password => 'Choose a new\npassword.',
             _RecoveryStep.success => 'All set.',
           }, subtitle: switch (_step) {
-            _RecoveryStep.email => 'Enter the email address linked to your VedicVivah account.',
-            _RecoveryStep.otp => 'Enter the six-digit code sent to your registered mobile number. The code expires in 5 minutes.',
+            _RecoveryStep.mobile => 'Enter the mobile number linked to your VedicVivah account.',
+            _RecoveryStep.otp => 'Enter the six-digit code sent to your mobile number. The code expires in 5 minutes.',
             _RecoveryStep.password => 'Create a new password to secure your account.',
             _RecoveryStep.success => 'Your password has been updated successfully.',
           }),
           const SizedBox(height: 24),
           if (_error != null) ...[AuthFeedback(message: _error!), const SizedBox(height: 14)],
           if (_info != null) ...[AuthFeedback(message: _info!, isSuccess: _step == _RecoveryStep.success), const SizedBox(height: 14)],
-          if (_step == _RecoveryStep.email) ...[
-            AuthTextField(controller: _email, label: 'EMAIL ADDRESS', hint: 'Enter your registered email', prefixIcon: Icons.mail_outline, keyboardType: TextInputType.emailAddress, autofillHints: const [AutofillHints.email]),
-            const SizedBox(height: 20), _action('SEND OTP', _sendEmail),
+          if (_step == _RecoveryStep.mobile) ...[
+            AuthTextField(controller: _mobile, label: 'MOBILE NUMBER', hint: 'Enter your registered mobile number', prefixIcon: Icons.phone_outlined, keyboardType: TextInputType.phone, maxLength: 10, autofillHints: const [AutofillHints.telephoneNumber], onChanged: (value) {
+              final digits = value.replaceAll(RegExp(r'\D'), '');
+              if (digits != value) _mobile.value = TextEditingValue(text: digits.length > 10 ? digits.substring(0, 10) : digits, selection: TextSelection.collapsed(offset: digits.length.clamp(0, 10).toInt()));
+            }),
+            const SizedBox(height: 20), _action('SEND OTP', _sendMobile),
           ] else if (_step == _RecoveryStep.otp) ...[
             AuthTextField(controller: _otp, label: '6-DIGIT OTP', hint: 'Enter verification code', prefixIcon: Icons.password_outlined, keyboardType: TextInputType.number, autofillHints: const [AutofillHints.oneTimeCode], maxLength: 6, onChanged: (value) {
               final digits = value.replaceAll(RegExp(r'\D'), '');

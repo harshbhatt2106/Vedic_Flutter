@@ -18,9 +18,13 @@ import '../../data/chat_realtime_service.dart';
 import '../widgets/user_design_system.dart';
 
 class UserWorkspaceScreen extends StatefulWidget {
-  const UserWorkspaceScreen({super.key, required this.apiClient, this.initialTab = 0, this.subscriptionExpired = false, this.approvalRestricted = false, this.onSubscriptionCheck, required this.onOpenMenu, this.onWorkspaceTabChanged});
+  const UserWorkspaceScreen({super.key, required this.apiClient, this.initialTab = 0, this.initialBiodataSection, this.subscriptionExpired = false, this.approvalRestricted = false, this.onSubscriptionCheck, required this.onOpenMenu, this.onWorkspaceTabChanged});
   final ApiClient apiClient;
   final int initialTab;
+  // Forwarded to the embedded UserProfileEditorScreen so the dashboard's
+  // "what's missing" chips can open My Profile / Biodata straight to the
+  // relevant section instead of wherever the editor was last left.
+  final String? initialBiodataSection;
   final VoidCallback onOpenMenu;
   final ValueChanged<int>? onWorkspaceTabChanged;
   final bool subscriptionExpired,approvalRestricted;
@@ -57,7 +61,7 @@ class _UserWorkspaceScreenState extends State<UserWorkspaceScreen> with SingleTi
     ),
     body:TabBarView(controller:tabs,physics:const NeverScrollableScrollPhysics(),children:[
       _tab('discover',_WorkspaceTab(api:widget.apiClient,kind:'discover')),
-      UserProfileEditorScreen(apiClient:widget.apiClient),
+      UserProfileEditorScreen(apiClient:widget.apiClient,initialSection:widget.initialBiodataSection),
       UserPhotosScreen(apiClient:widget.apiClient),
       _tab('messages',_WorkspaceTab(api:widget.apiClient,kind:'messages')),
       _WorkspaceTab(api:widget.apiClient,kind:'support'),
@@ -100,6 +104,11 @@ class _WorkspaceTabState extends State<_WorkspaceTab> {
   // hides the Age filter entirely (age matching becomes automatic) instead
   // of letting each member pick their own age range.
   bool adminAgeGapEnabled=true;
+  // Captured from the saved /partner-preferences so Apply/Clear can write
+  // them straight back without erasing the optimistic-concurrency token or
+  // a field (additionalRequirements) this sheet has no control for.
+  String? _discoverRowVersion;
+  String? _discoverAdditionalRequirements;
   int discoverPage=1,totalPages=1,totalCount=0;
   String choice='',marital='';
   @override void initState(){super.initState();load();}
@@ -284,11 +293,15 @@ class _WorkspaceTabState extends State<_WorkspaceTab> {
       final results=await Future.wait([
         widget.api.get('/partner-preferences',authenticated:true),
         widget.api.get('/user-profile',authenticated:true).catchError((_) => <String,dynamic>{'data':null}),
+        widget.api.get('/public/discovery-settings').catchError((_) => <String,dynamic>{'data':null}),
       ]);
-      final pref=results[0]['data'],profile=results[1]['data'];
+      final pref=results[0]['data'],profile=results[1]['data'],discoverySettings=results[2]['data'];
+      adminAgeGapEnabled=discoverySettings is Map?discoverySettings['discoverAgeGapEnabled']!=false:true;
       final ownGender=profile is Map?profile['gender']?.toString():'';
       final opposite=ownGender=='Male'?'Female':ownGender=='Female'?'Male':'';
       final values=pref is Map?Map<String,dynamic>.from(pref):<String,dynamic>{};
+      _discoverRowVersion=values['rowVersion']?.toString();
+      _discoverAdditionalRequirements=values['additionalRequirements']?.toString();
       filters['preferredGender']!.text=values['preferredGender']?.toString()??opposite;
       filters['maritalStatus']!.text=values['maritalStatus']?.toString()??'';
       final age=values['age'];
@@ -382,10 +395,58 @@ class _WorkspaceTabState extends State<_WorkspaceTab> {
     if(minTotal!=null&&maxTotal!=null&&minTotal>maxTotal)return 'Minimum height cannot exceed maximum height.';
     return null;
   }
+  Map<String,dynamic> _buildDiscoverPreferencesPayload({bool cleared=false}){
+    if(cleared){
+      return {
+        'preferredGender':filters['preferredGender']!.text.trim().isEmpty?null:filters['preferredGender']!.text.trim(),
+        'maritalStatus':null,'additionalRequirements':_discoverAdditionalRequirements,'rowVersion':_discoverRowVersion,
+        'age':null,'height':null,'community':null,'career':null,'location':null,'lifestyle':null,
+      };
+    }
+    int? i(String key)=>int.tryParse(filters[key]!.text.trim());
+    String? s(String key)=>filters[key]!.text.trim().isEmpty?null:filters[key]!.text.trim();
+    final minAge=int.tryParse(b.text.trim()),maxAge=int.tryParse(c.text.trim());
+    final minIncomeLpa=num.tryParse(filters['minYearlyIncome']!.text.trim()),maxIncomeLpa=num.tryParse(filters['maxYearlyIncome']!.text.trim());
+    return {
+      'preferredGender':s('preferredGender'),
+      'maritalStatus':s('maritalStatus'),
+      'additionalRequirements':_discoverAdditionalRequirements,
+      'rowVersion':_discoverRowVersion,
+      'age':adminAgeGapEnabled?null:{'minAge':minAge,'maxAge':maxAge},
+      'height':{'minFeet':i('minHeightFeet'),'minInches':i('minHeightInches'),'maxFeet':i('maxHeightFeet'),'maxInches':i('maxHeightInches')},
+      'community':{'religionId':i('religionId'),'casteId':i('casteId'),'subCasteId':i('subCasteId'),'motherTongue':s('motherTongue')},
+      'career':{'educationFieldId':i('educationFieldId'),'courseId':i('courseId'),'qualificationId':i('qualificationId'),'occupationId':i('occupationId'),'professionId':i('professionId'),'workType':s('workType'),'minYearlyIncome':minIncomeLpa==null?null:(minIncomeLpa*100000).round(),'maxYearlyIncome':maxIncomeLpa==null?null:(maxIncomeLpa*100000).round()},
+      'location':{'countryId':i('countryId'),'stateId':i('stateId'),'cityId':i('cityId')},
+      'lifestyle':{'hobbyIds':selectedFilterHobbyIds.toList(),'habitIds':selectedFilterHabitIds.toList()},
+    };
+  }
+  // Mirrors PartnerPreferencesPage.tsx's runSearch(), which always persists
+  // the form to /partner-preferences before querying discover results. Without
+  // this, filters changed on mobile only ever affected this device's local
+  // results and never reached Web or any other signed-in device.
+  Future<bool> _saveDiscoverPreferences({bool cleared=false})async{
+    try{
+      final r=await widget.api.put('/partner-preferences',body:_buildDiscoverPreferencesPayload(cleared:cleared),authenticated:true);
+      final saved=r['data'];
+      _discoverRowVersion=saved is Map?saved['rowVersion']?.toString():_discoverRowVersion;
+      return true;
+    }on ApiException catch(e){
+      if(e.statusCode==409){
+        // Another device/platform saved first - reload its snapshot rather
+        // than retrying a stale rowVersion and silently overwriting it.
+        await _loadSavedDiscoverPreferences(force:true);
+        if(mounted)setState(()=>filterValidationError='Your filters were updated on another device. The latest saved filters have been loaded; your conflicting changes were not saved.');
+        return false;
+      }
+      rethrow;
+    }
+  }
   Future<void> clearDiscoverFilters()async{
     for(final controller in [a,b,c,...filters.values]){controller.clear();}
     selectedFilterHobbyIds.clear();selectedFilterHabitIds.clear();
-    filterValidationError=null;discoverPage=1;items=[];await load();
+    filterValidationError=null;discoverPage=1;items=[];
+    await _saveDiscoverPreferences(cleared:true);
+    await load();
   }
   int get activeDiscoverFilterCount=>[a,b,c,...filters.values].where((x)=>x.text.trim().isNotEmpty).length+(selectedFilterHobbyIds.isNotEmpty?1:0)+(selectedFilterHabitIds.isNotEmpty?1:0);
   Future<void> openDiscoverFilters()async{
@@ -400,11 +461,19 @@ class _WorkspaceTabState extends State<_WorkspaceTab> {
         Expanded(child:SingleChildScrollView(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
           // No free-text name/keyword search on Web's PartnerPreferencesPage -
           // every filter there is a structured field, so this one was extra.
-          Row(children:[Expanded(child:field('Minimum age',b,keyboard:TextInputType.number)),const SizedBox(width:8),Expanded(child:field('Maximum age',c,keyboard:TextInputType.number))]),
+          // Web only shows the age filter when the admin has turned the
+          // global age-gap matching OFF (PartnerPreferencesPage.tsx's
+          // `{!adminAgeGapEnabled && <FilterSection title="Age">...}`) -
+          // otherwise age is matched automatically and isn't user-editable.
+          if(!adminAgeGapEnabled)
+            Row(children:[Expanded(child:field('Minimum age',b,keyboard:TextInputType.number)),const SizedBox(width:8),Expanded(child:field('Maximum age',c,keyboard:TextInputType.number))])
+          else const Padding(padding:EdgeInsets.only(bottom:10),child:Text('Age is matched automatically for all members.',style:TextStyle(color:AppPalette.secondary,fontSize:11,fontStyle:FontStyle.italic))),
           const Text('Religion & community',style:TextStyle(fontWeight:FontWeight.w700,color:AppPalette.maroon)),
           filterGrid([filterField('Religion','religionId'),filterField('Caste','casteId'),filterField('Sub-caste','subCasteId'),filterField('Mother tongue','motherTongue')]),
           const SizedBox(height:10),const Text('Personal preferences',style:TextStyle(fontWeight:FontWeight.w700,color:AppPalette.maroon)),
-          filterGrid([filterField('Preferred gender','preferredGender'),filterField('Marital status','maritalStatus'),filterField('Min height feet','minHeightFeet',numeric:true),filterField('Min height inches','minHeightInches',numeric:true),filterField('Max height feet','maxHeightFeet',numeric:true),filterField('Max height inches','maxHeightInches',numeric:true)]),
+          // No "Preferred gender" filter either - Web never exposes it as an
+          // editable filter control; it's fixed from the user's own profile.
+          filterGrid([filterField('Marital status','maritalStatus'),filterField('Min height feet','minHeightFeet',numeric:true),filterField('Min height inches','minHeightInches',numeric:true),filterField('Max height feet','maxHeightFeet',numeric:true),filterField('Max height inches','maxHeightInches',numeric:true)]),
           const SizedBox(height:10),const Text('Education & career',style:TextStyle(fontWeight:FontWeight.w700,color:AppPalette.maroon)),
           // Mirrors PartnerPreferencesPage.tsx's 5 career selects exactly -
           // education/profession/workType are write-only strings Web derives
@@ -421,7 +490,7 @@ class _WorkspaceTabState extends State<_WorkspaceTab> {
         Row(children:[
           Expanded(child:OutlinedButton(onPressed:(){Navigator.pop(ctx);clearDiscoverFilters();},child:const Text('Clear all'))),
           const SizedBox(width:10),
-          Expanded(child:FilledButton(onPressed:(){final issue=validateDiscoverFilters();if(issue!=null){setModalState(()=>filterValidationError=issue);return;}Navigator.pop(ctx);discoverPage=1;load();},child:const Text('Apply filters'))),
+          Expanded(child:FilledButton(onPressed:()async{final issue=validateDiscoverFilters();if(issue!=null){setModalState(()=>filterValidationError=issue);return;}Navigator.pop(ctx);discoverPage=1;await _saveDiscoverPreferences();await load();},child:const Text('Apply filters'))),
         ]),
       ])));
     }));
