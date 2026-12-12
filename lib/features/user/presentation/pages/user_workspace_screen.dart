@@ -34,8 +34,9 @@ class UserWorkspaceScreen extends StatefulWidget {
 }
 class _UserWorkspaceScreenState extends State<UserWorkspaceScreen> with SingleTickerProviderStateMixin {
   late final TabController tabs;
+  final GlobalKey<UserProfileEditorScreenState> _profileEditorKey=GlobalKey<UserProfileEditorScreenState>();
   @override void initState(){super.initState();final initial=widget.approvalRestricted?1:widget.initialTab.clamp(0,7).toInt();tabs=TabController(length:8,initialIndex:initial,vsync:this)..addListener(_handleTabChange);}
-  void _handleTabChange(){if(tabs.indexIsChanging)return;if(mounted)setState((){});widget.onWorkspaceTabChanged?.call(tabs.index);if(tabs.index==5)widget.onSubscriptionCheck?.call();}
+  void _handleTabChange(){if(tabs.indexIsChanging)return;if(mounted)setState((){});if(tabs.index==1)_profileEditorKey.currentState?.refreshReferenceCount();widget.onWorkspaceTabChanged?.call(tabs.index);if(tabs.index==5)widget.onSubscriptionCheck?.call();}
   @override void didUpdateWidget(covariant UserWorkspaceScreen oldWidget){super.didUpdateWidget(oldWidget);if(widget.approvalRestricted&&tabs.index!=1){tabs.animateTo(1);}else if(oldWidget.initialTab!=widget.initialTab&&!widget.approvalRestricted){tabs.animateTo(widget.initialTab.clamp(0,7).toInt());}}
   @override void dispose(){tabs.removeListener(_handleTabChange);tabs.dispose();super.dispose();}
   Widget _tab(String kind,Widget child){
@@ -61,7 +62,7 @@ class _UserWorkspaceScreenState extends State<UserWorkspaceScreen> with SingleTi
     ),
     body:TabBarView(controller:tabs,physics:const NeverScrollableScrollPhysics(),children:[
       _tab('discover',_WorkspaceTab(api:widget.apiClient,kind:'discover')),
-      UserProfileEditorScreen(apiClient:widget.apiClient,initialSection:widget.initialBiodataSection),
+      UserProfileEditorScreen(key:_profileEditorKey,apiClient:widget.apiClient,initialSection:widget.initialBiodataSection,onOpenReferences:()=>tabs.animateTo(6)),
       UserPhotosScreen(apiClient:widget.apiClient),
       _tab('messages',_WorkspaceTab(api:widget.apiClient,kind:'messages')),
       _WorkspaceTab(api:widget.apiClient,kind:'support'),
