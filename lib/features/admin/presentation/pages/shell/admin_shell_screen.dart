@@ -122,12 +122,15 @@ class _AdminShellScreenState extends State<AdminShellScreen> {
             ),
             const Divider(color: AppPalette.border, height: 1),
             ListTile(
-              leading: const SizedBox(
-                width: 28,
-                child: Align(
-                  alignment: Alignment.centerLeft,
-                  child: Icon(AppIcons.signOut, color: AppPalette.secondary, size: 20),
+              leading: Container(
+                width: 32,
+                height: 32,
+                alignment: Alignment.center,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  color: AppPalette.error.withValues(alpha: .13),
                 ),
+                child: const Icon(AppIcons.signOut, color: AppPalette.error, size: 18),
               ),
               title: const Text('Sign out', style: TextStyle(fontFamily: 'sans-serif', color: AppPalette.error, fontWeight: FontWeight.w600)),
               onTap: () async {
