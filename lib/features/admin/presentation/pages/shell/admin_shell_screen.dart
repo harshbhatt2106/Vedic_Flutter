@@ -41,21 +41,21 @@ class _AdminShellScreenState extends State<AdminShellScreen> {
   String _selected = 'Dashboard';
 
   static const _modules = <_AdminModule>[
-    _AdminModule('Dashboard', AppIcons.dashboard, AppIcons.dashboardFill),
-    _AdminModule('Profile Reviews', AppIcons.profileReviews, AppIcons.profileReviewsFill),
-    _AdminModule('Members', AppIcons.members, AppIcons.membersFill),
-    _AdminModule('Reports', AppIcons.reports, AppIcons.reportsFill),
-    _AdminModule('Activity Log', AppIcons.activityLog, AppIcons.activityLogFill),
-    _AdminModule('Mentors', AppIcons.mentors, AppIcons.mentorsFill),
-    _AdminModule('Mentor Requests', AppIcons.mentorRequests, AppIcons.mentorRequestsFill),
-    _AdminModule('Master Data', AppIcons.masterData, AppIcons.masterDataFill),
-    _AdminModule('Subscription Plans', AppIcons.subscriptionPlans, AppIcons.subscriptionPlansFill),
-    _AdminModule('Payment History', AppIcons.paymentHistory, AppIcons.paymentHistoryFill),
-    _AdminModule('Privacy Policy', AppIcons.privacyPolicy, AppIcons.privacyPolicyFill),
-    _AdminModule('Success Stories', AppIcons.successStories, AppIcons.successStoriesFill),
-    _AdminModule('Support', AppIcons.support, AppIcons.supportFill),
-    _AdminModule('Settings', AppIcons.settings, AppIcons.settingsFill),
-    _AdminModule('My Profile', AppIcons.myProfile, AppIcons.myProfileFill),
+    _AdminModule('Dashboard', AppIcons.dashboard, AppIcons.dashboardFill, AppPalette.maroon),
+    _AdminModule('Profile Reviews', AppIcons.profileReviews, AppIcons.profileReviewsFill, const Color(0xFF5276A5)),
+    _AdminModule('Members', AppIcons.members, AppIcons.membersFill, const Color(0xFF547A78)),
+    _AdminModule('Reports', AppIcons.reports, AppIcons.reportsFill, const Color(0xFFBF6A02)),
+    _AdminModule('Activity Log', AppIcons.activityLog, AppIcons.activityLogFill, const Color(0xFF477F91)),
+    _AdminModule('Mentors', AppIcons.mentors, AppIcons.mentorsFill, const Color(0xFF8B6A9A)),
+    _AdminModule('Mentor Requests', AppIcons.mentorRequests, AppIcons.mentorRequestsFill, const Color(0xFFAD5B79)),
+    _AdminModule('Master Data', AppIcons.masterData, AppIcons.masterDataFill, const Color(0xFF547A78)),
+    _AdminModule('Subscription Plans', AppIcons.subscriptionPlans, AppIcons.subscriptionPlansFill, AppPalette.gold),
+    _AdminModule('Payment History', AppIcons.paymentHistory, AppIcons.paymentHistoryFill, const Color(0xFF5276A5)),
+    _AdminModule('Privacy Policy', AppIcons.privacyPolicy, AppIcons.privacyPolicyFill, const Color(0xFF547A78)),
+    _AdminModule('Success Stories', AppIcons.successStories, AppIcons.successStoriesFill, const Color(0xFF9B5368)),
+    _AdminModule('Support', AppIcons.support, AppIcons.supportFill, const Color(0xFF477F91)),
+    _AdminModule('Settings', AppIcons.settings, AppIcons.settingsFill, AppPalette.gold),
+    _AdminModule('My Profile', AppIcons.myProfile, AppIcons.myProfileFill, AppPalette.gold),
   ];
 
   void _select(String value) => setState(() => _selected = value);
@@ -110,6 +110,7 @@ class _AdminShellScreenState extends State<AdminShellScreen> {
                       label: module.label,
                       icon: module.icon,
                       iconFill: module.iconFill,
+                      color: module.color,
                       selected: _selected == module.label,
                       onTap: () {
                         Navigator.of(context).pop();
@@ -214,9 +215,10 @@ class _AdminModule {
 }
 
 class _DrawerTile extends StatelessWidget {
-  const _DrawerTile({required this.label, required this.icon, required this.iconFill, required this.selected, required this.onTap});
+  const _DrawerTile({required this.label, required this.icon, required this.iconFill, required this.color, required this.selected, required this.onTap});
   final String label;
   final IconData icon, iconFill;
+  final Color color;
 
   final bool selected;
   final VoidCallback onTap;
@@ -232,15 +234,18 @@ class _DrawerTile extends StatelessWidget {
     ),
     child: ListTile(
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-      leading: SizedBox(
-        width: 28,
-        child: Align(
-          alignment: Alignment.centerLeft,
-          child: Icon(
-            selected ? iconFill : icon,
-            size: 20,
-            color: selected ? AppPalette.darkMaroon : AppPalette.secondary,
-          ),
+      leading: Container(
+        width: 32,
+        height: 32,
+        alignment: Alignment.center,
+        decoration: BoxDecoration(
+          shape: BoxShape.circle,
+          color: color.withValues(alpha: selected ? .22 : .13),
+        ),
+        child: Icon(
+          selected ? iconFill : icon,
+          size: 18,
+          color: color,
         ),
       ),
       title: Text(label, style: TextStyle(fontFamily: 'sans-serif', fontSize: 13, fontWeight: selected ? FontWeight.w700 : FontWeight.w500, color: AppPalette.ink)),
