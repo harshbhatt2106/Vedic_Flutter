@@ -9,9 +9,10 @@ import '../../../admin/presentation/widgets/admin_motion.dart';
 import '../widgets/user_design_system.dart';
 
 class UserProfileEditorScreen extends StatefulWidget{
-  const UserProfileEditorScreen({super.key,required this.apiClient,this.initialSection,this.onOpenReferences});
+  const UserProfileEditorScreen({super.key,required this.apiClient,this.initialSection,this.onOpenReferences,this.onOpenPhotos});
   final ApiClient apiClient;
   final VoidCallback? onOpenReferences;
+  final VoidCallback? onOpenPhotos;
   // One of _UserProfileEditorScreenState._sectionIds, e.g. from the
   // dashboard's "what's missing" chips, so tapping one opens straight to
   // that wizard card instead of wherever the user last left off.
@@ -140,13 +141,15 @@ class UserProfileEditorScreenState extends State<UserProfileEditorScreen>{
               final color=complete?const Color(0xFF287A55):isActive?AppPalette.maroon:AppPalette.secondary;
               final labels=const ['Personal','Religion','Education','Family','Location','About me','Hobbies','References','Photo'];
               return SizedBox(key:_stepItemKeys[i],width:70,child:GestureDetector(
-                onTap:unlocked?(){
-                  setState(()=>activeStep=i);
-                  WidgetsBinding.instance.addPostFrameCallback((_){
-                    final itemContext=_stepItemKeys[i].currentContext;
-                    if(itemContext!=null)Scrollable.ensureVisible(itemContext,duration:const Duration(milliseconds:280),curve:Curves.easeOutCubic,alignment:.5);
-                  });
-                }:null,
+                onTap:isWizardStep
+                  ?(unlocked?(){
+                    setState(()=>activeStep=i);
+                    WidgetsBinding.instance.addPostFrameCallback((_){
+                      final itemContext=_stepItemKeys[i].currentContext;
+                      if(itemContext!=null)Scrollable.ensureVisible(itemContext,duration:const Duration(milliseconds:280),curve:Curves.easeOutCubic,alignment:.5);
+                    });
+                  }:null)
+                  : (i==8?widget.onOpenPhotos:null),
                 child:Padding(padding:const EdgeInsets.symmetric(horizontal:3),child:Column(children:[
                   Container(width:27,height:27,alignment:Alignment.center,decoration:BoxDecoration(shape:BoxShape.circle,color:complete?color.withValues(alpha:.15):isActive?color:AppPalette.champagne.withValues(alpha:.4),border:isActive?Border.all(color:AppPalette.darkMaroon,width:2):null),
                     child:complete?Icon(Icons.check,size:15,color:color):isWizardStep?(unlocked?Text('${i+1}',style:TextStyle(fontSize:11,fontWeight:FontWeight.w700,color:Colors.white)):const Icon(Icons.lock_outline,size:12,color:AppPalette.secondary)):const Icon(Icons.photo_outlined,size:13,color:AppPalette.secondary),
