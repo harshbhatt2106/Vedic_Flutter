@@ -16,7 +16,7 @@ class UserProfileEditorScreen extends StatefulWidget{
   // dashboard's "what's missing" chips, so tapping one opens straight to
   // that wizard card instead of wherever the user last left off.
   final String? initialSection;
-  @override State<UserProfileEditorScreen> createState()=>_UserProfileEditorScreenState();
+  @override State<UserProfileEditorScreen> createState()=>UserProfileEditorScreenState();
 }
 class UserProfileEditorScreenState extends State<UserProfileEditorScreen>{
   bool loading=true,busy=false;String? error;Map<String,dynamic> profile={};
