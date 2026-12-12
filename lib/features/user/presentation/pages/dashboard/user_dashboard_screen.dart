@@ -141,7 +141,12 @@ class UserDashboardScreenState extends State<UserDashboardScreen>{
    if(_photos.isEmpty)out.add('Photo');
    return out;
  }
- int get _done=>9-_missingSections.length;
+ static const _completionSectionLabels=[
+   'Personal information','Religion & community','Education & career','Family information',
+   'Location & residence','About me','Hobbies & habits','Reference Contacts','Photo',
+ ];
+ int get _totalCompletionSections=>_completionSectionLabels.length;
+ int get _done=>_totalCompletionSections-_missingSections.length;
  int _age(dynamic raw){final d=DateTime.tryParse(raw?.toString()??'');if(d==null)return 0;final now=DateTime.now();var a=now.year-d.year;if(now.month<d.month||(now.month==d.month&&now.day<d.day))a--;return a;}
  String get _name{final n='${_profile?['firstName']??''} ${_profile?['lastName']??''}'.trim();final fallback=widget.session.userName.trim();return n.isEmpty?(fallback.isEmpty?'VedicVivah member':fallback):n;}
  String get _initial=>_name.trim().isEmpty?'V':_name.trim()[0].toUpperCase();
@@ -154,12 +159,9 @@ class UserDashboardScreenState extends State<UserDashboardScreen>{
  Widget build(BuildContext context) {
    final p=_profile;
    final done=_done;
-   // Was hardcoded as done*10 (assuming a 10-item total that predates
-   // hobbies & habits being added as its own requirement) - that silently
-   // drifted from whatever _done's real denominator is. Deriving it from the
-   // actual 9-item total keeps this percent and the "$done of 9" text below
-   // in agreement with each other and with My Bio Data's own percent.
-   final percent=(done/9*100).round();
+   // The denominator comes from the same explicit completion-section list
+   // used to define the dashboard's nine requirements.
+   final percent=(done/_totalCompletionSections*100).round();
    if(_loading)return Scaffold(backgroundColor:AppPalette.background,appBar:_appBar(),body:_skeleton());
    return Scaffold(
      backgroundColor:AppPalette.background,
@@ -302,7 +304,7 @@ class UserDashboardScreenState extends State<UserDashboardScreen>{
      const SizedBox(height:8),
      // Mirrors DashboardPage.tsx's 100%-complete state: heading/subtext switch
      // to "Complete & ready" with a check confirmation instead of the chip list.
-     Text(complete?'Complete & ready':'$done of 9 sections complete',style:const TextStyle(color:AppPalette.ink,fontSize:13,fontWeight:FontWeight.w600,fontFamily:'sans-serif')),
+     Text(complete?'Complete & ready':'$done of $_totalCompletionSections sections complete',style:const TextStyle(color:AppPalette.ink,fontSize:13,fontWeight:FontWeight.w600,fontFamily:'sans-serif')),
      const SizedBox(height:3),
      Text(complete?'Families can see a full picture of you.':'Complete profiles receive more genuine interest.',style:const TextStyle(color:AppPalette.secondary,fontSize:11,fontFamily:'sans-serif')),
      if(complete)Padding(padding:const EdgeInsets.only(top:11),child:Row(children:const[Icon(Icons.check_circle_rounded,size:16,color:Color(0xFF356B4A)),SizedBox(width:6),Text('All sections complete',style:TextStyle(color:Color(0xFF356B4A),fontSize:12,fontWeight:FontWeight.w600))]))
