@@ -4,7 +4,7 @@ import '../../../../core/errors/api_exception.dart';
 import '../../../../core/api/api_client.dart';
 import '../../data/repositories/auth_repository.dart';
 import '../../domain/auth_validation.dart';
-import '../widgets/auth_brand_header.dart';
+import '../widgets/login_brand_header.dart';
 import '../widgets/auth_feedback.dart';
 import '../widgets/auth_text_field.dart';
 import 'auth_role_landing_screen.dart';
@@ -135,7 +135,7 @@ class _LoginScreenState extends State<LoginScreen> {
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
-                                const AuthBrandHeader(
+                                const LoginBrandHeader(
                                   eyebrow: 'A trusted matrimonial space',
                                   title: 'Welcome back.\nYour journey awaits.',
                                   subtitle: 'Sign in to continue building a meaningful connection, with the values of tradition and the confidence of a trusted community.',
