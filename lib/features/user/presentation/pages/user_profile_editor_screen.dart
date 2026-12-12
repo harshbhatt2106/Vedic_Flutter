@@ -80,15 +80,48 @@ class UserProfileEditorScreenState extends State<UserProfileEditorScreen>{
   // The eight wizard cards include Reference Contacts. Photos remain an
   // independent ninth completion requirement on their existing workspace tab.
   List<bool> get _overallComplete=>[..._wizardSectionsComplete, photoCount>0];
+  int get _totalSections=>_overallComplete.length;
   int get _completionDone=>_overallComplete.where((x)=>x).length;
-  int get _completionPercent=>(_completionDone/_overallComplete.length*100).round();
+  int get _completionPercent=>(_completionDone/_totalSections*100).round();
+  static const _sectionTitles=['Personal information','Religion & community','Education & career','Family information','Location & residence','About me','Hobbies & habits','Reference Contacts','Photo'];
+  List<String> _missingFieldsForStep(int index){
+    final fieldLabels=<String,String>{
+      'firstName':'First name','lastName':'Last name','dateOfBirth':'Date of birth','gender':'Gender','timeOfBirth':'Time of birth',
+      'birthCountryId':'Birth country','birthStateId':'Birth state','birthCityId':'Birth city','disabilityStatus':'Disability status','disabilityDetails':'Disability details',
+      'heightFeet':'Height feet','heightInches':'Height inches','weight':'Weight (kg)',
+      'religionId':'Religion','casteId':'Caste','subCasteId':'Sub-caste','community':'Community','motherTongueId':'Mother tongue',
+      'qualificationId':'Education level','courseId':'Course / degree','educationFieldId':'Specialization','professionId':'Occupation','occupationId':'Work type','yearlyIncome':'Yearly income',
+      'fatherName':'Father name','motherName':'Mother name','brother':'Brothers','sister':'Sisters','marriedBrotherCount':'Married brothers count','marriedSisterCount':'Married sisters count','nanajiName':'Nanaji name','mosalSurname':'Mosal surname','maritalStatus':'Marital status','familyYearlyIncome':'Family annual income',
+      'countryId':'Country','stateId':'State','cityId':'City','pinCode':'PIN code','nativePlace':'Native place','area':'Area / locality','residenceType':'Residence type','areaInSqFt':'Area (sq ft)','roomCount':'Room count',
+      'aboutMe':'About me'
+    };
+    final requiredKeys=<List<String>>[
+      ['firstName','lastName','dateOfBirth','gender','timeOfBirth','birthCountryId','birthStateId','birthCityId','disabilityStatus','heightFeet','heightInches','weight'],
+      ['religionId','casteId','subCasteId','community','motherTongueId'],
+      ['qualificationId','courseId','educationFieldId','professionId','occupationId','yearlyIncome'],
+      ['fatherName','motherName','brother','sister','marriedBrotherCount','marriedSisterCount','nanajiName','mosalSurname','maritalStatus'],
+      ['countryId','stateId','cityId','pinCode','nativePlace','area','residenceType','areaInSqFt','roomCount'],
+      ['aboutMe'],
+    ];
+    if(index>=0&&index<requiredKeys.length){
+      final missing=requiredKeys[index].where((key)=>val(key).isEmpty).map((key)=>fieldLabels[key]!).toList();
+      if(index==0&&val('disabilityStatus').toLowerCase()=='true'&&val('disabilityDetails').isEmpty)missing.add('Disability details');
+      if(index==3&&val('isYearlyIncomePrivate').toLowerCase()!='true'&&val('familyYearlyIncome').isEmpty)missing.add('Family annual income');
+      return missing;
+    }
+    if(index==6)return [if(selectedHobbyIds.isEmpty)'Hobbies',if(selectedHabitIds.isEmpty)'Habits'];
+    if(index==7)return referenceCount>=3?[]:['Reference contacts (add ${3-referenceCount} more)'];
+    if(index==8)return photoCount>0?[]:['At least one profile photo'];
+    return [];
+  }
+  List<String> get _incompleteSectionDetails=>List.generate(_totalSections,(i)=>i).where((i)=>!_overallComplete[i]).map((i)=>'${_sectionTitles[i]} — missing: ${_missingFieldsForStep(i).join(', ')}').toList();
   Future<void> refreshReferenceCount()async{
     try{final r=await widget.apiClient.get('/user-references',authenticated:true);final d=r['data'];if(mounted)setState(()=>referenceCount=d is List?d.length:0);}catch(_){}
   }
   bool get _canSubmitForReview=>photoCount>0&&referenceCount>=3&&_wizardSectionsComplete.every((x)=>x);
   Widget _completionHeader(){final done=_completionDone;final percent=_completionPercent;
     return Container(padding:const EdgeInsets.all(14),decoration:BoxDecoration(color:AppPalette.surface,borderRadius:BorderRadius.circular(14),border:Border.all(color:AppPalette.border)),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
-      Row(children:[Expanded(child:Text('$done of ${_overallComplete.length} sections complete',style:const TextStyle(fontSize:13,fontWeight:FontWeight.w600,color:AppPalette.ink))),Text('$percent%',style:const TextStyle(color:AppPalette.maroon,fontWeight:FontWeight.w700))]),
+      Row(children:[Expanded(child:Text('$done of $_totalSections sections complete',style:const TextStyle(fontSize:13,fontWeight:FontWeight.w600,color:AppPalette.ink))),Text('$percent%',style:const TextStyle(color:AppPalette.maroon,fontWeight:FontWeight.w700))]),
       const SizedBox(height:8),
       ClipRRect(borderRadius:BorderRadius.circular(20),child:LinearProgressIndicator(value:percent/100,minHeight:7,backgroundColor:AppPalette.champagne,color:AppPalette.maroon)),
       const SizedBox(height:10),
@@ -112,6 +145,14 @@ class UserProfileEditorScreenState extends State<UserProfileEditorScreen>{
             ])),
           ));
         })),
+      ),
+      if(_incompleteSectionDetails.isNotEmpty)Padding(
+        padding:const EdgeInsets.only(top:10),
+        child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+          const Text('Still to complete',style:TextStyle(fontSize:11,fontWeight:FontWeight.w700,color:AppPalette.darkMaroon)),
+          const SizedBox(height:5),
+          ..._incompleteSectionDetails.map((detail)=>Padding(padding:const EdgeInsets.only(bottom:3),child:Text('• $detail',style:const TextStyle(fontSize:10.5,height:1.35,color:AppPalette.secondary)))),
+        ]),
       ),
     ]));
   }
@@ -161,6 +202,8 @@ class UserProfileEditorScreenState extends State<UserProfileEditorScreen>{
         const SizedBox(height:10),
         Text('$referenceCount of 3 reference contacts added',style:const TextStyle(fontSize:13,color:AppPalette.ink,fontWeight:FontWeight.w600)),
         const SizedBox(height:5),
+        if(referenceCount<3)Text('Missing: ${_missingFieldsForStep(7).join(', ')}',style:const TextStyle(fontSize:11,color:AppPalette.secondary)),
+        const SizedBox(height:5),
         const Text('Add up to three people who can verify your details. You can add, edit or remove contacts on the Reference Contacts screen.',style:TextStyle(fontSize:12,height:1.4,color:AppPalette.secondary)),
         const SizedBox(height:12),
         SizedBox(width:double.infinity,child:OutlinedButton.icon(
@@ -194,7 +237,11 @@ class UserProfileEditorScreenState extends State<UserProfileEditorScreen>{
       if(profile['approvalStatus']?.toString()=='Approved')
         Row(children:const[Icon(Icons.check_circle_rounded,size:17,color:Color(0xFF287A55)),SizedBox(width:7),Text('Your profile is approved and live.',style:TextStyle(color:Color(0xFF287A55),fontSize:12,fontWeight:FontWeight.w600))])
       else ...[
-        if(!_canSubmitForReview)Padding(padding:const EdgeInsets.only(bottom:8),child:Text('Please complete all required sections and upload at least one profile photo before submitting.',style:TextStyle(color:AppPalette.secondary,fontSize:12))),
+        if(!_canSubmitForReview)Padding(padding:const EdgeInsets.only(bottom:8),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+          const Text('Submission is locked. Complete these items first:',style:TextStyle(color:AppPalette.secondary,fontSize:12,fontWeight:FontWeight.w600)),
+          const SizedBox(height:5),
+          ..._incompleteSectionDetails.map((detail)=>Padding(padding:const EdgeInsets.only(bottom:3),child:Text('• $detail',style:const TextStyle(color:AppPalette.secondary,fontSize:11,height:1.35)))),
+        ])),
         SizedBox(width:double.infinity,child:FilledButton.icon(onPressed:busy||!_canSubmitForReview?null:()=>run(() async { await widget.apiClient.post('/user-profile/submit-for-review',body:{},authenticated:true); }),icon:const Icon(AppIcons.taskDone,size:17,color:Color(0xFF287A55)),label:const Text('Submit profile for review'))),
       ],
     ]))),
@@ -354,6 +401,14 @@ class UserProfileEditorScreenState extends State<UserProfileEditorScreen>{
           UserStatusPill(label:complete?'COMPLETE':'INCOMPLETE',color:complete?const Color(0xFF287A55):AppPalette.secondary),
         ]),
         const SizedBox(height:14),
+        if(!complete&&index<8)Padding(
+          padding:const EdgeInsets.only(bottom:10),
+          child:Container(width:double.infinity,padding:const EdgeInsets.all(10),decoration:BoxDecoration(color:AppPalette.maroon.withValues(alpha:.045),borderRadius:BorderRadius.circular(9),border:Border.all(color:AppPalette.border)),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+            const Text('Missing fields',style:TextStyle(fontSize:11,fontWeight:FontWeight.w700,color:AppPalette.darkMaroon)),
+            const SizedBox(height:4),
+            Text(_missingFieldsForStep(index).join(' • '),style:const TextStyle(fontSize:11,height:1.4,color:AppPalette.secondary)),
+          ])),
+        ),
         ...children,
         const SizedBox(height:5),
         SizedBox(width:double.infinity,child:OutlinedButton(onPressed:busy?null:()async{
