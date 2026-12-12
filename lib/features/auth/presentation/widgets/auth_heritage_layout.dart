@@ -14,12 +14,14 @@ class AuthHeritageLayout extends StatelessWidget {
     required this.title,
     required this.subtitle,
     required this.child,
+    this.onBack,
   });
 
   final String eyebrow;
   final String title;
   final String subtitle;
   final Widget child;
+  final VoidCallback? onBack;
 
   @override
   Widget build(BuildContext context) {
@@ -69,7 +71,7 @@ class AuthHeritageLayout extends StatelessWidget {
             child: Row(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  const Expanded(flex: 42, child: _HeritageBrandPanel()),
+                  Expanded(flex: 42, child: _HeritageBrandPanel(onBack: onBack)),
                   Expanded(
                     flex: 58,
                     child: SingleChildScrollView(
@@ -92,7 +94,7 @@ class AuthHeritageLayout extends StatelessWidget {
       keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
       child: Column(
         children: [
-          _MobileBrandHeader(compact: compact),
+          _MobileBrandHeader(compact: compact, onBack: onBack),
           Transform.translate(
             offset: const Offset(0, -22),
             child: Padding(
@@ -177,7 +179,8 @@ class AuthHeritageLayout extends StatelessWidget {
 }
 
 class _HeritageBrandPanel extends StatelessWidget {
-  const _HeritageBrandPanel();
+  const _HeritageBrandPanel({this.onBack});
+  final VoidCallback? onBack;
 
   @override
   Widget build(BuildContext context) => Stack(
@@ -199,6 +202,16 @@ class _HeritageBrandPanel extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Row(children: [
+              if (onBack != null) ...[
+                IconButton(
+                  onPressed: onBack,
+                  tooltip: 'Go back',
+                  icon: const Icon(Icons.arrow_back_rounded, color: AppPalette.champagne),
+                  padding: EdgeInsets.zero,
+                  constraints: const BoxConstraints.tightFor(width: 38, height: 38),
+                ),
+                const SizedBox(width: 8),
+              ],
               const BrandMark(size: 48, ring: true),
               const SizedBox(width: 13),
               const Expanded(child: Column(
@@ -253,8 +266,9 @@ class _HeritageBrandPanel extends StatelessWidget {
 }
 
 class _MobileBrandHeader extends StatelessWidget {
-  const _MobileBrandHeader({required this.compact});
+  const _MobileBrandHeader({required this.compact, this.onBack});
   final bool compact;
+  final VoidCallback? onBack;
 
   @override
   Widget build(BuildContext context) => SizedBox(
@@ -272,6 +286,16 @@ class _MobileBrandHeader extends StatelessWidget {
         padding: EdgeInsets.fromLTRB(compact ? 21 : 25, 24, 25, 28),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Row(children: [
+            if (onBack != null) ...[
+              IconButton(
+                onPressed: onBack,
+                tooltip: 'Go back',
+                icon: const Icon(Icons.arrow_back_rounded, color: AppPalette.champagne),
+                padding: EdgeInsets.zero,
+                constraints: const BoxConstraints.tightFor(width: 34, height: 34),
+              ),
+              const SizedBox(width: 5),
+            ],
             const BrandMark(size: 39, ring: true),
             const SizedBox(width: 11),
             const Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
