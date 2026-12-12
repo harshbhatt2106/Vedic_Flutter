@@ -62,7 +62,7 @@ class _UserWorkspaceScreenState extends State<UserWorkspaceScreen> with SingleTi
     ),
     body:TabBarView(controller:tabs,physics:const NeverScrollableScrollPhysics(),children:[
       _tab('discover',_WorkspaceTab(api:widget.apiClient,kind:'discover')),
-      UserProfileEditorScreen(key:_profileEditorKey,apiClient:widget.apiClient,initialSection:widget.initialBiodataSection,onOpenReferences:()=>tabs.animateTo(6)),
+      UserProfileEditorScreen(key:_profileEditorKey,apiClient:widget.apiClient,initialSection:widget.initialBiodataSection,onOpenReferences:()=>tabs.animateTo(6),onOpenPhotos:()=>tabs.animateTo(2)),
       UserPhotosScreen(apiClient:widget.apiClient),
       _tab('messages',_WorkspaceTab(api:widget.apiClient,kind:'messages')),
       _WorkspaceTab(api:widget.apiClient,kind:'support'),
