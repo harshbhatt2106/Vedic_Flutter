@@ -93,8 +93,6 @@ class _AdminShellScreenState extends State<AdminShellScreen> {
                 gradient: LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [AppPalette.darkMaroon, AppPalette.maroon]),
               ),
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                const BrandSidebarLogo(),
-                const SizedBox(height: 12),
                 const Text('VedicVivah', style: TextStyle(fontSize: 24, color: AppPalette.surface, fontWeight: FontWeight.w700)),
                 const Text('ADMIN CONSOLE', style: TextStyle(fontFamily: 'sans-serif', color: AppPalette.champagne, letterSpacing: 2, fontSize: 10)),
                 const SizedBox(height: 14),
