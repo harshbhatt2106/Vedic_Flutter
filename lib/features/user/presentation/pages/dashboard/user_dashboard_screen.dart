@@ -129,6 +129,7 @@ class UserDashboardScreenState extends State<UserDashboardScreen>{
    'Location & residence':'location',
    'About me':'about',
    'Hobbies & habits':'hobbies-habits',
+   'Reference Contacts':'references',
  };
  List<String> get _missingSections{final p=_profile;final out=<String>[];
    for(final entry in _sections.entries){
@@ -139,14 +140,12 @@ class UserDashboardScreenState extends State<UserDashboardScreen>{
      if(entry.key=='Personal information'&&_truthy(p,'disabilityStatus')&&!_filled(p,['disabilityDetails'])){out.add(entry.key);continue;}
      if(entry.key=='Family information'&&!_truthy(p,'isYearlyIncomePrivate')&&!_filled(p,['familyYearlyIncome'])){out.add(entry.key);continue;}
    }
-   // The completion meter has nine requirements: the 6 field-based cards
-   // above, hobbies & habits, three verified references, and at least one
-   // profile photo - the exact same 9 My Bio Data's own wizard counts
-   // (_overallComplete), so this count and that screen's can never disagree.
+   // Nine requirements: seven profile-data cards, Reference Contacts and Photo.
+   // Keep the same card order and labels as UserProfileEditorScreen.
    final hobbies=p?['hobbies'],habits=p?['habits'];
    if((hobbies is! List||hobbies.isEmpty)||(habits is! List||habits.isEmpty))out.add('Hobbies & habits');
-   if(_referenceCount<3)out.add('Three relative contacts');
-   if(_photos.isEmpty)out.add('Profile photo');
+   if(_referenceCount<3)out.add('Reference Contacts');
+   if(_photos.isEmpty)out.add('Photo');
    return out;
  }
  int get _done=>9-_missingSections.length;
@@ -295,8 +294,8 @@ class UserDashboardScreenState extends State<UserDashboardScreen>{
  // onNavigate(workspace-tab) scheme; every other missing item opens My
  // Profile / Biodata straight to its matching wizard card.
  void _openMissing(String label){
-   if(label=='Profile photo'){widget.onNavigate(12);return;}
-   if(label=='Three relative contacts'){widget.onNavigate(16);return;}
+   if(label=='Photo'){widget.onNavigate(12);return;}
+   if(label=='Reference Contacts'){widget.onNavigate(16);return;}
    final section=_bioDataSectionFor[label];
    if(section!=null&&widget.onOpenBiodataSection!=null){widget.onOpenBiodataSection!(section);}
    else{widget.onNavigate(11);}
@@ -310,7 +309,7 @@ class UserDashboardScreenState extends State<UserDashboardScreen>{
      const SizedBox(height:8),
      // Mirrors DashboardPage.tsx's 100%-complete state: heading/subtext switch
      // to "Complete & ready" with a check confirmation instead of the chip list.
-     Text(complete?'Complete & ready':'$done of ${_sections.length+3} sections complete',style:const TextStyle(color:AppPalette.ink,fontSize:13,fontWeight:FontWeight.w600,fontFamily:'sans-serif')),
+     Text(complete?'Complete & ready':'$done of 9 sections complete',style:const TextStyle(color:AppPalette.ink,fontSize:13,fontWeight:FontWeight.w600,fontFamily:'sans-serif')),
      const SizedBox(height:3),
      Text(complete?'Families can see a full picture of you.':'Complete profiles receive more genuine interest.',style:const TextStyle(color:AppPalette.secondary,fontSize:11,fontFamily:'sans-serif')),
      if(complete)Padding(padding:const EdgeInsets.only(top:11),child:Row(children:const[Icon(Icons.check_circle_rounded,size:16,color:Color(0xFF356B4A)),SizedBox(width:6),Text('All sections complete',style:TextStyle(color:Color(0xFF356B4A),fontSize:12,fontWeight:FontWeight.w600))]))
