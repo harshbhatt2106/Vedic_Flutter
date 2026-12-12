@@ -44,7 +44,7 @@ class AuthHeritageLayout extends StatelessWidget {
   }
 
   Widget _wide(BoxConstraints constraints) {
-    final panelHeight = math.max(680.0, constraints.maxHeight - 36);
+    final panelHeight = math.max(680.0, constraints.maxHeight - 36).toDouble();
     return Center(
       child: SingleChildScrollView(
         keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
