@@ -6,8 +6,8 @@ import '../../../../core/api/api_client.dart';
 import '../../../../core/errors/api_exception.dart';
 import '../../data/repositories/auth_repository.dart';
 import '../../domain/auth_validation.dart';
-import '../widgets/auth_brand_header.dart';
 import '../widgets/auth_feedback.dart';
+import '../widgets/auth_heritage_layout.dart';
 import '../widgets/auth_text_field.dart';
 import 'login_screen.dart';
 import 'registration_screen.dart';
@@ -181,38 +181,55 @@ class _FamilyRegistrationScreenState extends State<FamilyRegistrationScreen> {
   @override
   Widget build(BuildContext context) => Scaffold(
     backgroundColor: AppPalette.background,
-    appBar: AppBar(backgroundColor: AppPalette.background, elevation: 0, leading: IconButton(icon: const Icon(Icons.arrow_back_rounded, color: AppPalette.darkMaroon), onPressed: _loading ? null : () {
-      if (_step == _FamilyStep.details) { setState(() { _step = _FamilyStep.relation; _error = null; _info = null; }); return; }
-      Navigator.of(context).maybePop();
-    })),
-    body: SafeArea(child: Center(child: SingleChildScrollView(
-      keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
-      padding: const EdgeInsets.fromLTRB(22, 8, 22, 30),
-      child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 460), child: Container(
-        padding: const EdgeInsets.all(26),
-        decoration: BoxDecoration(color: AppPalette.surface, borderRadius: BorderRadius.circular(24), border: Border.all(color: AppPalette.border), boxShadow: [BoxShadow(color: AppPalette.darkMaroon.withValues(alpha: .05), blurRadius: 30, offset: const Offset(0, 14))]),
-        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          AuthBrandHeader(eyebrow: 'FAMILY REGISTRATION', title: switch (_step) {
-            _FamilyStep.relation => 'Who are you\nregistering for?',
-            _FamilyStep.details => 'Tell us about\nyour family.',
-            _FamilyStep.otp => 'Verify your\nmobile number.',
-            _FamilyStep.success => 'Family\nregistered.',
-          }, subtitle: switch (_step) {
-            _FamilyStep.relation => "Registering for yourself, or on behalf of your family? This decides whose details we collect.",
-            _FamilyStep.details => 'We just need a little about you, and the full details of the person seeking a match.',
-            _FamilyStep.otp => "We've sent a 6-digit verification code via SMS to your own mobile number, as the person creating this account.",
-            _FamilyStep.success => 'Your mobile number has been verified. Redirecting to login...',
-          }),
-          const SizedBox(height: 24),
-          if (_error != null) ...[AuthFeedback(message: _error!), const SizedBox(height: 16)],
-          if (_info != null) ...[AuthFeedback(message: _info!, isSuccess: _verified), const SizedBox(height: 16)],
-          if (_step == _FamilyStep.relation) _relationForm(),
-          if (_step == _FamilyStep.details) _detailsForm(),
-          if (_step == _FamilyStep.otp) _otpForm(),
-          if (_step == _FamilyStep.success) const Center(child: Icon(Icons.check_circle_outline, color: Color(0xFF356B4A), size: 42)),
-        ]),
-      )),
-    ))),
+    appBar: AppBar(
+      backgroundColor: AppPalette.background,
+      elevation: 0,
+      leading: IconButton(
+        icon: const Icon(Icons.arrow_back_rounded, color: AppPalette.darkMaroon),
+        onPressed: _loading ? null : () {
+          if (_step == _FamilyStep.details) {
+            setState(() { _step = _FamilyStep.relation; _error = null; _info = null; });
+            return;
+          }
+          Navigator.of(context).maybePop();
+        },
+      ),
+    ),
+    body: SafeArea(
+      child: AuthHeritageLayout(
+        eyebrow: 'Family registration',
+        title: switch (_step) {
+          _FamilyStep.relation => 'Who are you\nregistering for?',
+          _FamilyStep.details => 'Tell us about\nyour family.',
+          _FamilyStep.otp => 'Verify your\nmobile number.',
+          _FamilyStep.success => 'Family\nregistered.',
+        },
+        subtitle: switch (_step) {
+          _FamilyStep.relation => 'Registering for yourself, or on behalf of your family? This decides whose details we collect.',
+          _FamilyStep.details => 'We just need a little about you, and the full details of the person seeking a match.',
+          _FamilyStep.otp => "We've sent a 6-digit verification code via SMS to your own mobile number, as the person creating this account.",
+          _FamilyStep.success => 'Your mobile number has been verified. Redirecting to login...',
+        },
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            if (_error != null) ...[
+              AuthFeedback(message: _error!),
+              const SizedBox(height: 16),
+            ],
+            if (_info != null) ...[
+              AuthFeedback(message: _info!, isSuccess: _verified),
+              const SizedBox(height: 16),
+            ],
+            if (_step == _FamilyStep.relation) _relationForm(),
+            if (_step == _FamilyStep.details) _detailsForm(),
+            if (_step == _FamilyStep.otp) _otpForm(),
+            if (_step == _FamilyStep.success)
+              const Center(child: Icon(Icons.check_circle_outline, color: Color(0xFF356B4A), size: 42)),
+          ],
+        ),
+      ),
+    ),
   );
 
   Widget _relationForm() => Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
