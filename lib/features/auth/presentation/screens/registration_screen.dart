@@ -6,8 +6,8 @@ import '../../../../app/theme/app_theme.dart';
 import '../../../../core/errors/api_exception.dart';
 import '../../data/repositories/auth_repository.dart';
 import '../../domain/auth_validation.dart';
-import '../widgets/auth_brand_header.dart';
 import '../widgets/auth_feedback.dart';
+import '../widgets/auth_heritage_layout.dart';
 import '../widgets/auth_text_field.dart';
 import 'login_screen.dart';
 
@@ -164,30 +164,41 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
   @override
   Widget build(BuildContext context) => Scaffold(
     backgroundColor: AppPalette.background,
-    appBar: AppBar(backgroundColor: AppPalette.background, elevation: 0, leading: IconButton(icon: const Icon(Icons.arrow_back_rounded, color: AppPalette.darkMaroon), onPressed: _loading ? null : () => Navigator.of(context).maybePop())),
-    body: SafeArea(child: Center(child: SingleChildScrollView(
-      keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
-      padding: const EdgeInsets.fromLTRB(22, 8, 22, 30),
-      child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 460), child: Container(
-        padding: const EdgeInsets.all(26),
-        decoration: BoxDecoration(color: AppPalette.surface, borderRadius: BorderRadius.circular(24), border: Border.all(color: AppPalette.border), boxShadow: [BoxShadow(color: AppPalette.darkMaroon.withValues(alpha: .05), blurRadius: 30, offset: const Offset(0, 14))]),
-        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          // The OTP is an SMS to the registered mobile number, not an email —
-          // confirmed from the backend (ForgotPasswordCommandHandler /
-          // RegisterUserCommandHandler both call emailOutboxRepository.AddSms,
-          // despite the "EmailVerification" purpose name) and matched to
-          // MAUI's RegistrationPage ("sent a 6-digit verification code via
-          // SMS to your registered mobile number") and Web's copy.
-          AuthBrandHeader(eyebrow: _registrationId == null ? 'Your details' : 'Mobile verification', title: _registrationId == null ? 'A meaningful\nbeginning.' : 'Verify your\nmobile number.', subtitle: _registrationId == null ? 'Create your VedicVivah account with the details below.' : 'Enter the six-digit verification code sent via SMS to your registered mobile number.'),
-          const SizedBox(height: 24),
-          _StepIndicator(verified: _verified, otpStep: _registrationId != null),
-          const SizedBox(height: 22),
-          if (_error != null) ...[AuthFeedback(message: _error!), const SizedBox(height: 16)],
-          if (_info != null) ...[AuthFeedback(message: _info!, isSuccess: _verified), const SizedBox(height: 16)],
-          if (_registrationId == null) _detailsForm() else _otpForm(),
-        ]),
-      )),
-    ))),
+    appBar: AppBar(
+      backgroundColor: AppPalette.background,
+      elevation: 0,
+      leading: IconButton(
+        icon: const Icon(Icons.arrow_back_rounded, color: AppPalette.darkMaroon),
+        onPressed: _loading ? null : () => Navigator.of(context).maybePop(),
+      ),
+    ),
+    body: SafeArea(
+      child: AuthHeritageLayout(
+        eyebrow: _registrationId == null ? 'Create your account' : 'Mobile verification',
+        title: _registrationId == null
+            ? 'A meaningful\nbeginning.'
+            : 'Verify your\nmobile number.',
+        subtitle: _registrationId == null
+            ? 'Create your VedicVivah account with the details below.'
+            : 'Enter the six-digit verification code sent via SMS to your registered mobile number.',
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            _StepIndicator(verified: _verified, otpStep: _registrationId != null),
+            const SizedBox(height: 22),
+            if (_error != null) ...[
+              AuthFeedback(message: _error!),
+              const SizedBox(height: 16),
+            ],
+            if (_info != null) ...[
+              AuthFeedback(message: _info!, isSuccess: _verified),
+              const SizedBox(height: 16),
+            ],
+            if (_registrationId == null) _detailsForm() else _otpForm(),
+          ],
+        ),
+      ),
+    ),
   );
 
   Widget _detailsForm() => Column(children: [
