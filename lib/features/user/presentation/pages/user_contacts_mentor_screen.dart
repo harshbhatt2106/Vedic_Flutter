@@ -164,10 +164,9 @@ class UserMentorScreen extends StatefulWidget{
   @override State<UserMentorScreen> createState()=>_UserMentorScreenState();
 }
 class _UserMentorScreenState extends State<UserMentorScreen>{
-  bool loading=true,busy=false;String? error;List<Map<String,dynamic>> mentors=[];Map<String,dynamic>? current,suggestion;
+  bool loading=true;String? error;Map<String,dynamic>? current;
   @override void initState(){super.initState();load();}
-  Future<void> load()async{setState(() { loading=true; error=null; });try{final r=await Future.wait([widget.apiClient.get('/user/mentors',authenticated:true),widget.apiClient.get('/user/mentor',authenticated:true),widget.apiClient.get('/user/mentor/suggestion',authenticated:true)]);final m=r[0]['data'];mentors=m is List?m.whereType<Map>().map((x)=>Map<String,dynamic>.from(x)).toList():[];current=r[1]['data'] is Map?Map<String,dynamic>.from(r[1]['data']):null;suggestion=r[2]['data'] is Map?Map<String,dynamic>.from(r[2]['data']):null;}catch(e){error=e.toString();}finally{if(mounted)setState(()=>loading=false);}}
-  Future<void> select(String id)async{setState(()=>busy=true);try{await widget.apiClient.post('/user/mentor',body:{'mentorUserId':id},authenticated:true);await load();}catch(e){setState(()=>error=e.toString());}finally{if(mounted)setState(()=>busy=false);}}
+  Future<void> load()async{if(mounted)setState(() { loading=true; error=null; });try{final r=await widget.apiClient.get('/user/mentor',authenticated:true);final data=r['data'];current=data is Map?Map<String,dynamic>.from(data):null;}catch(e){error=e.toString();}finally{if(mounted)setState(()=>loading=false);}}
   Widget _mentorTile(Map<String,dynamic>? m,{bool highlight=false,Widget? trailing,String subtitle=''})=>UserSurfaceCard(
     borderColor:highlight?AppPalette.gold:AppPalette.border,
     padding:const EdgeInsets.all(15),
@@ -182,18 +181,19 @@ class _UserMentorScreenState extends State<UserMentorScreen>{
     ]),
   );
   @override Widget build(BuildContext context){
-    if(loading)return ListView(padding:const EdgeInsets.all(14),children:const [AdminShimmer(height:30,width:160,borderRadius:8),SizedBox(height:16),AdminShimmer(height:72,borderRadius:16),SizedBox(height:12),AdminShimmer(height:72,borderRadius:16)]);
+    if(loading)return ListView(padding:const EdgeInsets.all(14),children:const [AdminShimmer(height:30,width:160,borderRadius:8),SizedBox(height:16),AdminShimmer(height:72,borderRadius:16)]);
     return RefreshIndicator(onRefresh:load,child:ListView(padding:const EdgeInsets.fromLTRB(18,18,18,30),children:[
-    const UserSectionHeader(title:'Your mentor',subtitle:'Personal guidance throughout your matrimony journey.'),
-    if(error!=null)Container(margin:const EdgeInsets.only(bottom:12),padding:const EdgeInsets.all(12),decoration:BoxDecoration(color:AppPalette.error.withValues(alpha:.08),borderRadius:BorderRadius.circular(12),border:Border.all(color:AppPalette.error.withValues(alpha:.25))),child:Row(children:[const Icon(Icons.error_outline,color:AppPalette.error,size:19),const SizedBox(width:9),Expanded(child:Text(error!,style:const TextStyle(color:AppPalette.error,fontSize:12)))])),
-    AdminFadeIn(child:Padding(padding:const EdgeInsets.only(bottom:12),child:_mentorTile(current,subtitle:'Currently assigned mentor'))),
-    if(suggestion!=null)AdminFadeIn(delay:const Duration(milliseconds:30),child:Padding(padding:const EdgeInsets.only(bottom:16),child:_mentorTile(suggestion,highlight:true,subtitle:'Suggested mentor',trailing:FilledButton(onPressed:busy?null:()=>select(suggestion!['mentorUserId'].toString()),child:const Text('Select'))))),
-    Padding(padding:const EdgeInsets.only(bottom:10),child:Row(children:[const Icon(Icons.groups_outlined,size:16,color:AppPalette.maroon),const SizedBox(width:7),const Text('Available mentors',style:TextStyle(fontWeight:FontWeight.w700,color:AppPalette.darkMaroon))])),
-    if(mentors.isEmpty)const UserEmptyState(
-      icon:Icons.support_agent_outlined,
-      title:'No mentors available',
-      message:'There are currently no mentors available in your location. Contact the VedicVivah team for assistance.',
-    ),
-    ...mentors.asMap().entries.map((entry){final m=entry.value;final id=m['mentorUserId']?.toString()??'';return AdminFadeIn(delay:Duration(milliseconds:30*entry.key+60),child:Padding(padding:const EdgeInsets.only(bottom:10),child:_mentorTile(m,trailing:OutlinedButton(onPressed:busy||id.isEmpty?null:()=>select(id),child:const Text('Select')))));}),
-  ]));}
+      const UserSectionHeader(title:'Your mentor',subtitle:'Your assigned mentor for personal guidance throughout your matrimony journey.'),
+      if(error!=null)Container(margin:const EdgeInsets.only(bottom:12),padding:const EdgeInsets.all(12),decoration:BoxDecoration(color:AppPalette.error.withValues(alpha:.08),borderRadius:BorderRadius.circular(12),border:Border.all(color:AppPalette.error.withValues(alpha:.25))),child:Row(children:[const Icon(Icons.error_outline,color:AppPalette.error,size:19),const SizedBox(width:9),Expanded(child:Text(error!,style:const TextStyle(color:AppPalette.error,fontSize:12)))])),
+      AdminFadeIn(child:Padding(padding:const EdgeInsets.only(bottom:16),child:_mentorTile(current,highlight:true,subtitle:current==null?'No mentor has been assigned to your account yet.':'Currently assigned to you'))),
+      Container(
+        padding:const EdgeInsets.all(14),
+        decoration:BoxDecoration(color:AppPalette.champagne.withValues(alpha:.35),borderRadius:BorderRadius.circular(14),border:Border.all(color:AppPalette.gold.withValues(alpha:.45))),
+        child:Row(crossAxisAlignment:CrossAxisAlignment.start,children:[
+          const Icon(Icons.info_outline_rounded,color:AppPalette.maroon,size:19),
+          const SizedBox(width:10),
+          const Expanded(child:Text('For more mentor contacts, please contact the admin.',style:TextStyle(color:AppPalette.darkMaroon,fontSize:13,fontWeight:FontWeight.w600,height:1.4))),
+        ]),
+      ),
+    ]));}
 }
