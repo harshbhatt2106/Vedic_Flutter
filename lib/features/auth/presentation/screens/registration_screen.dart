@@ -164,16 +164,9 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
   @override
   Widget build(BuildContext context) => Scaffold(
     backgroundColor: AppPalette.background,
-    appBar: AppBar(
-      backgroundColor: AppPalette.background,
-      elevation: 0,
-      leading: IconButton(
-        icon: const Icon(Icons.arrow_back_rounded, color: AppPalette.darkMaroon),
-        onPressed: _loading ? null : () => Navigator.of(context).maybePop(),
-      ),
-    ),
     body: SafeArea(
       child: AuthHeritageLayout(
+        onBack: _loading ? null : () => Navigator.of(context).maybePop(),
         eyebrow: _registrationId == null ? 'Create your account' : 'Mobile verification',
         title: _registrationId == null
             ? 'A meaningful\nbeginning.'
