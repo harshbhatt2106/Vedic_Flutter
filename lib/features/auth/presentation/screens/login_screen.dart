@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -22,7 +24,6 @@ class LoginScreen extends StatefulWidget {
 }
 
 class _LoginScreenState extends State<LoginScreen> {
-  final _formKey = GlobalKey<FormState>();
   final _identifier = TextEditingController();
   final _password = TextEditingController();
   final _passwordFocus = FocusNode();
@@ -31,7 +32,7 @@ class _LoginScreenState extends State<LoginScreen> {
   String? _passwordError;
   String? _serverError;
   bool _showPassword = false;
-  bool _rememberMe = true;
+  bool _rememberMe = false;
   bool _loading = false;
 
   @override
@@ -155,6 +156,9 @@ class _LoginScreenState extends State<LoginScreen> {
   }
 
   Widget _buildWideLayout(BoxConstraints constraints) {
+    final panelHeight = constraints.maxHeight > 700
+        ? constraints.maxHeight - 52
+        : 650.0;
     return Center(
       key: const ValueKey('wide-login'),
       child: SingleChildScrollView(
@@ -162,7 +166,7 @@ class _LoginScreenState extends State<LoginScreen> {
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 1120),
           child: Container(
-            constraints: const BoxConstraints(minHeight: 650),
+            height: panelHeight,
             decoration: BoxDecoration(
               color: AppPalette.surface,
               borderRadius: BorderRadius.circular(30),
@@ -237,9 +241,7 @@ class _LoginScreenState extends State<LoginScreen> {
 
   Widget _buildForm({required bool isWide}) {
     return AutofillGroup(
-      child: Form(
-        key: _formKey,
-        child: Column(
+      child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           mainAxisSize: MainAxisSize.min,
           children: [
@@ -491,7 +493,6 @@ class _LoginScreenState extends State<LoginScreen> {
             ],
           ],
         ),
-      ),
     );
   }
 }
@@ -977,8 +978,8 @@ class _HeritagePatternPainter extends CustomPainter {
       for (var point = 0; point < 12; point++) {
         final angle = point * 3.141592653589793 / 6;
         final offset = Offset(
-          center.dx + radius * _cos(angle),
-          center.dy + radius * _sin(angle),
+          center.dx + radius * math.cos(angle),
+          center.dy + radius * math.sin(angle),
         );
         canvas.drawCircle(offset, 1.5, dot);
       }
@@ -988,29 +989,6 @@ class _HeritagePatternPainter extends CustomPainter {
     for (var i = 0; i < 5; i++) {
       canvas.drawCircle(bottomCenter, 28.0 + i * 21, line);
     }
-  }
-
-  double _sin(double value) {
-    // The pattern uses fixed points, not user data.
-    return _trig(value, true);
-  }
-
-  double _cos(double value) => _trig(value, false);
-
-  double _trig(double value, bool sine) {
-    // Avoid an extra math import in this small decorative painter.
-    final shifted = sine ? value - 1.5707963267948966 : value;
-    var x = shifted;
-    while (x > 3.141592653589793) {
-      x -= 6.283185307179586;
-    }
-    while (x < -3.141592653589793) {
-      x += 6.283185307179586;
-    }
-    final x2 = x * x;
-    return sine
-        ? x * (1 - x2 / 6 + x2 * x2 / 120 - x2 * x2 * x2 / 5040)
-        : 1 - x2 / 2 + x2 * x2 / 24 - x2 * x2 * x2 / 720;
   }
 
   @override
