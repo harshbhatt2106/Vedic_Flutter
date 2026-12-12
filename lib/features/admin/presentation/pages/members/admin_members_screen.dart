@@ -29,6 +29,9 @@ class _AdminMembersScreenState extends State<AdminMembersScreen> {
   String _completion = 'All';
   int _page = 1;
   int _totalCount = 0;
+  int _userCount = 0;
+  int _mentorCount = 0;
+  int _adminCount = 0;
   bool _loading = true;
   String? _error;
   List<AdminMember> _members = [];
@@ -42,6 +45,7 @@ class _AdminMembersScreenState extends State<AdminMembersScreen> {
   void initState() {
     super.initState();
     _load();
+    _loadRoleCounts();
   }
 
   @override
@@ -49,6 +53,82 @@ class _AdminMembersScreenState extends State<AdminMembersScreen> {
     _searchTimer?.cancel();
     _searchController.dispose();
     super.dispose();
+  }
+
+  Future<void> _loadRoleCounts() async {
+    Future<int> fetchCount(String role) async {
+      try {
+        final response = await widget.apiClient.get(
+          '/admin/users?role=$role&page=1&pageSize=1',
+          authenticated: true,
+        );
+        final data = response['data'];
+        return data is Map ? (data['totalCount'] as num?)?.toInt() ?? 0 : 0;
+      } catch (_) {
+        return 0;
+      }
+    }
+
+    final counts = await Future.wait([
+      fetchCount('User'),
+      fetchCount('Mentor'),
+      fetchCount('Admin'),
+    ]);
+    if (!mounted) return;
+    setState(() {
+      _userCount = counts[0];
+      _mentorCount = counts[1];
+      _adminCount = counts[2];
+    });
+  }
+
+  void _selectRoleCard(String role) {
+    _searchTimer?.cancel();
+    setState(() {
+      _role = _role == role ? 'All' : role;
+      _page = 1;
+    });
+    _load();
+  }
+
+  Widget _roleCountCard({
+    required String title,
+    required int count,
+    required String role,
+    required IconData icon,
+    required Color color,
+  }) {
+    final selected = _role == role;
+    return Material(
+      color: selected ? color.withValues(alpha: .12) : AppPalette.surface,
+      borderRadius: BorderRadius.circular(14),
+      child: InkWell(
+        onTap: () => _selectRoleCard(role),
+        borderRadius: BorderRadius.circular(14),
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 180),
+          padding: const EdgeInsets.all(12),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(14),
+            border: Border.all(color: selected ? color : AppPalette.border, width: selected ? 1.6 : 1),
+          ),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Row(children: [
+              Icon(icon, size: 19, color: color),
+              const Spacer(),
+              if (selected) Icon(Icons.check_circle, size: 16, color: color),
+            ]),
+            const SizedBox(height: 9),
+            AnimatedSwitcher(
+              duration: const Duration(milliseconds: 200),
+              child: Text(count.toString(), key: ValueKey('$role-$count'), style: const TextStyle(fontSize: 21, fontWeight: FontWeight.w800, color: AppPalette.ink)),
+            ),
+            const SizedBox(height: 2),
+            Text(title, style: const TextStyle(fontFamily: 'sans-serif', fontSize: 11, fontWeight: FontWeight.w600, color: AppPalette.secondary)),
+          ]),
+        ),
+      ),
+    );
   }
 
   Future<void> _load() async {
@@ -308,6 +388,7 @@ class _AdminMembersScreenState extends State<AdminMembersScreen> {
         _members = _members.where((item) => item.userId != member.userId).toList();
         _totalCount = _totalCount > 0 ? _totalCount - 1 : 0;
       });
+      _loadRoleCounts();
       ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('User deleted.')));
     } catch (error) {
       if (!mounted) return;
@@ -534,28 +615,22 @@ class _AdminMembersScreenState extends State<AdminMembersScreen> {
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                   const Text('Search accounts, review biodatas and manage mentor assignments.', style: TextStyle(fontFamily: 'sans-serif', fontSize: 12, color: AppPalette.secondary)),
                   const SizedBox(height: 15),
-                  Container(
-                    padding: const EdgeInsets.all(15),
-                    decoration: BoxDecoration(
-                      gradient: const LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [AppPalette.darkMaroon, AppPalette.maroon]),
-                      borderRadius: BorderRadius.circular(16),
-                      boxShadow: [BoxShadow(color: AppPalette.maroon.withValues(alpha: .22), blurRadius: 16, offset: const Offset(0, 6))],
+                  Row(children: [
+                    Expanded(child: _roleCountCard(title: 'Users', count: _userCount, role: 'User', icon: AppIcons.members, color: const Color(0xFF3979B8))),
+                    const SizedBox(width: 8),
+                    Expanded(child: _roleCountCard(title: 'Mentors', count: _mentorCount, role: 'Mentor', icon: AppIcons.mentors, color: AppPalette.gold)),
+                    const SizedBox(width: 8),
+                    Expanded(child: _roleCountCard(title: 'Admins', count: _adminCount, role: 'Admin', icon: AppIcons.shield, color: AppPalette.maroon)),
+                  ]),
+                  const SizedBox(height: 8),
+                  Align(
+                    alignment: Alignment.centerRight,
+                    child: TextButton(
+                      onPressed: _role == 'All' ? null : () => _selectRoleCard(_role),
+                      child: Text(_role == 'All' ? 'All members' : 'Showing $_role · Clear role filter'),
                     ),
-                    child: Row(children: [
-                      const Icon(AppIcons.members, color: AppPalette.champagne, size: 22),
-                      const SizedBox(width: 12),
-                      const Expanded(child: Text('Total accounts', style: TextStyle(fontFamily: 'sans-serif', color: Color(0xFFE9D6C9), fontSize: 12))),
-                      AnimatedSwitcher(
-                        duration: const Duration(milliseconds: 240),
-                        child: Text(
-                          _totalCount.toString(),
-                          key: ValueKey(_totalCount),
-                          style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w700, color: AppPalette.surface),
-                        ),
-                      ),
-                    ]),
                   ),
-                  const SizedBox(height: 14),
+                  const SizedBox(height: 6),
                   TextField(
                     controller: _searchController,
                     onChanged: _onSearch,
