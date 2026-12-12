@@ -211,10 +211,11 @@ class _AdminShellScreenState extends State<AdminShellScreen> {
 }
 
 class _AdminModule {
-  const _AdminModule(this.label, this.icon, this.iconFill);
+  const _AdminModule(this.label, this.icon, this.iconFill, this.color);
   final String label;
   final IconData icon;
   final IconData iconFill;
+  final Color color;
 }
 
 class _DrawerTile extends StatelessWidget {
