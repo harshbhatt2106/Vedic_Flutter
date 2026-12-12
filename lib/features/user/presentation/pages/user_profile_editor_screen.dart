@@ -25,6 +25,7 @@ class UserProfileEditorScreenState extends State<UserProfileEditorScreen>{
   // per the explicit request to gate progress section-by-section rather than
   // show every section open at once.
   int activeStep=0;
+  final List<GlobalKey> _stepItemKeys=List.generate(9,(_)=>GlobalKey());
   int photoCount=0,referenceCount=0;
   final Set<int> selectedHobbyIds={},selectedHabitIds={};
   final Map<String,List<Map<String,dynamic>>> options={};
@@ -125,27 +126,51 @@ class UserProfileEditorScreenState extends State<UserProfileEditorScreen>{
       const SizedBox(height:8),
       ClipRRect(borderRadius:BorderRadius.circular(20),child:LinearProgressIndicator(value:percent/100,minHeight:7,backgroundColor:AppPalette.champagne,color:AppPalette.maroon)),
       const SizedBox(height:10),
-      SingleChildScrollView(
-        scrollDirection:Axis.horizontal,
-        child:Row(children:List.generate(_overallComplete.length,(i){
-          final isWizardStep=i<_wizardSectionsComplete.length;
-          final unlocked=isWizardStep&&i<=_unlockedUpTo;
-          final complete=_overallComplete[i];
-          final isActive=isWizardStep&&i==activeStep;
-          final color=complete?const Color(0xFF287A55):isActive?AppPalette.maroon:AppPalette.secondary;
-          final labels=const ['Personal','Religion','Education','Family','Location','About me','Hobbies','References','Photo'];
-          return SizedBox(width:70,child:GestureDetector(
-            onTap:unlocked?()=>setState(()=>activeStep=i):null,
-            child:Padding(padding:const EdgeInsets.symmetric(horizontal:3),child:Column(children:[
-              Container(width:27,height:27,alignment:Alignment.center,decoration:BoxDecoration(shape:BoxShape.circle,color:complete?color.withValues(alpha:.15):isActive?color:AppPalette.champagne.withValues(alpha:.4),border:isActive?Border.all(color:AppPalette.darkMaroon,width:2):null),
-                child:complete?Icon(Icons.check,size:15,color:color):isWizardStep?(unlocked?Text('${i+1}',style:TextStyle(fontSize:11,fontWeight:FontWeight.w700,color:Colors.white)):const Icon(Icons.lock_outline,size:12,color:AppPalette.secondary)):const Icon(Icons.photo_outlined,size:13,color:AppPalette.secondary),
-              ),
-              const SizedBox(height:5),
-              Text(labels[i],maxLines:2,textAlign:TextAlign.center,overflow:TextOverflow.ellipsis,style:TextStyle(fontSize:9,height:1.15,fontWeight:isActive?FontWeight.w700:FontWeight.w500,color:isActive?AppPalette.darkMaroon:AppPalette.secondary)),
-            ])),
-          ));
-        })),
+      Stack(
+        alignment:Alignment.centerRight,
+        children:[
+          SingleChildScrollView(
+            scrollDirection:Axis.horizontal,
+            physics:const BouncingScrollPhysics(),
+            child:Row(children:List.generate(_overallComplete.length,(i){
+              final isWizardStep=i<_wizardSectionsComplete.length;
+              final unlocked=isWizardStep&&i<=_unlockedUpTo;
+              final complete=_overallComplete[i];
+              final isActive=isWizardStep&&i==activeStep;
+              final color=complete?const Color(0xFF287A55):isActive?AppPalette.maroon:AppPalette.secondary;
+              final labels=const ['Personal','Religion','Education','Family','Location','About me','Hobbies','References','Photo'];
+              return SizedBox(key:_stepItemKeys[i],width:70,child:GestureDetector(
+                onTap:unlocked?(){
+                  setState(()=>activeStep=i);
+                  WidgetsBinding.instance.addPostFrameCallback((_){
+                    final itemContext=_stepItemKeys[i].currentContext;
+                    if(itemContext!=null)Scrollable.ensureVisible(itemContext,duration:const Duration(milliseconds:280),curve:Curves.easeOutCubic,alignment:.5);
+                  });
+                }:null,
+                child:Padding(padding:const EdgeInsets.symmetric(horizontal:3),child:Column(children:[
+                  Container(width:27,height:27,alignment:Alignment.center,decoration:BoxDecoration(shape:BoxShape.circle,color:complete?color.withValues(alpha:.15):isActive?color:AppPalette.champagne.withValues(alpha:.4),border:isActive?Border.all(color:AppPalette.darkMaroon,width:2):null),
+                    child:complete?Icon(Icons.check,size:15,color:color):isWizardStep?(unlocked?Text('${i+1}',style:TextStyle(fontSize:11,fontWeight:FontWeight.w700,color:Colors.white)):const Icon(Icons.lock_outline,size:12,color:AppPalette.secondary)):const Icon(Icons.photo_outlined,size:13,color:AppPalette.secondary),
+                  ),
+                  const SizedBox(height:5),
+                  Text(labels[i],maxLines:2,textAlign:TextAlign.center,overflow:TextOverflow.ellipsis,style:TextStyle(fontSize:9,height:1.15,fontWeight:isActive?FontWeight.w700:FontWeight.w500,color:isActive?AppPalette.darkMaroon:AppPalette.secondary)),
+                ])),
+              ));
+            })),
+          ),
+          IgnorePointer(child:Container(
+            width:34,height:48,
+            decoration:BoxDecoration(gradient:LinearGradient(begin:Alignment.centerLeft,end:Alignment.centerRight,colors:[AppPalette.surface.withValues(alpha:0),AppPalette.surface])),
+            alignment:Alignment.centerRight,
+            child:Icon(Icons.chevron_right_rounded,size:21,color:AppPalette.maroon.withValues(alpha:.85)),
+          )),
+        ],
       ),
+      const SizedBox(height:4),
+      Row(mainAxisAlignment:MainAxisAlignment.end,children:[
+        Icon(Icons.swipe_rounded,size:12,color:AppPalette.secondary.withValues(alpha:.8)),
+        const SizedBox(width:4),
+        Text('Swipe to see all 9 sections',style:TextStyle(fontSize:10,color:AppPalette.secondary.withValues(alpha:.9))),
+      ]),
       if(_incompleteSectionDetails.isNotEmpty)Padding(
         padding:const EdgeInsets.only(top:10),
         child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
