@@ -181,22 +181,15 @@ class _FamilyRegistrationScreenState extends State<FamilyRegistrationScreen> {
   @override
   Widget build(BuildContext context) => Scaffold(
     backgroundColor: AppPalette.background,
-    appBar: AppBar(
-      backgroundColor: AppPalette.background,
-      elevation: 0,
-      leading: IconButton(
-        icon: const Icon(Icons.arrow_back_rounded, color: AppPalette.darkMaroon),
-        onPressed: _loading ? null : () {
+    body: SafeArea(
+      child: AuthHeritageLayout(
+        onBack: _loading ? null : () {
           if (_step == _FamilyStep.details) {
             setState(() { _step = _FamilyStep.relation; _error = null; _info = null; });
             return;
           }
           Navigator.of(context).maybePop();
         },
-      ),
-    ),
-    body: SafeArea(
-      child: AuthHeritageLayout(
         eyebrow: 'Family registration',
         title: switch (_step) {
           _FamilyStep.relation => 'Who are you\nregistering for?',
