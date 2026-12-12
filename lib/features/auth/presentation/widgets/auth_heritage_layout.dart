@@ -52,7 +52,7 @@ class AuthHeritageLayout extends StatelessWidget {
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 1180),
           child: Container(
-            constraints: BoxConstraints(minHeight: panelHeight),
+            height: panelHeight,
             decoration: BoxDecoration(
               color: AppPalette.surface,
               borderRadius: BorderRadius.circular(30),
@@ -66,8 +66,7 @@ class AuthHeritageLayout extends StatelessWidget {
               ],
             ),
             clipBehavior: Clip.antiAlias,
-            child: IntrinsicHeight(
-              child: Row(
+            child: Row(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   const Expanded(flex: 42, child: _HeritageBrandPanel()),
@@ -81,7 +80,6 @@ class AuthHeritageLayout extends StatelessWidget {
                   ),
                 ],
               ),
-            ),
           ),
         ),
       ),
