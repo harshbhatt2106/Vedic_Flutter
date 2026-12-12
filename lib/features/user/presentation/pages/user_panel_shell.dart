@@ -29,12 +29,54 @@ class _UserPanelShellState extends State<UserPanelShell> {
   int _index = 0;
   int _workspaceInitialTab = 0;
   String? _biodataSection;
+
+  // The shell uses IndexedStack instead of pushing every main destination
+  // onto Navigator. Keep an explicit history so Back restores the exact
+  // previous destination, including the selected workspace tab.
+  final List<(int, int, String?)> _navigationHistory = [];
+
+  void _rememberCurrentLocation() {
+    final current = (_index, _workspaceInitialTab, _biodataSection);
+    if (_navigationHistory.isNotEmpty && _navigationHistory.last == current) {
+      return;
+    }
+    _navigationHistory.add(current);
+    if (_navigationHistory.length > 50) {
+      _navigationHistory.removeAt(0);
+    }
+  }
+
+  void _handleBackNavigation() {
+    if (_navigationHistory.isNotEmpty) {
+      final previous = _navigationHistory.removeLast();
+      setState(() {
+        _index = previous.$1;
+        _workspaceInitialTab = previous.$2;
+        _biodataSection = previous.$3;
+      });
+      if (_index == 0) _dashboardKey.currentState?.refresh();
+      return;
+    }
+
+    // With no recorded destination, retain the existing Dashboard fallback.
+    if (_index != 0) {
+      setState(() {
+        _index = 0;
+        _workspaceInitialTab = 0;
+        _biodataSection = null;
+      });
+      _dashboardKey.currentState?.refresh();
+    }
+  }
   // The dashboard's "what's missing" chips route here instead of through
   // _navigateFromDashboard(11), so the biodata editor opens straight to the
   // relevant card rather than wherever it was last left.
   Future<void> _openBiodataSection(String sectionId) async {
     if (_approvalRestricted) await _loadAccountAccess();
     if (!mounted) return;
+    if (_index != 6 || _workspaceInitialTab != 1 || _biodataSection != sectionId) {
+      _rememberCurrentLocation();
+    }
     setState(() {
       _biodataSection = sectionId;
       _workspaceInitialTab = 1;
@@ -53,6 +95,12 @@ class _UserPanelShellState extends State<UserPanelShell> {
         ),
       );
       return;
+    }
+    final nextIndex = target >= 10 ? 6 : target;
+    final nextWorkspaceTab = target >= 10 ? target - 10 : _workspaceInitialTab;
+    if (_index != nextIndex ||
+        (nextIndex == 6 && _workspaceInitialTab != nextWorkspaceTab)) {
+      _rememberCurrentLocation();
     }
     setState(() {
       if (target >= 10) {
@@ -115,6 +163,11 @@ class _UserPanelShellState extends State<UserPanelShell> {
       return;
     }
 
+    final nextWorkspaceTab = index == 6 ? (workspaceTab ?? 0) : _workspaceInitialTab;
+    if (_index != index ||
+        (index == 6 && _workspaceInitialTab != nextWorkspaceTab)) {
+      _rememberCurrentLocation();
+    }
     setState(() {
       _index = index;
       if (index == 6) _workspaceInitialTab = workspaceTab ?? 0;
@@ -309,20 +362,19 @@ class _UserPanelShellState extends State<UserPanelShell> {
       UserToolsScreen(apiClient: widget.apiClient, kind: UserToolKind.blocked, onOpenMenu: _openSidebar),
       UserToolsScreen(apiClient: widget.apiClient, kind: UserToolKind.reports, onOpenMenu: _openSidebar),
       UserInterestsScreen(apiClient: widget.apiClient, onOpenChat: ()=>_navigateFromDashboard(13), onOpenMenu: _openSidebar, onFindMatches: ()=>_navigateFromDashboard(10)),
-      UserWorkspaceScreen(apiClient: widget.apiClient, initialTab: _workspaceInitialTab, initialBiodataSection: _biodataSection, subscriptionExpired: _subscriptionExpired, approvalRestricted: _approvalRestricted, onSubscriptionCheck: (){_loadAccountAccess();}, onOpenMenu: _openSidebar, onWorkspaceTabChanged: (tab){if(mounted&&_workspaceInitialTab!=tab)setState(()=>_workspaceInitialTab=tab);}),
+      UserWorkspaceScreen(apiClient: widget.apiClient, initialTab: _workspaceInitialTab, initialBiodataSection: _biodataSection, subscriptionExpired: _subscriptionExpired, approvalRestricted: _approvalRestricted, onSubscriptionCheck: (){_loadAccountAccess();}, onOpenMenu: _openSidebar, onWorkspaceTabChanged: (tab){
+        if (!mounted || _workspaceInitialTab == tab) return;
+        _rememberCurrentLocation();
+        setState(() => _workspaceInitialTab = tab);
+      }),
       UserAccountPrivacyScreen(apiClient: widget.apiClient, onSignOut: widget.onSignOut, onOpenMenu: _openSidebar),
     ];
-    // This shell has no Navigator stack of its own (sections are swapped via
-    // IndexedStack), so without this the system back button had nothing to
-    // pop and closed the whole app from any section. Route it back to the
-    // Dashboard first instead, and only let the app close from there.
+    // Main destinations live in an IndexedStack, so route system Back
+    // through the shell's own history before allowing the app to close.
     return PopScope(
-      canPop: _index == 0,
+      canPop: _index == 0 && _navigationHistory.isEmpty,
       onPopInvokedWithResult: (didPop, result) {
-        if (!didPop) {
-          setState(() => _index = 0);
-          _dashboardKey.currentState?.refresh();
-        }
+        if (!didPop) _handleBackNavigation();
       },
       child: Scaffold(
       key: _scaffoldKey,
