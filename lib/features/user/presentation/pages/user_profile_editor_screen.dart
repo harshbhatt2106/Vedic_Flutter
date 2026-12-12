@@ -9,17 +9,18 @@ import '../../../admin/presentation/widgets/admin_motion.dart';
 import '../widgets/user_design_system.dart';
 
 class UserProfileEditorScreen extends StatefulWidget{
-  const UserProfileEditorScreen({super.key,required this.apiClient,this.initialSection});
+  const UserProfileEditorScreen({super.key,required this.apiClient,this.initialSection,this.onOpenReferences});
   final ApiClient apiClient;
+  final VoidCallback? onOpenReferences;
   // One of _UserProfileEditorScreenState._sectionIds, e.g. from the
   // dashboard's "what's missing" chips, so tapping one opens straight to
   // that wizard card instead of wherever the user last left off.
   final String? initialSection;
   @override State<UserProfileEditorScreen> createState()=>_UserProfileEditorScreenState();
 }
-class _UserProfileEditorScreenState extends State<UserProfileEditorScreen>{
+class UserProfileEditorScreenState extends State<UserProfileEditorScreen>{
   bool loading=true,busy=false;String? error;Map<String,dynamic> profile={};
-  // Which of the 7 wizard cards is currently shown. Only one card is visible
+  // Which wizard card is currently shown. Only one card is visible
   // at a time now - the user must complete it before the next one unlocks -
   // per the explicit request to gate progress section-by-section rather than
   // show every section open at once.
@@ -40,7 +41,7 @@ class _UserProfileEditorScreenState extends State<UserProfileEditorScreen>{
   ];
   // Same order as the cards _wizardSections() builds, so a requested id maps
   // 1:1 onto activeStep.
-  static const _sectionIds=['personal','community','education','family','location','about','hobbies-habits'];
+  static const _sectionIds=['personal','community','education','family','location','about','hobbies-habits','references'];
   void _jumpToSection(String? sectionId){
     if(sectionId==null||!mounted)return;
     final idx=_sectionIds.indexOf(sectionId);
@@ -70,19 +71,20 @@ class _UserProfileEditorScreenState extends State<UserProfileEditorScreen>{
     _sectionComplete(['countryId','stateId','cityId','pinCode','nativePlace','area','residenceType','areaInSqFt','roomCount']),
     _sectionComplete(['aboutMe']),
     selectedHobbyIds.isNotEmpty&&selectedHabitIds.isNotEmpty,
+    referenceCount>=3,
   ];
   // The furthest section the user has unlocked: every card before it is
   // complete, so it (and everything before it) can be freely revisited, but
   // nothing after it can be jumped to until it is completed too.
   int get _unlockedUpTo{final complete=_wizardSectionsComplete;final i=complete.indexWhere((x)=>!x);return i==-1?complete.length-1:i;}
-  // The dashboard's own "profile strength" count also requires a photo and 3
-  // reference contacts, neither of which is part of this screen's 7 wizard
-  // cards (they live on separate tabs). Folding them in here too means this
-  // header can never show 100% while the dashboard still shows something
-  // outstanding - the two now always agree.
-  List<bool> get _overallComplete=>[..._wizardSectionsComplete, photoCount>0, referenceCount>=3];
+  // The eight wizard cards include Reference Contacts. Photos remain an
+  // independent ninth completion requirement on their existing workspace tab.
+  List<bool> get _overallComplete=>[..._wizardSectionsComplete, photoCount>0];
   int get _completionDone=>_overallComplete.where((x)=>x).length;
   int get _completionPercent=>(_completionDone/_overallComplete.length*100).round();
+  Future<void> refreshReferenceCount()async{
+    try{final r=await widget.apiClient.get('/user-references',authenticated:true);final d=r['data'];if(mounted)setState(()=>referenceCount=d is List?d.length:0);}catch(_){}
+  }
   bool get _canSubmitForReview=>photoCount>0&&referenceCount>=3&&_wizardSectionsComplete.every((x)=>x);
   Widget _completionHeader(){final done=_completionDone;final percent=_completionPercent;
     return Container(padding:const EdgeInsets.all(14),decoration:BoxDecoration(color:AppPalette.surface,borderRadius:BorderRadius.circular(14),border:Border.all(color:AppPalette.border)),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
@@ -90,20 +92,27 @@ class _UserProfileEditorScreenState extends State<UserProfileEditorScreen>{
       const SizedBox(height:8),
       ClipRRect(borderRadius:BorderRadius.circular(20),child:LinearProgressIndicator(value:percent/100,minHeight:7,backgroundColor:AppPalette.champagne,color:AppPalette.maroon)),
       const SizedBox(height:10),
-      Row(children:List.generate(_wizardSectionsComplete.length,(i){
-        final unlocked=i<=_unlockedUpTo;
-        final complete=_wizardSectionsComplete[i];
-        final isActive=i==activeStep;
-        final color=complete?const Color(0xFF287A55):isActive?AppPalette.maroon:AppPalette.secondary;
-        return Expanded(child:GestureDetector(
-          onTap:unlocked?()=>setState(()=>activeStep=i):null,
-          child:Padding(padding:const EdgeInsets.symmetric(horizontal:2),child:Column(children:[
-            Container(width:26,height:26,alignment:Alignment.center,decoration:BoxDecoration(shape:BoxShape.circle,color:unlocked?color.withValues(alpha:isActive?1:.15):AppPalette.champagne.withValues(alpha:.4),border:isActive?Border.all(color:AppPalette.darkMaroon,width:2):null),
-              child:complete?Icon(Icons.check,size:15,color:isActive?Colors.white:color):unlocked?Text('${i+1}',style:TextStyle(fontSize:11,fontWeight:FontWeight.w700,color:isActive?Colors.white:color)):const Icon(Icons.lock_outline,size:12,color:AppPalette.secondary),
-            ),
-          ])),
-        ));
-      })),
+      SingleChildScrollView(
+        scrollDirection:Axis.horizontal,
+        child:Row(children:List.generate(_overallComplete.length,(i){
+          final isWizardStep=i<_wizardSectionsComplete.length;
+          final unlocked=isWizardStep&&i<=_unlockedUpTo;
+          final complete=_overallComplete[i];
+          final isActive=isWizardStep&&i==activeStep;
+          final color=complete?const Color(0xFF287A55):isActive?AppPalette.maroon:AppPalette.secondary;
+          final labels=const ['Personal','Religion','Education','Family','Location','About me','Hobbies','References','Photo'];
+          return SizedBox(width:70,child:GestureDetector(
+            onTap:unlocked?()=>setState(()=>activeStep=i):null,
+            child:Padding(padding:const EdgeInsets.symmetric(horizontal:3),child:Column(children:[
+              Container(width:27,height:27,alignment:Alignment.center,decoration:BoxDecoration(shape:BoxShape.circle,color:complete?color.withValues(alpha:.15):isActive?color:AppPalette.champagne.withValues(alpha:.4),border:isActive?Border.all(color:AppPalette.darkMaroon,width:2):null),
+                child:complete?Icon(Icons.check,size:15,color:color):isWizardStep?(unlocked?Text('${i+1}',style:TextStyle(fontSize:11,fontWeight:FontWeight.w700,color:Colors.white)):const Icon(Icons.lock_outline,size:12,color:AppPalette.secondary)):const Icon(Icons.photo_outlined,size:13,color:AppPalette.secondary),
+              ),
+              const SizedBox(height:5),
+              Text(labels[i],maxLines:2,textAlign:TextAlign.center,overflow:TextOverflow.ellipsis,style:TextStyle(fontSize:9,height:1.15,fontWeight:isActive?FontWeight.w700:FontWeight.w500,color:isActive?AppPalette.darkMaroon:AppPalette.secondary)),
+            ])),
+          ));
+        })),
+      ),
     ]));
   }
   List<Widget> _wizardSections()=>[
@@ -139,6 +148,28 @@ class _UserProfileEditorScreenState extends State<UserProfileEditorScreen>{
       const SizedBox(height:10),
       chipGroup('Habits','habitIds',selectedHabitIds),
     ],()=>saveHobbiesHabits()),
+    UserSurfaceCard(
+      margin:const EdgeInsets.only(bottom:12),
+      padding:const EdgeInsets.all(15),
+      child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+        Row(children:[
+          const Icon(Icons.contacts_outlined,size:19,color:AppPalette.gold),
+          const SizedBox(width:10),
+          const Expanded(child:Text('Reference Contacts',style:TextStyle(fontSize:16,fontWeight:FontWeight.w700,color:AppPalette.darkMaroon))),
+          UserStatusPill(label:referenceCount>=3?'COMPLETE':'INCOMPLETE',color:referenceCount>=3?const Color(0xFF287A55):AppPalette.secondary),
+        ]),
+        const SizedBox(height:10),
+        Text('$referenceCount of 3 reference contacts added',style:const TextStyle(fontSize:13,color:AppPalette.ink,fontWeight:FontWeight.w600)),
+        const SizedBox(height:5),
+        const Text('Add up to three people who can verify your details. You can add, edit or remove contacts on the Reference Contacts screen.',style:TextStyle(fontSize:12,height:1.4,color:AppPalette.secondary)),
+        const SizedBox(height:12),
+        SizedBox(width:double.infinity,child:OutlinedButton.icon(
+          onPressed:widget.onOpenReferences,
+          icon:const Icon(Icons.open_in_new_rounded,size:16),
+          label:Text(referenceCount>=3?'Manage reference contacts':'Add reference contacts'),
+        )),
+      ]),
+    ),
   ];
   @override Widget build(BuildContext context){
     if(loading)return Scaffold(backgroundColor:AppPalette.background,body:_skeleton());
