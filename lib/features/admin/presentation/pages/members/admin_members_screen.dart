@@ -615,13 +615,15 @@ class _AdminMembersScreenState extends State<AdminMembersScreen> {
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                   const Text('Search accounts, review biodatas and manage mentor assignments.', style: TextStyle(fontFamily: 'sans-serif', fontSize: 12, color: AppPalette.secondary)),
                   const SizedBox(height: 15),
-                  Row(children: [
-                    Expanded(child: _roleCountCard(title: 'Users', count: _userCount, role: 'User', icon: AppIcons.members, color: const Color(0xFF3979B8))),
-                    const SizedBox(width: 8),
-                    Expanded(child: _roleCountCard(title: 'Mentors', count: _mentorCount, role: 'Mentor', icon: AppIcons.mentors, color: AppPalette.gold)),
-                    const SizedBox(width: 8),
-                    Expanded(child: _roleCountCard(title: 'Admins', count: _adminCount, role: 'Admin', icon: AppIcons.shield, color: AppPalette.maroon)),
-                  ]),
+                  LayoutBuilder(builder: (context, constraints) {
+                    final cardWidth = (constraints.maxWidth - 8) / 2;
+                    return Wrap(spacing: 8, runSpacing: 8, children: [
+                      SizedBox(width: cardWidth, child: _roleCountCard(title: 'All Members', count: _userCount + _mentorCount + _adminCount, role: 'All', icon: AppIcons.members, color: AppPalette.darkMaroon)),
+                      SizedBox(width: cardWidth, child: _roleCountCard(title: 'Users', count: _userCount, role: 'User', icon: AppIcons.members, color: const Color(0xFF3979B8))),
+                      SizedBox(width: cardWidth, child: _roleCountCard(title: 'Mentors', count: _mentorCount, role: 'Mentor', icon: AppIcons.mentors, color: AppPalette.gold)),
+                      SizedBox(width: cardWidth, child: _roleCountCard(title: 'Admins', count: _adminCount, role: 'Admin', icon: AppIcons.shield, color: AppPalette.maroon)),
+                    ]);
+                  }),
                   const SizedBox(height: 8),
                   Align(
                     alignment: Alignment.centerRight,
@@ -645,7 +647,6 @@ class _AdminMembersScreenState extends State<AdminMembersScreen> {
                   LayoutBuilder(builder: (context, constraints) {
                     final width = (constraints.maxWidth - 8) / 2;
                     return Wrap(spacing: 8, runSpacing: 8, children: [
-                      SizedBox(width: width, child: _filter('Role', _role, const ['All', 'User', 'Mentor', 'Admin'], (value) => _changeFilter('role', value))),
                       SizedBox(width: width, child: _filter('Account status', _status, const ['All', 'Active', 'Inactive'], (value) => _changeFilter('status', value))),
                       SizedBox(width: width, child: _filter('Gender', _gender, const ['All', 'Male', 'Female', 'Other'], (value) => _changeFilter('gender', value))),
                       SizedBox(width: width, child: _filter('Profile completion', _completion, const ['All', 'Complete', 'Incomplete'], (value) => _changeFilter('completion', value))),
