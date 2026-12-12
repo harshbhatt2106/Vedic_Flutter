@@ -20,7 +20,7 @@ class AuthTextField extends StatelessWidget {
   Widget build(BuildContext context) => Column(
     crossAxisAlignment: CrossAxisAlignment.start,
     children: [
-      Text(label, style: const TextStyle(fontFamily: 'sans-serif', fontSize: 11, letterSpacing: .65, fontWeight: FontWeight.w700, color: AppPalette.secondary)),
+      Text(label, style: const TextStyle(fontFamily: 'sans-serif', fontSize: 12, fontWeight: FontWeight.w600, color: AppPalette.secondary)),
       const SizedBox(height: 8),
       TextField(
         controller: controller,
