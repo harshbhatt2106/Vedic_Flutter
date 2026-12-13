@@ -35,13 +35,26 @@ class UserWorkspaceScreen extends StatefulWidget {
 class _UserWorkspaceScreenState extends State<UserWorkspaceScreen> with SingleTickerProviderStateMixin {
   late final TabController tabs;
   final GlobalKey<UserProfileEditorScreenState> _profileEditorKey=GlobalKey<UserProfileEditorScreenState>();
-  @override void initState(){super.initState();final initial=widget.approvalRestricted?1:widget.initialTab.clamp(0,7).toInt();tabs=TabController(length:8,initialIndex:initial,vsync:this)..addListener(_handleTabChange);}
+  // Tab 1 is Biodata, tab 4 is Support - the only two workspace tabs that stay
+  // open while the profile is pending/rejected (matches Web's
+  // ALLOWED_WHEN_PENDING, see user_panel_shell.dart's _selectPanel). Once the
+  // plan/free trial expires, only tab 5 (Subscription) stays open - matches
+  // Web's ALLOWED_WHEN_EXPIRED = ['/plans'].
+  bool _restrictedTabAllowed(int index) => index == 1 || index == 4;
+  int get _forcedTabWhenRestricted => widget.subscriptionExpired ? 5 : 1;
+  bool _tabAllowedNow(int index) =>
+      widget.subscriptionExpired ? index == 5 : !widget.approvalRestricted || _restrictedTabAllowed(index);
+  @override void initState(){super.initState();final requestedInitial=widget.initialTab.clamp(0,7).toInt();final initial=_tabAllowedNow(requestedInitial)?requestedInitial:_forcedTabWhenRestricted;tabs=TabController(length:8,initialIndex:initial,vsync:this)..addListener(_handleTabChange);}
   void _handleTabChange(){if(tabs.indexIsChanging)return;if(mounted)setState((){});if(tabs.index==1)_profileEditorKey.currentState?.refreshReferenceCount();widget.onWorkspaceTabChanged?.call(tabs.index);if(tabs.index==5)widget.onSubscriptionCheck?.call();}
-  @override void didUpdateWidget(covariant UserWorkspaceScreen oldWidget){super.didUpdateWidget(oldWidget);if(widget.approvalRestricted&&tabs.index!=1){tabs.animateTo(1);}else if(oldWidget.initialTab!=widget.initialTab&&!widget.approvalRestricted){tabs.animateTo(widget.initialTab.clamp(0,7).toInt());}}
+  @override void didUpdateWidget(covariant UserWorkspaceScreen oldWidget){super.didUpdateWidget(oldWidget);if(!_tabAllowedNow(tabs.index)){tabs.animateTo(_forcedTabWhenRestricted);}else if(oldWidget.initialTab!=widget.initialTab&&!widget.approvalRestricted&&!widget.subscriptionExpired){tabs.animateTo(widget.initialTab.clamp(0,7).toInt());}}
   @override void dispose(){tabs.removeListener(_handleTabChange);tabs.dispose();super.dispose();}
   Widget _tab(String kind,Widget child){
-    final blocked=(widget.subscriptionExpired&&const {'discover','messages','mentor'}.contains(kind))||
-      (widget.approvalRestricted&&const {'discover','messages','plans','mentor'}.contains(kind));
+    // 'plans' is never blocked by approval-restriction: a pending-approval
+    // member with an expired plan still needs to reach Subscription/renew,
+    // otherwise it gets covered here by the "awaiting approval" placeholder
+    // instead of showing the page they were just routed to.
+    final blocked=(widget.subscriptionExpired&&kind!='plans')||
+      (widget.approvalRestricted&&const {'discover','messages','mentor'}.contains(kind));
     if(!blocked)return child;
     final expired=widget.subscriptionExpired;
     return Center(child:Padding(padding:const EdgeInsets.all(24),child:Column(mainAxisSize:MainAxisSize.min,children:[
@@ -111,6 +124,26 @@ class _WorkspaceTabState extends State<_WorkspaceTab> {
   String? _discoverRowVersion;
   String? _discoverAdditionalRequirements;
   int discoverPage=1,totalPages=1,totalCount=0;
+  // Mirrors DiscoverPage.tsx's isDefaultFilters()/idle PageState: Web never
+  // calls the discover API until the member actually applies a filter -
+  // with nothing set it shows a "Set your preferences" prompt instead of
+  // suggesting profiles. preferredGender is excluded here because it is
+  // always auto-filled with the member's opposite gender (see
+  // _loadSavedDiscoverPreferences), not something the member chose.
+  bool discoverIdle=true;
+  // One ad slot per 4 profiles, fetched (and its view counted) once per load,
+  // mirroring DiscoverPage.tsx's web ad injection. Display-only on mobile.
+  List<Map<String,dynamic>> discoverAds=[];
+  final Map<String,Uint8List> discoverAdPhotos={};
+  bool _discoverFiltersAreDefault(){
+    for(final controller in [a,b,c]){if(controller.text.trim().isNotEmpty)return false;}
+    for(final entry in filters.entries){
+      if(entry.key=='preferredGender')continue;
+      final value=entry.value.text.trim();
+      if(value.isNotEmpty&&value!='Any')return false;
+    }
+    return selectedFilterHobbyIds.isEmpty&&selectedFilterHabitIds.isEmpty;
+  }
   String choice='',marital='';
   @override void initState(){super.initState();load();}
   @override void dispose(){for(final x in [a,b,c,d,e,...filters.values,...prefFields.values]){x.dispose();}super.dispose();}
@@ -119,39 +152,60 @@ class _WorkspaceTabState extends State<_WorkspaceTab> {
     try {
       if(widget.kind=='discover'){
         if(!_discoverPreferencesLoaded)await _loadSavedDiscoverPreferences();
-        final params=<String,String>{'pageNumber':discoverPage.toString(),'pageSize':'20'};
-        for(final entry in {'search':a,'minAge':b,'maxAge':c}.entries){if(entry.value.text.trim().isNotEmpty)params[entry.key]=entry.value.text.trim();}
-        for(final entry in filters.entries){
-          final value=entry.value.text.trim();
-          if(value.isEmpty)continue;
-          // 'Any' is a UI-only sentinel meaning "no filter" (matches Web, which
-          // omits the param entirely rather than sending the literal word).
-          if(value=='Any')continue;
-          if(entry.key=='minYearlyIncome'||entry.key=='maxYearlyIncome'){
-            final lpa=num.tryParse(value);
-            if(lpa!=null)params[entry.key]=(lpa*100000).round().toString();
-            continue;
-          }
-          params[entry.key]=value;
-        }
-        if(selectedFilterHobbyIds.isNotEmpty)params['hobbyIds']=selectedFilterHobbyIds.join(',');
-        if(selectedFilterHabitIds.isNotEmpty)params['habitIds']=selectedFilterHabitIds.join(',');
-        final query=Uri(queryParameters:params).query;
-        final r=await widget.api.get('/user-profile/discover?'+query,authenticated:true);
-        final raw=r['data']; final list=raw is Map?raw['items']:raw;
-        final next=list is List?list.whereType<Map>().map((x)=>Map<String,dynamic>.from(x)).toList():<Map<String,dynamic>>[];
-        items=next;
-        totalPages=(raw is Map?(raw['totalPages'] as num?)?.toInt():null)??1;
-        totalCount=(raw is Map?(raw['totalCount'] as num?)?.toInt():null)??next.length;
         if(!_discoveryOptionsLoaded){
           await _loadDiscoveryOptions();_discoveryOptionsLoaded=true;
           try{final shortlist=await widget.api.get('/shortlists',authenticated:true);final values=shortlist['data'];if(values is List){shortlistedIds.addAll(values.whereType<Map>().map((x)=>(x['shortlistedUserId']??'').toString()).where((x)=>x.isNotEmpty));}}catch(_){}
         }
-        await Future.wait(next.map((profile)async{
-          final userId=(profile['userId']??profile['id']??'').toString();if(userId.isEmpty)return;
-          try{final status=await widget.api.get('/interests/status/$userId',authenticated:true);if(status['data']!=null)interestStatuses[userId]=status['data'].toString();}catch(_){}
-          try{discoveryAvatars[userId]=await widget.api.getBytes('/user-profile/$userId/primary-photo',authenticated:true);}catch(_){}
-        }));
+        if(_discoverFiltersAreDefault()){
+          // Matches Web's idle PageState: stay empty until a filter is applied.
+          discoverIdle=true;items=[];totalPages=1;totalCount=0;
+        } else {
+          discoverIdle=false;
+          final params=<String,String>{'pageNumber':discoverPage.toString(),'pageSize':'20'};
+          for(final entry in {'search':a,'minAge':b,'maxAge':c}.entries){if(entry.value.text.trim().isNotEmpty)params[entry.key]=entry.value.text.trim();}
+          for(final entry in filters.entries){
+            final value=entry.value.text.trim();
+            if(value.isEmpty)continue;
+            // 'Any' is a UI-only sentinel meaning "no filter" (matches Web, which
+            // omits the param entirely rather than sending the literal word).
+            if(value=='Any')continue;
+            if(entry.key=='minYearlyIncome'||entry.key=='maxYearlyIncome'){
+              final lpa=num.tryParse(value);
+              if(lpa!=null)params[entry.key]=(lpa*100000).round().toString();
+              continue;
+            }
+            params[entry.key]=value;
+          }
+          if(selectedFilterHobbyIds.isNotEmpty)params['hobbyIds']=selectedFilterHobbyIds.join(',');
+          if(selectedFilterHabitIds.isNotEmpty)params['habitIds']=selectedFilterHabitIds.join(',');
+          final query=Uri(queryParameters:params).query;
+          final r=await widget.api.get('/user-profile/discover?'+query,authenticated:true);
+          final raw=r['data']; final list=raw is Map?raw['items']:raw;
+          final next=list is List?list.whereType<Map>().map((x)=>Map<String,dynamic>.from(x)).toList():<Map<String,dynamic>>[];
+          items=next;
+          totalPages=(raw is Map?(raw['totalPages'] as num?)?.toInt():null)??1;
+          totalCount=(raw is Map?(raw['totalCount'] as num?)?.toInt():null)??next.length;
+          await Future.wait(next.map((profile)async{
+            final userId=(profile['userId']??profile['id']??'').toString();if(userId.isEmpty)return;
+            try{final status=await widget.api.get('/interests/status/$userId',authenticated:true);if(status['data']!=null)interestStatuses[userId]=status['data'].toString();}catch(_){}
+            try{discoveryAvatars[userId]=await widget.api.getBytes('/user-profile/$userId/primary-photo',authenticated:true);}catch(_){}
+          }));
+          final adSlots=next.length~/4;
+          discoverAds=(await Future.wait(List.generate(adSlots,(_)async{
+            try{
+              final res=await widget.api.get('/advertisements/serve',authenticated:true);
+              final ad=res['data'];
+              if(ad is! Map)return null;
+              final adMap=Map<String,dynamic>.from(ad);
+              final campaignId=(adMap['campaignId']??'').toString();
+              final photoUrl=adMap['photoUrl']?.toString();
+              if(campaignId.isNotEmpty&&photoUrl!=null&&!discoverAdPhotos.containsKey(campaignId)){
+                try{discoverAdPhotos[campaignId]=await widget.api.getBytes(photoUrl,authenticated:true);}catch(_){}
+              }
+              return adMap;
+            }catch(_){return null;}
+          }))).whereType<Map<String,dynamic>>().toList();
+        }
       } else if(widget.kind=='profile'){
         final r=await widget.api.get('/user-profile',authenticated:true); final raw=r['data'];
         if(raw is Map){data=Map<String,dynamic>.from(raw);a.text=data['firstName']?.toString()??'';b.text=data['lastName']?.toString()??'';c.text=data['dateOfBirth']?.toString().split('T').first??'';d.text=data['gender']?.toString()??'';e.text=data['aboutMe']?.toString()??'';}
@@ -518,10 +572,18 @@ class _WorkspaceTabState extends State<_WorkspaceTab> {
         const SizedBox(width:8),filterButton,
       ]);
     })),
-    if(items.isEmpty)UserEmptyState(
+    // Matches DiscoverPage.tsx's idle PageState ("Set your preferences") -
+    // no suggestions are shown until the member actually applies a filter.
+    if(discoverIdle)UserEmptyState(
+      icon:Icons.tune_rounded,
+      title:'Set your preferences',
+      message:'Use the filters above to find profiles that match what you\'re looking for.',
+      action:OutlinedButton.icon(onPressed:working?null:openDiscoverFilters,icon:const Icon(Icons.tune_rounded,size:16),label:const Text('Open filters')),
+    )
+    else if(items.isEmpty)UserEmptyState(
       icon:Icons.search_off_rounded,
-      title:'No profiles found yet',
-      message:'Try adjusting your filters or complete more of your biodata to improve your recommendations.',
+      title:'No profiles found',
+      message:'Try adjusting or clearing your filters.',
       action:OutlinedButton.icon(onPressed:working?null:openDiscoverFilters,icon:const Icon(Icons.tune_rounded,size:16),label:const Text('Adjust filters')),
     ),
     // Matches PartnerPreferencesPage.tsx's results heading exactly ("X profiles"),
@@ -533,14 +595,16 @@ class _WorkspaceTabState extends State<_WorkspaceTab> {
       Text('Page $discoverPage of $totalPages',style:const TextStyle(color:AppPalette.secondary)),
       FilledButton(onPressed:working||discoverPage>=totalPages?null:(){discoverPage++;load();},child:const Text('Next')),
     ])),
-    ...items.asMap().entries.map((entry){
+    ...items.asMap().entries.expand((entry){
        final p=entry.value;
        final id=(p['userId']??p['id']??'').toString();
        final name=(''+(p['firstName']??'').toString()+' '+(p['lastName']??'').toString()).trim();
        final details=[p['profession'],p['education'],p['cityName'],p['religionName'],p['casteName']].where((x)=>x!=null&&x.toString().isNotEmpty).join(' · ');
        final status=interestStatuses[id]??'';final avatar=discoveryAvatars[id];
        final shortlisted=shortlistedIds.contains(id);
-       return AdminFadeIn(delay:Duration(milliseconds:25*entry.key),child:panel(Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+       final adSlot=(entry.key+1)~/4-1;
+       final ad=(entry.key+1)%4==0&&adSlot<discoverAds.length?discoverAds[adSlot]:null;
+       final profileCard=AdminFadeIn(delay:Duration(milliseconds:25*entry.key),child:panel(Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
          Row(children:[
            Container(
              width:48,height:62,
@@ -570,8 +634,31 @@ class _WorkspaceTabState extends State<_WorkspaceTab> {
            TextButton.icon(onPressed:working||id.isEmpty?null:()=>_block(id),icon:const Icon(Icons.block,size:14,color:AppPalette.error),label:const Text('Block',style:TextStyle(color:AppPalette.error))),
          ]),
        ])));
+       if(ad==null)return [profileCard];
+       final companyName=(ad['companyName']??'Sponsored').toString();
+       final photoUrl=ad['photoUrl']?.toString();
+       return [profileCard,panel(Row(children:[
+         Container(
+           width:48,height:62,
+           decoration:BoxDecoration(color:AppPalette.background,borderRadius:BorderRadius.circular(7),border:Border.all(color:AppPalette.border)),
+           alignment:Alignment.center,
+           child:photoUrl!=null?null:const Icon(Icons.campaign_outlined,color:AppPalette.maroon),
+         ),
+         const SizedBox(width:12),
+         Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+           const UserStatusPill(label:'SPONSORED',color:AppPalette.maroon),
+           const SizedBox(height:5),
+           Text(companyName,maxLines:1,overflow:TextOverflow.ellipsis,style:const TextStyle(fontWeight:FontWeight.w700,color:AppPalette.darkMaroon,fontSize:15)),
+         ])),
+       ]))];
      }),
   ];
+  // Mirrors DiscoverPage.tsx's view-profile modal design exactly: a centred
+  // avatar (gated on interestAccepted, same as Web), a VERIFIED badge, name +
+  // gender/age subtitle, then grouped sections (Personal, Contact, Physical,
+  // Religion & Community, Education & Career, Family, Location & Residence,
+  // About) - each shown only when it has at least one non-empty field, same
+  // as Web's conditional section rendering.
   Future<void> _viewProfile(String userId) async {
     try{
       setState(()=>working=true);
@@ -579,35 +666,104 @@ class _WorkspaceTabState extends State<_WorkspaceTab> {
       final p=response['data'] is Map?Map<String,dynamic>.from(response['data']):<String,dynamic>{};
       var accepted=false;
       try{final status=await widget.api.get('/interests/status/$userId',authenticated:true);accepted=status['data']?.toString()=='Accepted';}catch(_){}
-      final photoBytes=<Uint8List>[];
-      if(accepted){
-        try{
-          final photoResponse=await widget.api.get('/user-profile/$userId/photos',authenticated:true);
-          final list=photoResponse['data'];
-          if(list is List){
-            for(final item in list.whereType<Map>()){
-              final photoId=item['id']?.toString()??'';
-              if(photoId.isEmpty)continue;
-              try{photoBytes.add(await widget.api.getBytes('/user-profile/$userId/photos/$photoId/content',authenticated:true));}catch(_){}
-            }
-          }
-        }catch(_){}
+      if(!mounted)return;
+      String? s(dynamic v)=>v==null||v.toString().trim().isEmpty?null:v.toString();
+      final dob=DateTime.tryParse(p['dateOfBirth']?.toString()??'');
+      int? age;if(dob!=null){final now=DateTime.now();age=now.year-dob.year;if(now.month<dob.month||(now.month==dob.month&&now.day<dob.day))age=age-1;}
+      final firstName=s(p['firstName'])??'VedicVivah';final lastName=s(p['lastName'])??'member';
+      final name='$firstName $lastName';
+      final initials=((firstName.isNotEmpty?firstName[0]:'')+(lastName.isNotEmpty?lastName[0]:'')).toUpperCase();
+      final avatarBytes=accepted?discoveryAvatars[userId]:null;
+      final heightStr=p['heightFeet']!=null?'${p['heightFeet']}′${p['heightInches']??0}″':null;
+      final incomeStr=p['yearlyIncome']!=null?'₹${((p['yearlyIncome'] as num)/100000).toStringAsFixed(2)} LPA':null;
+      final personal=<(String,String)>[
+        if(age!=null)('Age','$age yrs'),
+        if(s(p['gender'])!=null)('Gender',s(p['gender'])!),
+        if(s(p['dateOfBirth'])!=null)('Date of birth',s(p['dateOfBirth'])!.split('T').first),
+        if(s(p['timeOfBirth'])!=null)('Time of birth',s(p['timeOfBirth'])!),
+        if(s(p['birthPlace'])!=null)('Birth place',s(p['birthPlace'])!),
+        if(p['disabilityStatus']==true)('Disability','Yes'),
+        if(p['disabilityStatus']==true&&s(p['disabilityDetails'])!=null)('Disability details',s(p['disabilityDetails'])!),
+      ];
+      final physical=<(String,String)>[
+        if(heightStr!=null)('Height',heightStr),
+        if(p['weight']!=null)('Weight','${p['weight']} kg'),
+      ];
+      final religion=<(String,String)>[
+        if(s(p['religionName'])!=null)('Religion',s(p['religionName'])!),
+        if(s(p['casteName'])!=null)('Caste',s(p['casteName'])!),
+        if(s(p['subCasteName'])!=null)('Sub-caste',s(p['subCasteName'])!),
+        if(s(p['community'])!=null)('Community',s(p['community'])!),
+        if(s(p['motherTongue'])!=null)('Mother tongue',s(p['motherTongue'])!),
+      ];
+      final career=<(String,String)>[
+        if(s(p['education'])!=null)('Education',s(p['education'])!),
+        if(s(p['qualification'])!=null)('Qualification',s(p['qualification'])!),
+        if(s(p['course'])!=null)('Course',s(p['course'])!),
+        if(s(p['profession'])!=null)('Occupation',s(p['profession'])!),
+        if(s(p['workType'])!=null)('Work type',s(p['workType'])!),
+        if(incomeStr!=null)('Yearly income',incomeStr),
+      ];
+      final family=<(String,String)>[
+        if(s(p['fatherName'])!=null)('Father\'s name',s(p['fatherName'])!),
+        if(s(p['motherName'])!=null)('Mother\'s name',s(p['motherName'])!),
+        if(s(p['brother'])!=null)('Brother',s(p['brother'])!),
+        if(s(p['sister'])!=null)('Sister',s(p['sister'])!),
+        if(s(p['marriedBrotherCount'])!=null)('Married brothers',s(p['marriedBrotherCount'])!),
+        if(s(p['marriedSisterCount'])!=null)('Married sisters',s(p['marriedSisterCount'])!),
+        if(s(p['nanajiName'])!=null)('Nanaji name',s(p['nanajiName'])!),
+        if(s(p['mosalSurname'])!=null)('Mosal surname',s(p['mosalSurname'])!),
+        if(s(p['maritalStatus'])!=null)('Marital status',s(p['maritalStatus'])!),
+      ];
+      final location=<(String,String)>[
+        if(s(p['countryName'])!=null)('Country',s(p['countryName'])!),
+        if(s(p['stateName'])!=null)('State',s(p['stateName'])!),
+        if(s(p['cityName'])!=null)('City',s(p['cityName'])!),
+        if(s(p['pinCode'])!=null)('PIN code',s(p['pinCode'])!),
+        if(s(p['nativePlace'])!=null)('Native place',s(p['nativePlace'])!),
+        if(s(p['area'])!=null)('Area',s(p['area'])!),
+        if(s(p['residenceType'])!=null)('Residence type',s(p['residenceType'])!),
+        if(s(p['areaInSqFt'])!=null)('Area (sq.ft.)',s(p['areaInSqFt'])!),
+        if(s(p['roomCount'])!=null)('Room count',s(p['roomCount'])!),
+      ];
+      final about=s(p['aboutMe']);
+      final contactNumber=s(p['contactNumber']);
+      Widget sectionHeader(String title)=>Padding(padding:const EdgeInsets.only(top:16,bottom:6),child:Text(title,style:const TextStyle(fontSize:12,fontWeight:FontWeight.w700,color:AppPalette.maroon,letterSpacing:.4)));
+      Widget row(String label,String value,{bool locked=false})=>Padding(padding:const EdgeInsets.symmetric(vertical:5),child:Row(crossAxisAlignment:CrossAxisAlignment.start,children:[
+        SizedBox(width:132,child:Text(label,style:const TextStyle(color:AppPalette.secondary,fontSize:12))),
+        Expanded(child:Text(value,style:TextStyle(fontSize:13,fontWeight:FontWeight.w600,color:locked?AppPalette.secondary:AppPalette.darkMaroon,fontStyle:locked?FontStyle.italic:FontStyle.normal))),
+      ]));
+      Widget section(String title,List<(String,String)> fields){
+        if(fields.isEmpty)return const SizedBox.shrink();
+        return Column(crossAxisAlignment:CrossAxisAlignment.start,children:[sectionHeader(title),...fields.map((e)=>row(e.$1,e.$2))]);
       }
       if(!mounted)return;
-      final dob=DateTime.tryParse(p['dateOfBirth']?.toString()??'');
-      String age='';if(dob!=null){final now=DateTime.now();var years=now.year-dob.year;if(now.month<dob.month||(now.month==dob.month&&now.day<dob.day))years--;age='$years years';}
-      await showModalBottomSheet(context:context,isScrollControlled:true,builder:(ctx)=>SafeArea(child:Padding(padding:const EdgeInsets.all(18),child:SizedBox(height:MediaQuery.of(ctx).size.height*.82,child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
-        Row(children:[
-          Expanded(child:Text('${p['firstName']??'VedicVivah'} ${p['lastName']??'member'}',style:const TextStyle(fontSize:22,fontWeight:FontWeight.w700,color:AppPalette.darkMaroon))),
-          IconButton(tooltip:'Close profile details',onPressed:()=>Navigator.pop(ctx),icon:const Icon(Icons.close,color:AppPalette.darkMaroon)),
-        ]),
+      await showModalBottomSheet(context:context,isScrollControlled:true,backgroundColor:AppPalette.background,builder:(ctx)=>SafeArea(child:Padding(padding:const EdgeInsets.fromLTRB(20,10,20,20),child:SizedBox(height:MediaQuery.of(ctx).size.height*.88,child:Column(children:[
+        Row(children:[const Spacer(),IconButton(tooltip:'Close profile details',onPressed:()=>Navigator.pop(ctx),icon:const Icon(Icons.close,color:AppPalette.darkMaroon))]),
+        Container(
+          width:84,height:84,
+          decoration:BoxDecoration(shape:BoxShape.circle,color:AppPalette.champagne,border:Border.all(color:AppPalette.border,width:2)),
+          clipBehavior:Clip.antiAlias,
+          child:avatarBytes!=null?Image.memory(avatarBytes,fit:BoxFit.cover):Center(child:Text(initials.isEmpty?'V':initials,style:const TextStyle(fontSize:27,fontWeight:FontWeight.w700,color:AppPalette.maroon))),
+        ),
+        if(!accepted)const Padding(padding:EdgeInsets.only(top:8),child:Text('Photos visible after interest is accepted',style:TextStyle(color:AppPalette.secondary,fontSize:11,fontStyle:FontStyle.italic),textAlign:TextAlign.center)),
         const SizedBox(height:10),
-        Expanded(child:ListView(children:[
-          if(photoBytes.isNotEmpty)SizedBox(height:190,child:ListView.separated(scrollDirection:Axis.horizontal,itemCount:photoBytes.length,separatorBuilder:(_,__)=>const SizedBox(width:8),itemBuilder:(context,index)=>ClipRRect(borderRadius:BorderRadius.circular(12),child:Image.memory(photoBytes[index],width:150,height:180,fit:BoxFit.cover)))),
-          if(accepted&&photoBytes.isEmpty)const Text('No profile photos available.'),
-          if(!accepted)const Text('Profile photos become available after the interest is accepted.',style:TextStyle(color:AppPalette.secondary)),
-          ...<String,String>{'Age':age,'Gender':p['gender']?.toString()??'','Time of birth':p['timeOfBirth']?.toString()??'','Birth place':p['birthPlace']?.toString()??'','Disability':p['disabilityStatus']==true?'Yes':'No','Disability details':p['disabilityDetails']?.toString()??'','Religion':p['religionName']?.toString()??'','Caste':p['casteName']?.toString()??'','Sub-caste':p['subCasteName']?.toString()??'','Mother tongue':p['motherTongue']?.toString()??'','Education':p['education']?.toString()??'','Course':p['course']?.toString()??'','Qualification':p['qualification']?.toString()??'','Occupation':p['occupation']?.toString()??'','Profession':p['profession']?.toString()??'','Work type':p['workType']?.toString()??'','Yearly income':p['yearlyIncome']?.toString()??'','Height':p['heightFeet']==null?'':'${p['heightFeet']} ft ${p['heightInches']??0} in','Weight':p['weight']?.toString()??'','Marital status':p['maritalStatus']?.toString()??'','Father':p['fatherName']?.toString()??'','Mother':p['motherName']?.toString()??'','Brother':p['brother']?.toString()??'','Sister':p['sister']?.toString()??'','Married brothers':p['marriedBrotherCount']?.toString()??'','Married sisters':p['marriedSisterCount']?.toString()??'','Nanaji':p['nanajiName']?.toString()??'','Mosal surname':p['mosalSurname']?.toString()??'','Country':p['countryName']?.toString()??'','State':p['stateName']?.toString()??'','Location':p['cityName']?.toString()??'','Pin code':p['pinCode']?.toString()??'','Native place':p['nativePlace']?.toString()??'','Area':p['area']?.toString()??'','Residence type':p['residenceType']?.toString()??'','Area (sq.ft.)':p['areaInSqFt']?.toString()??'','Rooms':p['roomCount']?.toString()??'','About':p['aboutMe']?.toString()??''}.entries.where((e)=>e.value.isNotEmpty).map((e)=>Padding(padding:const EdgeInsets.symmetric(vertical:5),child:Text('${e.key}: ${e.value}'))),
-        ])),
+        const UserStatusPill(label:'VERIFIED',color:Color(0xFF287A55)),
+        const SizedBox(height:8),
+        Text(name,style:const TextStyle(fontSize:20,fontWeight:FontWeight.w700,color:AppPalette.darkMaroon)),
+        Text([s(p['gender']),age!=null?'$age yrs':null].where((x)=>x!=null).join(' · '),style:const TextStyle(color:AppPalette.secondary,fontSize:12)),
+        Expanded(child:SingleChildScrollView(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+          section('Personal',personal),
+          sectionHeader('Contact'),
+          row('Contact number',contactNumber??'Visible after interest is accepted',locked:contactNumber==null),
+          section('Physical',physical),
+          section('Religion & community',religion),
+          section('Education & career',career),
+          section('Family',family),
+          section('Location & residence',location),
+          if(about!=null)...[sectionHeader('About'),Text(about,style: const TextStyle(fontSize:13,color:AppPalette.darkMaroon,height:1.4))],
+          const SizedBox(height:10),
+        ]))),
         SizedBox(width:double.infinity,child:FilledButton(onPressed:()=>Navigator.pop(ctx),child:const Text('Close'))),
       ])))));
     }catch(e){if(mounted)setState(()=>error=e.toString().replaceFirst('ApiException: ',''));}

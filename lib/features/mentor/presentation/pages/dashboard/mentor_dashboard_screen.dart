@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import '../../../../../app/theme/app_theme.dart';
 import '../../../../../core/api/api_client.dart';
+import '../profile/mentor_profile_screen.dart';
 
 /// Mirrors MentorDashboardPage.xaml.cs / MentorDashboardViewModel.cs exactly:
 /// GET /account for identity + mentor code, then three independent stat
@@ -15,12 +16,9 @@ class MentorDashboardScreen extends StatefulWidget {
   const MentorDashboardScreen({super.key, required this.apiClient, required this.onNavigate});
   final ApiClient apiClient;
 
-  /// Mirrors NavigateToMembers/NavigateToRequests/NavigateToShared/
-  /// NavigateToBrowseProfiles — index into the shell's bottom-nav items
-  /// (0 Home, 1 Members, 2 Shared, 3 Requests), or null for Browse Profiles
-  /// which the MAUI nav doesn't put on the bottom bar either (pushed as a
-  /// detail route instead).
-  final void Function(int? navIndex, {bool openBrowseProfiles}) onNavigate;
+  /// Mirrors NavigateToMembers/NavigateToRequests/NavigateToShared — index
+  /// into the shell's bottom-nav items (0 Home, 1 Members, 2 Shared, 3 Requests).
+  final ValueChanged<int> onNavigate;
 
   @override
   State<MentorDashboardScreen> createState() => _MentorDashboardScreenState();
@@ -204,20 +202,30 @@ class _MentorDashboardScreenState extends State<MentorDashboardScreen> {
         physics: const AlwaysScrollableScrollPhysics(),
         padding: const EdgeInsets.fromLTRB(16, 14, 16, 28),
         children: [
-          Row(children: [
-            CircleAvatar(
-              radius: 20,
-              backgroundColor: const Color(0xFFE8C98A),
-              foregroundColor: const Color(0xFF4D1023),
-              backgroundImage: _avatarBytes == null ? null : MemoryImage(_avatarBytes!),
-              child: _avatarBytes == null ? Text(_mentorInitials) : null,
+          InkWell(
+            borderRadius: BorderRadius.circular(12),
+            onTap: () => Navigator.of(context).push(MaterialPageRoute(
+              builder: (_) => MentorProfileScreen(apiClient: widget.apiClient),
+            )).then((_) => _initialize()),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(vertical: 4),
+              child: Row(children: [
+                CircleAvatar(
+                  radius: 20,
+                  backgroundColor: const Color(0xFFE8C98A),
+                  foregroundColor: const Color(0xFF4D1023),
+                  backgroundImage: _avatarBytes == null ? null : MemoryImage(_avatarBytes!),
+                  child: _avatarBytes == null ? Text(_mentorInitials) : null,
+                ),
+                const SizedBox(width: 12),
+                Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Text(_greeting, style: Theme.of(context).textTheme.headlineSmall),
+                  Text(_username, style: const TextStyle(fontFamily: 'sans-serif', fontSize: 12, color: AppPalette.secondary)),
+                ])),
+                const Icon(Icons.chevron_right, color: AppPalette.secondary),
+              ]),
             ),
-            const SizedBox(width: 12),
-            Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text(_greeting, style: Theme.of(context).textTheme.headlineSmall),
-              Text(_username, style: const TextStyle(fontFamily: 'sans-serif', fontSize: 12, color: AppPalette.secondary)),
-            ])),
-          ]),
+          ),
           const SizedBox(height: 6),
           Row(children: [
             Expanded(
@@ -273,7 +281,6 @@ class _MentorDashboardScreenState extends State<MentorDashboardScreen> {
           _QuickAction(icon: Icons.groups_outlined, label: 'My Members', onTap: () => widget.onNavigate(1)),
           _QuickAction(icon: Icons.inbox_outlined, label: 'Mentor Requests', onTap: () => widget.onNavigate(3)),
           _QuickAction(icon: Icons.share_outlined, label: 'Shared Profiles', onTap: () => widget.onNavigate(2)),
-          _QuickAction(icon: Icons.search_outlined, label: 'Browse Profiles', onTap: () => widget.onNavigate(null, openBrowseProfiles: true)),
         ],
       ),
     );

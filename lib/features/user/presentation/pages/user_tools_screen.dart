@@ -102,6 +102,10 @@ class _UserToolsScreenState extends State<UserToolsScreen> {
       if(dob!=null){final now=DateTime.now();var years=now.year-dob.year;if(now.month<dob.month||(now.month==dob.month&&now.day<dob.day))years--;age='$years yrs';}
       final sections=<String,Map<String,dynamic>>{
         'Personal information':{'Date of birth':age,'Gender':p['gender'],'Time of birth':p['timeOfBirth'],'Birth place':p['birthPlace'],'Disability':p['disabilityStatus']==true?'Yes':'No','Disability details':p['disabilityDetails']},
+        // The API only returns a non-null contactNumber once the interest between
+        // the two of you has been accepted (either direction) - mirrors
+        // ShortlistPage.tsx's "Contact" section.
+        'Contact':{'Contact number':(p['contactNumber']?.toString().isNotEmpty??false)?p['contactNumber']:'Visible after interest is accepted'},
         'Religion & community':{'Religion':p['religionName'],'Caste':p['casteName'],'Sub-caste':p['subCasteName'],'Mother tongue':p['motherTongue']},
         'Education & career':{'Education':p['education'],'Course':p['course'],'Qualification':p['qualification'],'Occupation':p['occupation'],'Profession':p['profession'],'Work type':p['workType'],'Yearly income':p['yearlyIncome']},
         'Physical':{'Height':p['heightFeet']==null?'':'${p['heightFeet']} ft ${p['heightInches']??0} in','Weight':p['weight']},

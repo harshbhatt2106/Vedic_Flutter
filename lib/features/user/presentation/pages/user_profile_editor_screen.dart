@@ -298,8 +298,8 @@ class UserProfileEditorScreenState extends State<UserProfileEditorScreen>{
     return Padding(padding:const EdgeInsets.only(bottom:8),child:TextField(controller:fields[key],readOnly:readOnlyNames.contains(key),keyboardType:numeric?const TextInputType.numberWithOptions(decimal:true):TextInputType.text,maxLines:lines,decoration:InputDecoration(labelText:label,filled:true)));
   }
   // Mirrors CompleteProfilePage.tsx's "Family annual income" + "Don't want to
-  // disclose family income" checkbox (lines 1092-1110): checking it confirms,
-  // clears the income, and disables the field.
+  // disclose family income" checkbox: checking it confirms and disables the
+  // field, but keeps whatever was typed so it isn't lost if unchecked later.
   Widget familyIncomeField(){
     final private=val('isYearlyIncomePrivate').toLowerCase()=='true';
     return Padding(padding:const EdgeInsets.only(bottom:8),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
@@ -316,7 +316,9 @@ class UserProfileEditorScreenState extends State<UserProfileEditorScreen>{
               actions:[TextButton(onPressed:()=>Navigator.pop(context,false),child:const Text('Cancel')),FilledButton(onPressed:()=>Navigator.pop(context,true),child:const Text('Continue'))],
             ));
             if(confirm!=true)return;
-            setState((){fields['familyYearlyIncome']!.clear();fields['isYearlyIncomePrivate']!.text='true';});
+            // Keep whatever the user already typed - only hide/disable the field.
+            // The actual submit still sends null for yearlyIncome while private.
+            setState(()=>fields['isYearlyIncomePrivate']!.text='true');
           }else{
             setState(()=>fields['isYearlyIncomePrivate']!.text='false');
           }

@@ -72,7 +72,7 @@ class _UserPanelShellState extends State<UserPanelShell> {
   // _navigateFromDashboard(11), so the biodata editor opens straight to the
   // relevant card rather than wherever it was last left.
   Future<void> _openBiodataSection(String sectionId) async {
-    if (_approvalRestricted) await _loadAccountAccess();
+    if (_approvalRestricted || _subscriptionExpired) await _loadAccountAccess();
     if (!mounted) return;
     if (_index != 6 || _workspaceInitialTab != 1 || _biodataSection != sectionId) {
       _rememberCurrentLocation();
@@ -84,14 +84,24 @@ class _UserPanelShellState extends State<UserPanelShell> {
     });
   }
   Future<void> _navigateFromDashboard(int target) async {
-    // Approval may have changed while this session was open. Refresh before
-    // enforcing the restriction so an approved member is not left locked.
-    if (_approvalRestricted) await _loadAccountAccess();
+    // Approval or subscription status may have changed while this session was
+    // open. Refresh before enforcing the restriction so a since-approved or
+    // since-renewed member is not left locked (or shown the wrong reason).
+    if (_approvalRestricted || _subscriptionExpired) await _loadAccountAccess();
     if (!mounted) return;
-    if (_approvalRestricted && target != 0 && target != 7 && target != 11) {
+    // target >= 10 maps to workspace tab (target - 10); 15 is the Subscription tab.
+    if (_subscriptionExpired && target != 15) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
-          content: Text('Your profile is under review. Other sections unlock after approval.'),
+          content: Text('This section unlocks once you renew your plan.'),
+        ),
+      );
+      return;
+    }
+    if (_approvalRestricted && target != 0 && target != 7 && target != 11 && target != 15) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('This section unlocks once admin approves your profile.'),
         ),
       );
       return;
@@ -136,27 +146,36 @@ class _UserPanelShellState extends State<UserPanelShell> {
     _scaffoldKey.currentState?.openDrawer();
   }
   Future<void> _selectPanel(int index, {int? workspaceTab}) async {
-    final wasApprovalRestricted = _approvalRestricted;
+    final wasRestricted = _approvalRestricted || _subscriptionExpired;
 
-    // A profile can be approved by Admin while this app session is still
-    // running. Re-check before rejecting a navigation tap based on stale state.
-    if (wasApprovalRestricted) await _loadAccountAccess();
+    // A profile can be approved, or a plan renewed, by the time the next tap
+    // lands. Re-check before rejecting a navigation tap based on stale state.
+    if (wasRestricted) await _loadAccountAccess();
     if (!mounted) return;
 
+    // Once the plan/free trial has expired, every other section is locked -
+    // only the Subscription workspace tab (index 6, tab 5) stays reachable,
+    // matching Web's ALLOWED_WHEN_EXPIRED = ['/plans'].
     final allowed = _subscriptionExpired
-        ? const {0, 6, 7}
+        ? const {6}
         : _approvalRestricted
-            ? const {0, 6, 7}
+            ? const {0, 1, 6, 7}
             : const {0, 1, 2, 3, 4, 5, 6, 7};
-    final blockedWorkspaceTab =
-        _approvalRestricted && index == 6 && workspaceTab != 1;
+    // While the profile is pending/rejected, only the Biodata (tab 1),
+    // Support (tab 4) and Subscription (tab 5, so an expired plan can still
+    // be renewed) workspace tabs stay open - matches Web's
+    // ALLOWED_WHEN_PENDING = ['/dashboard', '/profile', '/notifications', '/support', '/plans'].
+    final blockedWorkspaceTab = (_approvalRestricted && index == 6 && workspaceTab != 1 && workspaceTab != 4 && workspaceTab != 5) ||
+        (_subscriptionExpired && index == 6 && workspaceTab != 5);
 
     Navigator.of(context).pop();
     if (!allowed.contains(index) || blockedWorkspaceTab) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
+        SnackBar(
           content: Text(
-            'This section is unavailable until your profile or subscription status is resolved.',
+            _subscriptionExpired
+                ? 'This section unlocks once you renew your plan.'
+                : 'This section unlocks once admin approves your profile.',
           ),
         ),
       );
@@ -175,8 +194,8 @@ class _UserPanelShellState extends State<UserPanelShell> {
     if (index == 0) _dashboardKey.currentState?.refresh();
 
     // Preserve the existing account/subscription refresh when entering these
-    // areas, without issuing the same request twice after an approval refresh.
-    if ((index == 6 || index == 7) && !wasApprovalRestricted) {
+    // areas, without issuing the same request twice after the refresh above.
+    if ((index == 6 || index == 7) && !wasRestricted) {
       _loadAccountAccess();
     }
   }
@@ -214,7 +233,6 @@ class _UserPanelShellState extends State<UserPanelShell> {
         fontSize: 14,
       )),
       trailing: enabled ? null : const Icon(Icons.lock_outline_rounded, size: 16, color: AppPalette.secondary),
-      enabled: enabled,
       selected: selected,
       selectedColor: AppPalette.maroon,
       selectedTileColor: AppPalette.champagne.withValues(alpha: .4),
@@ -222,7 +240,20 @@ class _UserPanelShellState extends State<UserPanelShell> {
       contentPadding: const EdgeInsets.symmetric(horizontal: 14),
       visualDensity: const VisualDensity(vertical: -1),
       minVerticalPadding: 9,
-      onTap: enabled ? onTap : null,
+      onTap: enabled
+          ? onTap
+          : () {
+              Navigator.of(context).pop();
+              ScaffoldMessenger.of(context).showSnackBar(
+                SnackBar(
+                  content: Text(
+                    _subscriptionExpired
+                        ? 'This section unlocks once you renew your plan.'
+                        : 'This section unlocks once admin approves your profile.',
+                  ),
+                ),
+              );
+            },
     ),
   );
   Widget _sectionLabel(String text) => Padding(
@@ -285,23 +316,23 @@ class _UserPanelShellState extends State<UserPanelShell> {
         ]),
       ),
       Expanded(child: ListView(padding: const EdgeInsets.fromLTRB(10, 12, 10, 16), children: [
-        _drawerItem(icon: Icons.home_outlined, title: 'Dashboard', selected: _index == 0, onTap: () => _selectPanel(0), color: AppPalette.maroon),
-        _drawerItem(icon: Icons.notifications_none_rounded, title: 'Notifications', selected: _index == 1, enabled: !_approvalRestricted, onTap: () => _selectPanel(1), color: AppPalette.gold),
-        _drawerItem(icon: Icons.favorite_border_rounded, title: 'Shortlisted Profiles', selected: _index == 2, enabled: !_approvalRestricted, onTap: () => _selectPanel(2), color: const Color(0xFF9B5368)),
-        _drawerItem(icon: Icons.block_outlined, title: 'Blocked Users', selected: _index == 3, enabled: !_approvalRestricted, onTap: () => _selectPanel(3), color: AppPalette.error),
-        _drawerItem(icon: Icons.flag_outlined, title: 'My Reports', selected: _index == 4, enabled: !_approvalRestricted, onTap: () => _selectPanel(4), color: const Color(0xFFBF6A02)),
-        _drawerItem(icon: Icons.favorite_outline_rounded, title: 'Interests', selected: _index == 5, enabled: !_approvalRestricted, onTap: () => _selectPanel(5), color: const Color(0xFFAD5B79)),
+        _drawerItem(icon: Icons.home_outlined, title: 'Dashboard', selected: _index == 0, enabled: !_subscriptionExpired, onTap: () => _selectPanel(0), color: AppPalette.maroon),
+        _drawerItem(icon: Icons.notifications_none_rounded, title: 'Notifications', selected: _index == 1, enabled: !_subscriptionExpired, onTap: () => _selectPanel(1), color: AppPalette.gold),
+        _drawerItem(icon: Icons.favorite_border_rounded, title: 'Shortlisted Profiles', selected: _index == 2, enabled: !_approvalRestricted && !_subscriptionExpired, onTap: () => _selectPanel(2), color: const Color(0xFF9B5368)),
+        _drawerItem(icon: Icons.block_outlined, title: 'Blocked Users', selected: _index == 3, enabled: !_approvalRestricted && !_subscriptionExpired, onTap: () => _selectPanel(3), color: AppPalette.error),
+        _drawerItem(icon: Icons.flag_outlined, title: 'My Reports', selected: _index == 4, enabled: !_approvalRestricted && !_subscriptionExpired, onTap: () => _selectPanel(4), color: const Color(0xFFBF6A02)),
+        _drawerItem(icon: Icons.favorite_outline_rounded, title: 'Interests', selected: _index == 5, enabled: !_approvalRestricted && !_subscriptionExpired, onTap: () => _selectPanel(5), color: const Color(0xFFAD5B79)),
         _sectionLabel('MY WORKSPACE'),
-        _drawerItem(icon: Icons.search_rounded, title: 'Find Matches', selected: _index == 6 && _workspaceInitialTab == 0, enabled: !_approvalRestricted, onTap: () => _selectPanel(6, workspaceTab: 0), color: const Color(0xFF5276A5)),
-        _drawerItem(icon: Icons.person_outline_rounded, title: 'My Profile / Biodata', selected: _index == 6 && _workspaceInitialTab == 1, onTap: () => _selectPanel(6, workspaceTab: 1), color: AppPalette.gold),
-        _drawerItem(icon: Icons.photo_library_outlined, title: 'Photos', selected: _index == 6 && _workspaceInitialTab == 2, enabled: !_approvalRestricted, onTap: () => _selectPanel(6, workspaceTab: 2), color: const Color(0xFF547A78)),
-        _drawerItem(icon: Icons.chat_bubble_outline_rounded, title: 'Chat / Messages', selected: _index == 6 && _workspaceInitialTab == 3, enabled: !_approvalRestricted, onTap: () => _selectPanel(6, workspaceTab: 3), color: const Color(0xFF477F91)),
-        _drawerItem(icon: Icons.support_agent_outlined, title: 'Support', selected: _index == 6 && _workspaceInitialTab == 4, enabled: !_approvalRestricted, onTap: () => _selectPanel(6, workspaceTab: 4), color: const Color(0xFF477F91)),
-        _drawerItem(icon: Icons.workspace_premium_outlined, title: 'Subscription', selected: _index == 6 && _workspaceInitialTab == 5, enabled: !_approvalRestricted, onTap: () => _selectPanel(6, workspaceTab: 5), color: AppPalette.gold),
-        _drawerItem(icon: Icons.contacts_outlined, title: 'Reference Contacts', selected: _index == 6 && _workspaceInitialTab == 6, enabled: !_approvalRestricted, onTap: () => _selectPanel(6, workspaceTab: 6), color: const Color(0xFF8B6A9A)),
-        _drawerItem(icon: Icons.support_agent_rounded, title: 'Mentor', selected: _index == 6 && _workspaceInitialTab == 7, enabled: !_approvalRestricted, onTap: () => _selectPanel(6, workspaceTab: 7), color: const Color(0xFF8B6A9A)),
+        _drawerItem(icon: Icons.search_rounded, title: 'Find Matches', selected: _index == 6 && _workspaceInitialTab == 0, enabled: !_approvalRestricted && !_subscriptionExpired, onTap: () => _selectPanel(6, workspaceTab: 0), color: const Color(0xFF5276A5)),
+        _drawerItem(icon: Icons.person_outline_rounded, title: 'My Profile / Biodata', selected: _index == 6 && _workspaceInitialTab == 1, enabled: !_subscriptionExpired, onTap: () => _selectPanel(6, workspaceTab: 1), color: AppPalette.gold),
+        _drawerItem(icon: Icons.photo_library_outlined, title: 'Photos', selected: _index == 6 && _workspaceInitialTab == 2, enabled: !_approvalRestricted && !_subscriptionExpired, onTap: () => _selectPanel(6, workspaceTab: 2), color: const Color(0xFF547A78)),
+        _drawerItem(icon: Icons.chat_bubble_outline_rounded, title: 'Chat / Messages', selected: _index == 6 && _workspaceInitialTab == 3, enabled: !_approvalRestricted && !_subscriptionExpired, onTap: () => _selectPanel(6, workspaceTab: 3), color: const Color(0xFF477F91)),
+        _drawerItem(icon: Icons.support_agent_outlined, title: 'Support', selected: _index == 6 && _workspaceInitialTab == 4, enabled: !_subscriptionExpired, onTap: () => _selectPanel(6, workspaceTab: 4), color: const Color(0xFF477F91)),
+        _drawerItem(icon: Icons.workspace_premium_outlined, title: 'Subscription', selected: _index == 6 && _workspaceInitialTab == 5, onTap: () => _selectPanel(6, workspaceTab: 5), color: AppPalette.gold),
+        _drawerItem(icon: Icons.contacts_outlined, title: 'Reference Contacts', selected: _index == 6 && _workspaceInitialTab == 6, enabled: !_approvalRestricted && !_subscriptionExpired, onTap: () => _selectPanel(6, workspaceTab: 6), color: const Color(0xFF8B6A9A)),
+        _drawerItem(icon: Icons.support_agent_rounded, title: 'Mentor', selected: _index == 6 && _workspaceInitialTab == 7, enabled: !_approvalRestricted && !_subscriptionExpired, onTap: () => _selectPanel(6, workspaceTab: 7), color: const Color(0xFF8B6A9A)),
         const Divider(height: 24, color: AppPalette.border),
-        _drawerItem(icon: Icons.privacy_tip_outlined, title: 'Account & Privacy', selected: _index == 7, onTap: () => _selectPanel(7), color: const Color(0xFF547A78)),
+        _drawerItem(icon: Icons.privacy_tip_outlined, title: 'Account & Privacy', selected: _index == 7, enabled: !_subscriptionExpired, onTap: () => _selectPanel(7), color: const Color(0xFF547A78)),
         const Divider(height: 24, color: AppPalette.border),
         _drawerItem(icon: AppIcons.signOut, title: 'Sign out', selected: false, onTap: () { Navigator.of(context).pop(); widget.onSignOut(); }, color: AppPalette.error),
       ])),

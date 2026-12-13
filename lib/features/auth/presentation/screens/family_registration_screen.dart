@@ -19,7 +19,7 @@ import 'registration_screen.dart';
 // to the REGISTRANT's mobile number (POST /auth/register-family), reusing
 // the same /auth/verify-email and /auth/resend-email-otp endpoints as
 // individual registration.
-enum _FamilyStep { relation, details, otp, success }
+enum _FamilyStep { relation, details, ownerDetails, otp, success }
 
 const _registrantRelations = ['Father', 'Mother', 'Guardian', 'Brother', 'Sister', 'Other'];
 const _candidateRelations = ['Son', 'Daughter', 'Brother', 'Sister'];
@@ -79,9 +79,8 @@ class _FamilyRegistrationScreenState extends State<FamilyRegistrationScreen> {
     return fallback;
   }
 
-  Future<void> _submitDetails() async {
+  void _continueFromDetails() {
     FocusScope.of(context).unfocus();
-    if (_loading) return;
     final errors = <String>[];
     if (_registrantFirst.text.trim().isEmpty) errors.add('Your first name is required.');
     if (_registrantRelation == null) errors.add('Please select your relation to the candidate.');
@@ -89,6 +88,14 @@ class _FamilyRegistrationScreenState extends State<FamilyRegistrationScreen> {
     if (registrantEmailErr != null) errors.add('Your email: $registrantEmailErr');
     final registrantMobileErr = AuthValidation.mobile(_registrantMobile.text);
     if (registrantMobileErr != null) errors.add('Your mobile: $registrantMobileErr');
+    if (errors.isNotEmpty) { setState(() => _error = errors.join('\n')); return; }
+    setState(() { _error = null; _step = _FamilyStep.ownerDetails; });
+  }
+
+  Future<void> _submitDetails() async {
+    FocusScope.of(context).unfocus();
+    if (_loading) return;
+    final errors = <String>[];
     if (_ownerFirst.text.trim().isEmpty) errors.add("The candidate's first name is required.");
     final ownerEmailErr = AuthValidation.email(_ownerEmail.text);
     if (ownerEmailErr != null) errors.add("Candidate's email: $ownerEmailErr");
@@ -188,18 +195,24 @@ class _FamilyRegistrationScreenState extends State<FamilyRegistrationScreen> {
             setState(() { _step = _FamilyStep.relation; _error = null; _info = null; });
             return;
           }
+          if (_step == _FamilyStep.ownerDetails) {
+            setState(() { _step = _FamilyStep.details; _error = null; _info = null; });
+            return;
+          }
           Navigator.of(context).maybePop();
         },
         eyebrow: 'Family registration',
         title: switch (_step) {
           _FamilyStep.relation => 'Who are you\nregistering for?',
-          _FamilyStep.details => 'Tell us about\nyour family.',
+          _FamilyStep.details => 'Tell us about\nyou.',
+          _FamilyStep.ownerDetails => 'Tell us about\nthe candidate.',
           _FamilyStep.otp => 'Verify your\nmobile number.',
           _FamilyStep.success => 'Family\nregistered.',
         },
         subtitle: switch (_step) {
           _FamilyStep.relation => 'Registering for yourself, or on behalf of your family? This decides whose details we collect.',
-          _FamilyStep.details => 'We just need a little about you, and the full details of the person seeking a match.',
+          _FamilyStep.details => "We just need a little about you, as the person creating this account.",
+          _FamilyStep.ownerDetails => 'Now the full details of the person seeking a match.',
           _FamilyStep.otp => "We've sent a 6-digit verification code via SMS to your own mobile number, as the person creating this account.",
           _FamilyStep.success => 'Your mobile number has been verified. Redirecting to login...',
         },
@@ -216,6 +229,7 @@ class _FamilyRegistrationScreenState extends State<FamilyRegistrationScreen> {
             ],
             if (_step == _FamilyStep.relation) _relationForm(),
             if (_step == _FamilyStep.details) _detailsForm(),
+            if (_step == _FamilyStep.ownerDetails) _ownerDetailsForm(),
             if (_step == _FamilyStep.otp) _otpForm(),
             if (_step == _FamilyStep.success)
               const Center(child: Icon(Icons.check_circle_outline, color: Color(0xFF356B4A), size: 42)),
@@ -271,8 +285,10 @@ class _FamilyRegistrationScreenState extends State<FamilyRegistrationScreen> {
     const SizedBox(height: 4),
     const Text("We'll send a verification code via SMS to this number to confirm it's really you.", style: TextStyle(fontFamily: 'sans-serif', fontSize: 11, color: AppPalette.secondary)),
     const SizedBox(height: 22),
-    const Divider(color: AppPalette.border),
-    const SizedBox(height: 10),
+    SizedBox(width: double.infinity, child: ElevatedButton(onPressed: _continueFromDetails, child: const Text('CONTINUE'))),
+  ]);
+
+  Widget _ownerDetailsForm() => Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
     Text('Person whose matrimonial profile is being created', style: const TextStyle(fontFamily: 'sans-serif', fontSize: 13, fontWeight: FontWeight.w700, color: AppPalette.darkMaroon)),
     const SizedBox(height: 12),
     AuthTextField(controller: _ownerFirst, label: 'FIRST NAME', hint: 'First name', prefixIcon: Icons.person_outline_rounded),

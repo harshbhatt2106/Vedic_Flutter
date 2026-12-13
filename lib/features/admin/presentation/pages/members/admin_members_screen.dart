@@ -64,7 +64,10 @@ class _AdminMembersScreenState extends State<AdminMembersScreen> {
         );
         final data = response['data'];
         return data is Map ? (data['totalCount'] as num?)?.toInt() ?? 0 : 0;
-      } catch (_) {
+      } catch (error) {
+        // Swallowing this used to hide the real cause behind a silent "0" on
+        // the KPI cards - surface it so a failure here is actually visible.
+        debugPrint('Role count fetch failed for role=$role: $error');
         return 0;
       }
     }
@@ -327,15 +330,26 @@ class _AdminMembersScreenState extends State<AdminMembersScreen> {
 
   // Mirrors AdminUsersPage.xaml.cs's ToggleMemberVisibilityAsync — admin-only
   // visibility control, PUT /admin/profiles/{userId}/visibility { status }.
+  // The backend refuses to turn visibility on for a profile that isn't
+  // Approved yet (SetVisibilityAsync throws "Only approved profiles can be
+  // made visible."). Disable the button for that case instead of letting the
+  // admin tap it and see nothing happen beyond an easy-to-miss error toast.
+  bool _canToggleVisibility(AdminMember member) {
+    if (member.profileId == null) return false;
+    final isVisible = (member.visibilityStatus ?? '').toLowerCase() == 'visible';
+    if (isVisible) return true;
+    return (member.approvalStatus ?? '').toLowerCase() == 'approved';
+  }
+
   Future<void> _toggleVisibility(AdminMember member) async {
     final isVisible = (member.visibilityStatus ?? '').toLowerCase() == 'visible';
     final nextStatus = isVisible ? 'Hidden' : 'Visible';
-    final action = isVisible ? 'Hide' : 'Show';
+    final action = isVisible ? 'Visibility Off' : 'Visibility On';
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
         title: Text(action),
-        content: Text("$action ${member.displayName}'s profile?"),
+        content: Text("Turn $action for ${member.displayName}'s profile?"),
         actions: [
           TextButton(onPressed: () => Navigator.pop(dialogContext, false), child: const Text('Cancel')),
           FilledButton(onPressed: () => Navigator.pop(dialogContext, true), child: Text(action)),
@@ -712,7 +726,7 @@ class _AdminMembersScreenState extends State<AdminMembersScreen> {
                       onView: () => _openProfile(member),
                       onMentor: () => _openMentorManager(member),
                       onToggleActive: member.roleName == 'Admin' ? null : () => _changeActiveState(member),
-                      onToggleVisibility: member.profileId == null ? null : () => _toggleVisibility(member),
+                      onToggleVisibility: _canToggleVisibility(member) ? () => _toggleVisibility(member) : null,
                       onDelete: () => _deleteMember(member),
                     ),
                   );
@@ -853,7 +867,7 @@ class _MemberCard extends StatelessWidget {
               _ActionChip(
                 onTap: onToggleVisibility,
                 icon: (member.visibilityStatus ?? '').toLowerCase() == 'visible' ? AppIcons.eyeOff : AppIcons.eye,
-                label: (member.visibilityStatus ?? '').toLowerCase() == 'visible' ? 'Hide' : 'Show',
+                label: (member.visibilityStatus ?? '').toLowerCase() == 'visible' ? 'Visibility Off' : 'Visibility On',
                 color: const Color(0xFF0E7C86),
               ),
             _ActionChip(onTap: onDelete, icon: AppIcons.delete, label: 'Delete', color: AppPalette.error),
