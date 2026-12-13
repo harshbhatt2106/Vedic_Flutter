@@ -612,7 +612,7 @@ class _WorkspaceTabState extends State<_WorkspaceTab> {
          if(now.month<dob.month||(now.month==dob.month&&now.day<dob.day))profileAge--;
        }
        final ageValue=p['age']??profileAge;
-       final heightValue=p['heightFeet']!=null?'\${p['heightFeet']}′\${p['heightInches']??0}″':null;
+       final heightValue=p['heightFeet']!=null?'${p['heightFeet']}′${p['heightInches']??0}″':null;
        final locationValue=[p['cityName'],p['stateName']].where((x)=>x!=null&&x.toString().trim().isNotEmpty).join(', ');
        Widget detailItem(IconData icon,String value){
          return Container(
