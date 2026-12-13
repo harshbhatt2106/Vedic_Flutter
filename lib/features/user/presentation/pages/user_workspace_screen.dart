@@ -599,7 +599,7 @@ class _WorkspaceTabState extends State<_WorkspaceTab> {
        final p=entry.value;
        final id=(p['userId']??p['id']??'').toString();
        final name=(''+(p['firstName']??'').toString()+' '+(p['lastName']??'').toString()).trim();
-       final details=[p['profession'],p['education'],p['cityName'],p['religionName'],p['casteName']].where((x)=>x!=null&&x.toString().isNotEmpty).join(' · ');
+       final details=[p['profession'],p['education'],p['religionName'],p['casteName']].where((x)=>x!=null&&x.toString().isNotEmpty).join(' · ');
        final status=interestStatuses[id]??'';final avatar=discoveryAvatars[id];
        final shortlisted=shortlistedIds.contains(id);
        final adSlot=(entry.key+1)~/4-1;
