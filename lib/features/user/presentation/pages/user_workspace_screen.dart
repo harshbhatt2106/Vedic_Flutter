@@ -551,6 +551,129 @@ class _WorkspaceTabState extends State<_WorkspaceTab> {
     }));
     _discoverModalSetState=null;
   }
+  // Gallery layout keeps API result order, profile actions and ad slots unchanged.
+  List<Widget> _discoverProfileGroups(){
+    final widgets=<Widget>[];
+    final columns=MediaQuery.sizeOf(context).width<360?1:2;
+    for(var start=0;start<items.length;start+=4){
+      final end=(start+4).clamp(0,items.length);
+      final profiles=items.sublist(start,end);
+      final rows=(profiles.length/columns).ceil();
+      widgets.add(SizedBox(
+        height:rows*306+(rows-1)*12,
+        child:GridView.builder(
+          padding:EdgeInsets.zero,
+          physics:const NeverScrollableScrollPhysics(),
+          itemCount:profiles.length,
+          gridDelegate:SliverGridDelegateWithFixedCrossAxisCount(
+            crossAxisCount:columns,crossAxisSpacing:12,mainAxisSpacing:12,mainAxisExtent:306,
+          ),
+          itemBuilder:(context,index)=>_discoverGalleryCard(profiles[index],start+index),
+        ),
+      ));
+      final adIndex=start~/4;
+      if(adIndex<discoverAds.length){
+        final ad=discoverAds[adIndex];
+        final companyName=(ad['companyName']??'Sponsored').toString();
+        final campaignId=(ad['campaignId']??'').toString();
+        final photo=discoverAdPhotos[campaignId];
+        widgets.add(Container(
+          margin:const EdgeInsets.only(top:14,bottom:18),
+          padding:const EdgeInsets.all(13),
+          decoration:BoxDecoration(color:AppPalette.surface,borderRadius:BorderRadius.circular(16),border:Border.all(color:AppPalette.border)),
+          child:Row(children:[
+            Container(width:54,height:54,decoration:BoxDecoration(color:AppPalette.background,borderRadius:BorderRadius.circular(12)),clipBehavior:Clip.antiAlias,
+              child:photo==null?const Icon(Icons.campaign_outlined,color:AppPalette.maroon):Image.memory(photo,fit:BoxFit.cover)),
+            const SizedBox(width:12),
+            Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+              const UserStatusPill(label:'SPONSORED',color:AppPalette.maroon),
+              const SizedBox(height:5),
+              Text(companyName,maxLines:1,overflow:TextOverflow.ellipsis,style:const TextStyle(fontWeight:FontWeight.w700,color:AppPalette.darkMaroon,fontSize:14)),
+            ])),
+          ]),
+        ));
+      }
+    }
+    return widgets;
+  }
+
+  Widget _discoverGalleryCard(Map<String,dynamic> p,int resultIndex){
+    final id=(p['userId']??p['id']??'').toString();
+    final name=(' \${p['firstName']??''} \${p['lastName']??''}').trim();
+    final status=interestStatuses[id]??'';
+    final avatar=discoveryAvatars[id];
+    final shortlisted=shortlistedIds.contains(id);
+    final dob=DateTime.tryParse(p['dateOfBirth']?.toString()??'');
+    int? age=(p['age'] as num?)?.toInt();
+    if(age==null&&dob!=null){
+      final now=DateTime.now();age=now.year-dob.year;
+      if(now.month<dob.month||(now.month==dob.month&&now.day<dob.day))age--;
+    }
+    final height=p['heightFeet']!=null?'\${p['heightFeet']}′\${p['heightInches']??0}″':null;
+    final location=[p['cityName'],p['stateName']].where((v)=>v!=null&&v.toString().trim().isNotEmpty).join(', ');
+    final profession=(p['profession']??'').toString().trim();
+    final education=(p['education']??'').toString().trim();
+    final meta=[if(age!=null)'\$age yrs',if(height!=null)height].join('  •  ');
+    return AdminFadeIn(
+      delay:Duration(milliseconds:20*(resultIndex%8)),
+      child:Container(
+        decoration:BoxDecoration(color:AppPalette.surface,borderRadius:BorderRadius.circular(18),
+          border:Border.all(color:AppPalette.gold.withValues(alpha:.28)),
+          boxShadow:[BoxShadow(color:AppPalette.darkMaroon.withValues(alpha:.07),blurRadius:14,offset:const Offset(0,5))]),
+        clipBehavior:Clip.antiAlias,
+        child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+          Expanded(flex:6,child:Stack(fit:StackFit.expand,children:[
+            ColoredBox(color:AppPalette.background,child:avatar==null
+              ?Center(child:Container(width:58,height:58,decoration:BoxDecoration(shape:BoxShape.circle,color:AppPalette.champagne,border:Border.all(color:AppPalette.gold.withValues(alpha:.55))),
+                alignment:Alignment.center,child:Text(name.isEmpty?'V':name[0].toUpperCase(),style:const TextStyle(color:AppPalette.maroon,fontWeight:FontWeight.w700,fontSize:25))))
+              :Image.memory(avatar,fit:BoxFit.cover,errorBuilder:(context,error,stack)=>const Center(child:Icon(Icons.person_outline_rounded,size:48,color:AppPalette.gold)))),
+            Positioned(left:9,top:9,child:Container(padding:const EdgeInsets.symmetric(horizontal:8,vertical:5),
+              decoration:BoxDecoration(color:AppPalette.surface.withValues(alpha:.96),borderRadius:BorderRadius.circular(20)),
+              child:const Row(mainAxisSize:MainAxisSize.min,children:[
+                Icon(Icons.verified_rounded,size:12,color:Color(0xFF287A55)),SizedBox(width:4),
+                Text('VERIFIED',style:TextStyle(fontSize:8,fontWeight:FontWeight.w800,letterSpacing:.45,color:Color(0xFF287A55))),
+              ]))),
+            if(status.isNotEmpty)Positioned(right:7,top:7,child:UserStatusPill(label:status.toUpperCase(),color:status=='Accepted'?const Color(0xFF287A55):AppPalette.gold)),
+            Positioned(left:0,right:0,bottom:0,height:58,child:DecoratedBox(decoration:BoxDecoration(
+              gradient:LinearGradient(begin:Alignment.topCenter,end:Alignment.bottomCenter,colors:[Colors.transparent,Colors.black.withValues(alpha:.68)])))),
+            Positioned(left:10,right:8,bottom:9,child:Text(name.isEmpty?'VedicVivah member':name,maxLines:2,overflow:TextOverflow.ellipsis,
+              style:const TextStyle(color:Colors.white,fontSize:15,fontWeight:FontWeight.w700,height:1.12,shadows:[Shadow(color:Colors.black54,blurRadius:5)]))),
+          ])),
+          Expanded(flex:4,child:Padding(padding:const EdgeInsets.fromLTRB(10,9,10,7),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+            if(meta.isNotEmpty)Text(meta,maxLines:1,overflow:TextOverflow.ellipsis,style:const TextStyle(fontSize:10.5,fontWeight:FontWeight.w700,color:AppPalette.darkMaroon)),
+            if(location.isNotEmpty)Padding(padding:const EdgeInsets.only(top:4),child:Row(children:[
+              const Icon(Icons.location_on_outlined,size:12,color:AppPalette.gold),const SizedBox(width:3),
+              Expanded(child:Text(location,maxLines:1,overflow:TextOverflow.ellipsis,style:const TextStyle(fontSize:10,color:AppPalette.secondary))),
+            ])),
+            if(profession.isNotEmpty||education.isNotEmpty)Padding(padding:const EdgeInsets.only(top:4),
+              child:Text([profession,education].where((v)=>v.isNotEmpty).join(' · '),maxLines:1,overflow:TextOverflow.ellipsis,style:const TextStyle(fontSize:10,color:AppPalette.secondary))),
+            const Spacer(),
+            Row(children:[
+              Expanded(child:OutlinedButton(onPressed:working||id.isEmpty?null:()=>_viewProfile(id),
+                style:OutlinedButton.styleFrom(minimumSize:const Size(0,32),padding:const EdgeInsets.symmetric(horizontal:5),
+                  foregroundColor:AppPalette.maroon,side:BorderSide(color:AppPalette.gold.withValues(alpha:.65)),
+                  shape:RoundedRectangleBorder(borderRadius:BorderRadius.circular(9))),
+                child:const Text('View profile',maxLines:1,style:TextStyle(fontSize:10,fontWeight:FontWeight.w700)))),
+              const SizedBox(width:5),
+              SizedBox(width:32,height:32,child:IconButton(padding:EdgeInsets.zero,tooltip:shortlisted?'Remove shortlist':'Shortlist',
+                onPressed:working||id.isEmpty?null:()=>_toggleShortlist(id),
+                icon:Icon(shortlisted?Icons.bookmark_added_rounded:Icons.bookmark_add_outlined,size:17,color:AppPalette.maroon),
+                style:IconButton.styleFrom(backgroundColor:AppPalette.background,shape:RoundedRectangleBorder(borderRadius:BorderRadius.circular(9))))),
+              const SizedBox(width:4),
+              SizedBox(width:32,height:32,child:IconButton(padding:EdgeInsets.zero,tooltip:status=='Accepted'?'Connected':status=='Pending'?'Interest sent':'Send interest',
+                onPressed:working||id.isEmpty||status=='Pending'||status=='Accepted'?null:()=>_sendInterest(id,name),
+                icon:Icon(status=='Accepted'?Icons.check_rounded:Icons.favorite_border_rounded,size:16,color:AppPalette.maroon),
+                style:IconButton.styleFrom(backgroundColor:AppPalette.champagne,shape:RoundedRectangleBorder(borderRadius:BorderRadius.circular(9))))),
+              PopupMenuButton<String>(padding:EdgeInsets.zero,icon:const Icon(Icons.more_vert_rounded,size:18,color:AppPalette.secondary),
+                onSelected:(value){if(value=='report'){_report(id);}else if(value=='block'){_block(id);}},
+                itemBuilder:(_)=>const [PopupMenuItem(value:'report',child:Text('Report profile')),PopupMenuItem(value:'block',child:Text('Block profile'))]),
+            ]),
+          ]))),
+        ]),
+      ),
+    );
+  }
+
   List<Widget> discover()=>[
     const UserSectionHeader(title:'Find your match',subtitle:'Discover profiles aligned with your preferences.'),
     panel(LayoutBuilder(builder:(context,constraints){
@@ -595,164 +718,7 @@ class _WorkspaceTabState extends State<_WorkspaceTab> {
       Text('Page $discoverPage of $totalPages',style:const TextStyle(color:AppPalette.secondary)),
       FilledButton(onPressed:working||discoverPage>=totalPages?null:(){discoverPage++;load();},child:const Text('Next')),
     ])),
-    ...items.asMap().entries.expand((entry){
-       final p=entry.value;
-       final id=(p['userId']??p['id']??'').toString();
-       final name=(''+(p['firstName']??'').toString()+' '+(p['lastName']??'').toString()).trim();
-       final details=[p['profession'],p['education'],p['religionName'],p['casteName']].where((x)=>x!=null&&x.toString().isNotEmpty).join(' · ');
-       final status=interestStatuses[id]??'';final avatar=discoveryAvatars[id];
-       final shortlisted=shortlistedIds.contains(id);
-       final adSlot=(entry.key+1)~/4-1;
-       final ad=(entry.key+1)%4==0&&adSlot<discoverAds.length?discoverAds[adSlot]:null;
-       int? profileAge;
-       final dob=DateTime.tryParse(p['dateOfBirth']?.toString()??'');
-       if(dob!=null){
-         final now=DateTime.now();
-         profileAge=now.year-dob.year;
-         if(now.month<dob.month||(now.month==dob.month&&now.day<dob.day))profileAge--;
-       }
-       final ageValue=p['age']??profileAge;
-       final heightValue=p['heightFeet']!=null?'${p['heightFeet']}′${p['heightInches']??0}″':null;
-       final locationValue=[p['cityName'],p['stateName']].where((x)=>x!=null&&x.toString().trim().isNotEmpty).join(', ');
-       Widget detailItem(IconData icon,String value){
-         return Container(
-           padding:const EdgeInsets.symmetric(horizontal:10,vertical:8),
-           decoration:BoxDecoration(color:AppPalette.background,borderRadius:BorderRadius.circular(10),border:Border.all(color:AppPalette.border.withValues(alpha:.75))),
-           child:Row(mainAxisSize:MainAxisSize.min,children:[
-             Icon(icon,size:14,color:AppPalette.gold),
-             const SizedBox(width:6),
-             Flexible(child:Text(value,maxLines:1,overflow:TextOverflow.ellipsis,style:const TextStyle(fontSize:11,fontWeight:FontWeight.w600,color:AppPalette.darkMaroon))),
-           ]),
-         );
-       }
-       final profileCard=AdminFadeIn(
-         delay:Duration(milliseconds:25*entry.key),
-         child:Container(
-           margin:const EdgeInsets.only(bottom:12),
-           decoration:BoxDecoration(
-             color:AppPalette.surface,
-             borderRadius:BorderRadius.circular(20),
-             border:Border.all(color:AppPalette.border.withValues(alpha:.9)),
-             boxShadow:[BoxShadow(color:AppPalette.darkMaroon.withValues(alpha:.055),blurRadius:18,offset:const Offset(0,7))],
-           ),
-           clipBehavior:Clip.antiAlias,
-           child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
-             SizedBox(
-               height:196,
-               width:double.infinity,
-               child:Stack(fit:StackFit.expand,children:[
-                 ColoredBox(
-                   color:AppPalette.background,
-                   child:avatar==null
-                     ?Center(child:Container(
-                       width:76,height:76,
-                       decoration:BoxDecoration(shape:BoxShape.circle,gradient:const LinearGradient(colors:[AppPalette.champagne,AppPalette.background]),border:Border.all(color:AppPalette.gold.withValues(alpha:.45))),
-                       alignment:Alignment.center,
-                       child:Text(name.isEmpty?'V':name[0].toUpperCase(),style:const TextStyle(color:AppPalette.maroon,fontWeight:FontWeight.w700,fontSize:30)),
-                     ))
-                     :Image.memory(avatar,fit:BoxFit.cover,errorBuilder:(context,error,stack)=>Center(child:Icon(Icons.person_outline_rounded,size:58,color:AppPalette.gold.withValues(alpha:.8)))),
-                 ),
-                 Positioned(
-                   left:12,top:12,
-                   child:Container(
-                     padding:const EdgeInsets.symmetric(horizontal:10,vertical:7),
-                     decoration:BoxDecoration(color:AppPalette.surface.withValues(alpha:.96),borderRadius:BorderRadius.circular(20),border:Border.all(color:const Color(0xFF287A55).withValues(alpha:.35))),
-                     child:const Row(mainAxisSize:MainAxisSize.min,children:[
-                       Icon(Icons.verified_rounded,size:14,color:Color(0xFF287A55)),
-                       SizedBox(width:5),
-                       Text('VERIFIED',style:TextStyle(fontSize:9,fontWeight:FontWeight.w800,letterSpacing:.7,color:Color(0xFF287A55))),
-                     ]),
-                   ),
-                 ),
-                 if(status.isNotEmpty)Positioned(
-                   right:12,top:12,
-                   child:UserStatusPill(label:status.toUpperCase(),color:status=='Accepted'?const Color(0xFF287A55):AppPalette.gold),
-                 ),
-                 Positioned(
-                   left:0,right:0,bottom:0,height:66,
-                   child:DecoratedBox(decoration:BoxDecoration(gradient:LinearGradient(begin:Alignment.topCenter,end:Alignment.bottomCenter,colors:[Colors.transparent,Colors.black.withValues(alpha:.48)]))),
-                 ),
-                 Positioned(
-                   left:14,right:14,bottom:12,
-                   child:Text(name.isEmpty?'VedicVivah member':name,maxLines:1,overflow:TextOverflow.ellipsis,style:const TextStyle(color:Colors.white,fontSize:21,fontWeight:FontWeight.w700,letterSpacing:.1,shadows:[Shadow(color:Colors.black45,blurRadius:8,offset:Offset(0,1))])),
-                 ),
-               ]),
-             ),
-             Padding(
-               padding:const EdgeInsets.fromLTRB(15,14,15,14),
-               child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
-                 Wrap(spacing:7,runSpacing:7,children:[
-                   if(ageValue!=null&&ageValue.toString().trim().isNotEmpty)detailItem(Icons.cake_outlined,'$ageValue yrs'),
-                   if(heightValue!=null)detailItem(Icons.height_rounded,heightValue),
-                   if(locationValue.isNotEmpty)detailItem(Icons.location_on_outlined,locationValue),
-                 ]),
-                 if(details.isNotEmpty)Padding(
-                   padding:const EdgeInsets.only(top:12),
-                   child:Row(crossAxisAlignment:CrossAxisAlignment.start,children:[
-                     const Icon(Icons.work_outline_rounded,size:16,color:AppPalette.gold),
-                     const SizedBox(width:8),
-                     Expanded(child:Text(details,maxLines:2,overflow:TextOverflow.ellipsis,style:const TextStyle(color:AppPalette.secondary,fontSize:12,height:1.4))),
-                   ]),
-                 ),
-                 if((p['aboutMe']??'').toString().trim().isNotEmpty)Padding(
-                   padding:const EdgeInsets.only(top:9),
-                   child:Text(p['aboutMe'].toString(),maxLines:2,overflow:TextOverflow.ellipsis,style:const TextStyle(color:AppPalette.secondary,fontSize:12,height:1.45)),
-                 ),
-                 const SizedBox(height:13),
-                 SizedBox(
-                   width:double.infinity,
-                   child:OutlinedButton.icon(
-                     onPressed:working||id.isEmpty?null:()=>_viewProfile(id),
-                     icon:const Icon(Icons.person_search_rounded,size:17),
-                     label:const Text('View full profile'),
-                     style:OutlinedButton.styleFrom(foregroundColor:AppPalette.maroon,side:BorderSide(color:AppPalette.gold.withValues(alpha:.65)),padding:const EdgeInsets.symmetric(vertical:12),shape:RoundedRectangleBorder(borderRadius:BorderRadius.circular(12))),
-                   ),
-                 ),
-                 const SizedBox(height:9),
-                 Row(children:[
-                   Expanded(child:OutlinedButton.icon(
-                     onPressed:working||id.isEmpty?null:()=>_toggleShortlist(id),
-                     icon:Icon(shortlisted?Icons.bookmark_added_rounded:Icons.bookmark_add_outlined,size:16,color:AppPalette.maroon),
-                     label:Text(shortlisted?'Shortlisted':'Shortlist',maxLines:1,overflow:TextOverflow.ellipsis),
-                     style:OutlinedButton.styleFrom(foregroundColor:AppPalette.maroon,side:const BorderSide(color:AppPalette.border),padding:const EdgeInsets.symmetric(vertical:11),shape:RoundedRectangleBorder(borderRadius:BorderRadius.circular(12))),
-                   )),
-                   const SizedBox(width:9),
-                   Expanded(child:FilledButton.icon(
-                     onPressed:working||id.isEmpty||status=='Pending'||status=='Accepted'?null:()=>_sendInterest(id,name),
-                     icon:const Icon(Icons.favorite_rounded,size:15),
-                     label:Text(status=='Accepted'?'Connected':status=='Pending'?'Interest sent':'Send interest',maxLines:1,overflow:TextOverflow.ellipsis),
-                     style:FilledButton.styleFrom(backgroundColor:AppPalette.maroon,foregroundColor:AppPalette.surface,disabledBackgroundColor:AppPalette.background,disabledForegroundColor:AppPalette.secondary,padding:const EdgeInsets.symmetric(vertical:11),shape:RoundedRectangleBorder(borderRadius:BorderRadius.circular(12))),
-                   )),
-                 ]),
-                 const Divider(height:22,color:AppPalette.border),
-                 Row(children:[
-                   TextButton.icon(onPressed:working||id.isEmpty?null:()=>_report(id),icon:const Icon(Icons.flag_outlined,size:14),label:const Text('Report'),style:TextButton.styleFrom(foregroundColor:AppPalette.secondary,visualDensity:VisualDensity.compact)),
-                   const Spacer(),
-                   TextButton.icon(onPressed:working||id.isEmpty?null:()=>_block(id),icon:const Icon(Icons.block_outlined,size:14),label:const Text('Block'),style:TextButton.styleFrom(foregroundColor:AppPalette.error,visualDensity:VisualDensity.compact)),
-                 ]),
-               ]),
-             ),
-           ]),
-         ),
-       );
-       if(ad==null)return [profileCard];
-       final companyName=(ad['companyName']??'Sponsored').toString();
-       final photoUrl=ad['photoUrl']?.toString();
-       return [profileCard,panel(Row(children:[
-         Container(
-           width:48,height:62,
-           decoration:BoxDecoration(color:AppPalette.background,borderRadius:BorderRadius.circular(7),border:Border.all(color:AppPalette.border)),
-           alignment:Alignment.center,
-           child:photoUrl!=null?null:const Icon(Icons.campaign_outlined,color:AppPalette.maroon),
-         ),
-         const SizedBox(width:12),
-         Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
-           const UserStatusPill(label:'SPONSORED',color:AppPalette.maroon),
-           const SizedBox(height:5),
-           Text(companyName,maxLines:1,overflow:TextOverflow.ellipsis,style:const TextStyle(fontWeight:FontWeight.w700,color:AppPalette.darkMaroon,fontSize:15)),
-         ])),
-       ]))];
-     }),
+    ..._discoverProfileGroups(),
   ];
   // Mirrors DiscoverPage.tsx's view-profile modal design exactly: a centred
   // avatar (gated on interestAccepted, same as Web), a VERIFIED badge, name +
