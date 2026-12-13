@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import '../../../../../app/theme/app_theme.dart';
 import '../../../../../core/api/api_client.dart';
+import '../../../../../core/notifications/push_notification_router.dart';
 import '../../../../auth/data/models/auth_models.dart';
 import '../dashboard/mentor_dashboard_screen.dart';
 import '../my_members/mentor_my_members_screen.dart';
@@ -28,6 +29,38 @@ class _MentorShellScreenState extends State<MentorShellScreen> {
   int _index = 0;
 
   void _navigateFromDashboard(int navIndex) => setState(() => _index = navIndex);
+
+  @override
+  void initState() {
+    super.initState();
+    PushNotificationRouter.pending.addListener(_handlePendingNotificationTap);
+    WidgetsBinding.instance.addPostFrameCallback((_) => _handlePendingNotificationTap());
+  }
+
+  @override
+  void dispose() {
+    PushNotificationRouter.pending.removeListener(_handlePendingNotificationTap);
+    super.dispose();
+  }
+
+  // Mirrors user_panel_shell.dart's _handlePendingNotificationTap - a Mentor
+  // tapping a push (ProfileShared, NewMember) needs routing here too, since
+  // this shell is a separate widget tree from the User one.
+  void _handlePendingNotificationTap() {
+    final tap = PushNotificationRouter.pending.value;
+    if (tap == null || !mounted) return;
+    PushNotificationRouter.pending.value = null;
+    final notificationId = tap.notificationId;
+    if (notificationId != null && notificationId.isNotEmpty) {
+      widget.apiClient.put('/notifications/$notificationId/read', body: {}, authenticated: true).then((_) {}).catchError((_) {});
+    }
+    final target = switch (tap.type?.toLowerCase()) {
+      'profileshared' => 2,
+      'newmember' => 1,
+      _ => 0,
+    };
+    setState(() => _index = target);
+  }
 
   @override
   Widget build(BuildContext context) {

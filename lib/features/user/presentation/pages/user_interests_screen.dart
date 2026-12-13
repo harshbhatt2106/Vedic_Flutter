@@ -5,6 +5,7 @@ import '../../../../core/widgets/brand_app_bar.dart';
 import '../../../../app/theme/app_theme.dart';
 import '../../../../app/theme/app_icons.dart';
 import '../../../../core/api/api_client.dart';
+import '../../../../core/notifications/push_notification_router.dart';
 import '../../../admin/presentation/widgets/admin_motion.dart';
 import '../widgets/user_design_system.dart';
 
@@ -34,13 +35,23 @@ class _UserInterestsScreenState extends State<UserInterestsScreen> with SingleTi
     _tabs = TabController(length: 2, vsync: this)..addListener(() {
       if (mounted && !_tabs.indexIsChanging) setState(() {});
     });
+    PushNotificationRouter.foregroundRefresh.addListener(_onForegroundPush);
     _load();
   }
 
   @override
   void dispose() {
+    PushNotificationRouter.foregroundRefresh.removeListener(_onForegroundPush);
     _tabs.dispose();
     super.dispose();
+  }
+
+  // Reloads the moment the other side's accept/reject/send push arrives
+  // while this screen is open, instead of waiting for a manual refresh.
+  void _onForegroundPush() {
+    final type = PushNotificationRouter.foregroundRefresh.value?.toLowerCase();
+    if (type == null || !type.startsWith('interest')) return;
+    _load();
   }
 
   Future<void> _load() async {
@@ -182,9 +193,11 @@ class _UserInterestsScreenState extends State<UserInterestsScreen> with SingleTi
       actions.add(_chip('Resubmit',Icons.send_rounded,AppPalette.gold,_working?null:()=>_act(item,'resubmit')));
     } else if (!received && status == 'Pending') {
       actions.add(_chip('Withdraw',Icons.undo_rounded,AppPalette.secondary,_working?null:()=>_act(item,'withdraw')));
-    } else if (status == 'Accepted') {
+    } else if (received && status == 'Accepted') {
+      // Matches Web exactly: Message + Reject only show on the Received tab -
+      // the Sent tab shows no action for an already-accepted interest.
       actions.add(_chip('Message',Icons.chat_bubble_outline_rounded,const Color(0xFF2E6F9E),_working?null:()=>_openChat(item)));
-      if(received)actions.add(_chip('Reject connection',Icons.link_off_rounded,AppPalette.error,_working?null:()=>_act(item,'reject')));
+      actions.add(_chip('Reject connection',Icons.link_off_rounded,AppPalette.error,_working?null:()=>_act(item,'reject')));
     }
     final statusColor=status=='Accepted'?const Color(0xFF287A55):status=='Rejected'?AppPalette.error:AppPalette.gold;
     return UserSurfaceCard(

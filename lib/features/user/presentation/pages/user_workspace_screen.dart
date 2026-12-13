@@ -7,6 +7,8 @@ import '../../../../app/theme/app_icons.dart';
 import '../../../../core/api/api_client.dart';
 import '../../../../core/errors/api_exception.dart';
 import '../../../../core/widgets/premium_select_field.dart';
+import '../../../../core/widgets/top_toast.dart';
+import '../../../../core/notifications/push_notification_router.dart';
 import '../../../admin/presentation/widgets/admin_motion.dart';
 import 'user_photos_screen.dart';
 import '../../../../core/storage/session_store.dart';
@@ -107,6 +109,8 @@ class _WorkspaceTabState extends State<_WorkspaceTab> {
   final Map<String,int> _discoveryOptionTokens={};
   final Set<String> shortlistedIds={};
   final Map<String,String> interestStatuses={};
+  final Map<String,String> interestIds={};
+  final Set<String> _pendingInterest={};
   final Map<String,Uint8List> discoveryAvatars={};
   final Map<String,Uint8List> conversationAvatars={};
   StateSetter? _discoverModalSetState;
@@ -145,8 +149,24 @@ class _WorkspaceTabState extends State<_WorkspaceTab> {
     return selectedFilterHobbyIds.isEmpty&&selectedFilterHabitIds.isEmpty;
   }
   String choice='',marital='';
-  @override void initState(){super.initState();load();}
-  @override void dispose(){for(final x in [a,b,c,d,e,...filters.values,...prefFields.values]){x.dispose();}super.dispose();}
+  @override void initState(){
+    super.initState();
+    load();
+    if(widget.kind=='discover')PushNotificationRouter.foregroundRefresh.addListener(_onForegroundPush);
+  }
+  @override void dispose(){
+    if(widget.kind=='discover')PushNotificationRouter.foregroundRefresh.removeListener(_onForegroundPush);
+    for(final x in [a,b,c,d,e,...filters.values,...prefFields.values]){x.dispose();}
+    super.dispose();
+  }
+  // Reloads Discover's own sent-interest statuses the instant the other
+  // side's accept/reject push arrives, instead of waiting for a manual
+  // refresh - mirrors the same fix on the Interests screen.
+  void _onForegroundPush(){
+    final type=PushNotificationRouter.foregroundRefresh.value?.toLowerCase();
+    if(type==null||!type.startsWith('interest'))return;
+    load();
+  }
   Future<void> load() async {
     setState(() { loading=true; error=null; });
     try {
@@ -185,9 +205,40 @@ class _WorkspaceTabState extends State<_WorkspaceTab> {
           items=next;
           totalPages=(raw is Map?(raw['totalPages'] as num?)?.toInt():null)??1;
           totalCount=(raw is Map?(raw['totalCount'] as num?)?.toInt():null)??next.length;
+          // One bulk fetch of interests I've sent instead of one status call per
+          // profile - also gives us the interestId each card needs to withdraw.
+          try{
+            final sent=await widget.api.get('/interests/sent',authenticated:true);
+            final sentList=sent['data'];
+            if(sentList is List){
+              for(final entry in sentList.whereType<Map>()){
+                final targetId=(entry['userId']??'').toString();
+                final interestId=(entry['id']??'').toString();
+                final status=(entry['status']??'').toString();
+                if(targetId.isEmpty)continue;
+                interestStatuses[targetId]=status;
+                if(interestId.isNotEmpty)interestIds[targetId]=interestId;
+              }
+            }
+          }catch(_){}
+          // Also merge in interests I *received* and accepted - mirrors Web's
+          // acceptedUserIds (built from both directions): without this, a
+          // profile whose interest I accepted via the Interests screen still
+          // showed an active "Send interest" button here instead of Connected.
+          try{
+            final received=await widget.api.get('/interests/received',authenticated:true);
+            final receivedList=received['data'];
+            if(receivedList is List){
+              for(final entry in receivedList.whereType<Map>()){
+                final targetId=(entry['userId']??'').toString();
+                final status=(entry['status']??'').toString();
+                if(targetId.isEmpty||status!='Accepted')continue;
+                interestStatuses[targetId]='Accepted';
+              }
+            }
+          }catch(_){}
           await Future.wait(next.map((profile)async{
             final userId=(profile['userId']??profile['id']??'').toString();if(userId.isEmpty)return;
-            try{final status=await widget.api.get('/interests/status/$userId',authenticated:true);if(status['data']!=null)interestStatuses[userId]=status['data'].toString();}catch(_){}
             try{discoveryAvatars[userId]=await widget.api.getBytes('/user-profile/$userId/primary-photo',authenticated:true);}catch(_){}
           }));
           final adSlots=next.length~/4;
@@ -503,7 +554,10 @@ class _WorkspaceTabState extends State<_WorkspaceTab> {
     await _saveDiscoverPreferences(cleared:true);
     await load();
   }
-  int get activeDiscoverFilterCount=>[a,b,c,...filters.values].where((x)=>x.text.trim().isNotEmpty).length+(selectedFilterHobbyIds.isNotEmpty?1:0)+(selectedFilterHabitIds.isNotEmpty?1:0);
+  // preferredGender is excluded, same as _discoverFiltersAreDefault() above -
+  // it's always auto-filled with the opposite gender, never a filter the
+  // member actually chose, so it must not inflate this count.
+  int get activeDiscoverFilterCount=>[a,b,c,...filters.entries.where((e)=>e.key!='preferredGender').map((e)=>e.value)].where((x)=>x.text.trim().isNotEmpty).length+(selectedFilterHobbyIds.isNotEmpty?1:0)+(selectedFilterHabitIds.isNotEmpty?1:0);
   Future<void> openDiscoverFilters()async{
     filterValidationError=null;
     await showModalBottomSheet<void>(context:context,isScrollControlled:true,useSafeArea:true,backgroundColor:AppPalette.background,builder:(ctx)=>StatefulBuilder(builder:(ctx,setModalState){
@@ -717,12 +771,7 @@ class _WorkspaceTabState extends State<_WorkspaceTab> {
                      style:OutlinedButton.styleFrom(foregroundColor:AppPalette.maroon,side:const BorderSide(color:AppPalette.border),padding:const EdgeInsets.symmetric(vertical:11),shape:RoundedRectangleBorder(borderRadius:BorderRadius.circular(12))),
                    )),
                    const SizedBox(width:9),
-                   Expanded(child:FilledButton.icon(
-                     onPressed:working||id.isEmpty||status=='Pending'||status=='Accepted'?null:()=>_sendInterest(id,name),
-                     icon:const Icon(Icons.favorite_rounded,size:15),
-                     label:Text(status=='Accepted'?'Connected':status=='Pending'?'Interest sent':'Send interest',maxLines:1,overflow:TextOverflow.ellipsis),
-                     style:FilledButton.styleFrom(backgroundColor:AppPalette.maroon,foregroundColor:AppPalette.surface,disabledBackgroundColor:AppPalette.background,disabledForegroundColor:AppPalette.secondary,padding:const EdgeInsets.symmetric(vertical:11),shape:RoundedRectangleBorder(borderRadius:BorderRadius.circular(12))),
-                   )),
+                   Expanded(child:_interestButton(id,name,status)),
                  ]),
                  const Divider(height:22,color:AppPalette.border),
                  Row(children:[
@@ -876,10 +925,65 @@ class _WorkspaceTabState extends State<_WorkspaceTab> {
       else{await widget.api.post('/shortlists/$userId',body:{},authenticated:true);shortlistedIds.add(userId);setState(()=>notice='Profile added to shortlist.');}
     });
   }
+  // Mirrors Web: a sent-but-unanswered interest can be withdrawn right from
+  // the card; an accepted one shows as "Connected" and stays disabled.
+  Widget _interestButton(String id,String name,String status){
+    final isPending=_pendingInterest.contains(id);
+    final sending=isPending&&status!='Pending';
+    final withdrawing=isPending&&status=='Pending';
+    final disabled=working||id.isEmpty||isPending||status=='Accepted';
+    final onTap=disabled?null:(status=='Pending'?()=>_withdrawInterest(id,name):()=>_sendInterest(id,name));
+    final label=sending?'Sending...':withdrawing?'Withdrawing...':status=='Accepted'?'Connected':status=='Pending'?'Withdraw interest':'Send interest';
+    final icon=status=='Pending'?Icons.undo_rounded:Icons.favorite_rounded;
+    return FilledButton.icon(
+      onPressed:onTap,
+      icon:isPending?const SizedBox(width:15,height:15,child:CircularProgressIndicator(strokeWidth:2,color:AppPalette.surface)):Icon(icon,size:15),
+      label:Text(label,maxLines:1,overflow:TextOverflow.ellipsis),
+      style:FilledButton.styleFrom(backgroundColor:status=='Pending'?AppPalette.secondary:AppPalette.maroon,foregroundColor:AppPalette.surface,disabledBackgroundColor:AppPalette.background,disabledForegroundColor:AppPalette.secondary,padding:const EdgeInsets.symmetric(vertical:11),shape:RoundedRectangleBorder(borderRadius:BorderRadius.circular(12))),
+    );
+  }
   Future<void> _sendInterest(String userId,String displayName)async{
     final confirmed=await showDialog<bool>(context:context,builder:(ctx)=>AlertDialog(title:const Text('Send interest?'),content:Text('Send an interest to $displayName?'),actions:[TextButton(onPressed:()=>Navigator.pop(ctx,false),child:const Text('Cancel')),FilledButton(onPressed:()=>Navigator.pop(ctx,true),child:const Text('Send interest'))]));
     if(confirmed!=true)return;
-    await run(()async{await widget.api.post('/interests/$userId',body:{},authenticated:true);interestStatuses[userId]='Pending';setState(()=>notice='Interest sent successfully.');});
+    // Scoped to just this card's pending set, not the screen-wide `working`
+    // flag, so sending one interest doesn't disable every other card's buttons.
+    setState(()=>_pendingInterest.add(userId));
+    try{
+      await widget.api.post('/interests/$userId',body:{},authenticated:true);
+      // The send endpoint only confirms success, not the new interest's id, so
+      // fetch it from the sent list - needed later to withdraw this interest.
+      try{
+        final sent=await widget.api.get('/interests/sent',authenticated:true);
+        final match=(sent['data'] is List?sent['data']:[]).whereType<Map>().firstWhere((e)=>(e['userId']??'').toString()==userId,orElse:()=>{});
+        final interestId=(match['id']??'').toString();
+        if(interestId.isNotEmpty)interestIds[userId]=interestId;
+      }catch(_){}
+      setState(()=>interestStatuses[userId]='Pending');
+      if(mounted)showTopToast(context,'Interest sent successfully.');
+    }catch(e){
+      if(mounted)showTopToast(context,e.toString().replaceFirst('ApiException: ',''),success:false);
+    }finally{
+      if(mounted)setState(()=>_pendingInterest.remove(userId));
+    }
+  }
+  Future<void> _withdrawInterest(String userId,String displayName)async{
+    final interestId=interestIds[userId];
+    if(interestId==null||interestId.isEmpty)return;
+    final confirmed=await showDialog<bool>(context:context,builder:(ctx)=>AlertDialog(title:const Text('Withdraw interest?'),content:Text('Withdraw your interest in $displayName? They will no longer see it.'),actions:[TextButton(onPressed:()=>Navigator.pop(ctx,false),child:const Text('Cancel')),FilledButton(onPressed:()=>Navigator.pop(ctx,true),child:const Text('Withdraw'))]));
+    if(confirmed!=true)return;
+    setState(()=>_pendingInterest.add(userId));
+    try{
+      await widget.api.delete('/interests/$interestId',authenticated:true);
+      setState((){
+        interestStatuses.remove(userId);
+        interestIds.remove(userId);
+      });
+      if(mounted)showTopToast(context,'Interest withdrawn.');
+    }catch(e){
+      if(mounted)showTopToast(context,e.toString().replaceFirst('ApiException: ',''),success:false);
+    }finally{
+      if(mounted)setState(()=>_pendingInterest.remove(userId));
+    }
   }
   Future<void> _report(String userId) async {
     final reason=TextEditingController();

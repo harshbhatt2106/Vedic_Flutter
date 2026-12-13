@@ -3,6 +3,7 @@ import '../../../../../core/widgets/brand_app_bar.dart';
 import '../../../../../app/theme/app_theme.dart';
 import '../../../../../app/theme/app_icons.dart';
 import '../../../../../core/api/api_client.dart';
+import '../../../../../core/notifications/push_notification_router.dart';
 import '../../../../auth/data/models/auth_models.dart';
 import '../dashboard/admin_dashboard_screen.dart';
 import '../pending_requests/pending_requests_screen.dart';
@@ -58,6 +59,37 @@ class _AdminShellScreenState extends State<AdminShellScreen> {
   ];
 
   void _select(String value) => setState(() => _selected = value);
+
+  @override
+  void initState() {
+    super.initState();
+    PushNotificationRouter.pending.addListener(_handlePendingNotificationTap);
+    WidgetsBinding.instance.addPostFrameCallback((_) => _handlePendingNotificationTap());
+  }
+
+  @override
+  void dispose() {
+    PushNotificationRouter.pending.removeListener(_handlePendingNotificationTap);
+    super.dispose();
+  }
+
+  // Mirrors user_panel_shell.dart's _handlePendingNotificationTap - an Admin
+  // tapping a push (ProfilePendingReview) needs routing here too, since this
+  // shell is a separate widget tree from the User one.
+  void _handlePendingNotificationTap() {
+    final tap = PushNotificationRouter.pending.value;
+    if (tap == null || !mounted) return;
+    PushNotificationRouter.pending.value = null;
+    final notificationId = tap.notificationId;
+    if (notificationId != null && notificationId.isNotEmpty) {
+      widget.apiClient.put('/notifications/$notificationId/read', body: {}, authenticated: true).then((_) {}).catchError((_) {});
+    }
+    final target = switch (tap.type?.toLowerCase()) {
+      'profilependingreview' => 'Profile Reviews',
+      _ => 'Dashboard',
+    };
+    setState(() => _selected = target);
+  }
 
   @override
   Widget build(BuildContext context) {

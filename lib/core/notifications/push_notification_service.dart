@@ -52,6 +52,15 @@ class PushNotificationService {
     rootScaffoldMessengerKey.currentState?.showSnackBar(
       SnackBar(content: Text(text), duration: const Duration(seconds: 4)),
     );
+    // Also nudge any already-open screen to reload, so an interest
+    // accept/reject on Web shows up on mobile without a manual refresh.
+    // A unique suffix is required: ValueNotifier only notifies listeners when
+    // its value actually changes, so two consecutive pushes of the same type
+    // (e.g. two "InterestAccepted" in a row) would otherwise silently not fire.
+    final type = message.data['type']?.toString();
+    if (type != null) {
+      PushNotificationRouter.foregroundRefresh.value = '$type|${DateTime.now().microsecondsSinceEpoch}';
+    }
   }
 
   void _handleTap(RemoteMessage message) {

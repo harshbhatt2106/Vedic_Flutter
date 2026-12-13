@@ -13,4 +13,9 @@ class PendingNotificationTap {
 class PushNotificationRouter {
   PushNotificationRouter._();
   static final ValueNotifier<PendingNotificationTap?> pending = ValueNotifier(null);
+
+  /// Fires on every foreground push, tapped or not - lets an already-open
+  /// screen (e.g. Interests, Discover) reload itself the instant the other
+  /// side accepts/rejects, instead of the member having to pull-to-refresh.
+  static final ValueNotifier<String?> foregroundRefresh = ValueNotifier(null);
 }
