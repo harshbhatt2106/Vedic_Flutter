@@ -556,7 +556,7 @@ class _WorkspaceTabState extends State<_WorkspaceTab> {
     final widgets=<Widget>[];
     final columns=MediaQuery.sizeOf(context).width<360?1:2;
     for(var start=0;start<items.length;start+=4){
-      final end=(start+4).clamp(0,items.length);
+      final end=(start+4).clamp(0,items.length).toInt();
       final profiles=items.sublist(start,end);
       final rows=(profiles.length/columns).ceil();
       widgets.add(SizedBox(
@@ -599,7 +599,7 @@ class _WorkspaceTabState extends State<_WorkspaceTab> {
 
   Widget _discoverGalleryCard(Map<String,dynamic> p,int resultIndex){
     final id=(p['userId']??p['id']??'').toString();
-    final name=(' \${p['firstName']??''} \${p['lastName']??''}').trim();
+    final name=(' ${p['firstName']??''} ${p['lastName']??''}').trim();
     final status=interestStatuses[id]??'';
     final avatar=discoveryAvatars[id];
     final shortlisted=shortlistedIds.contains(id);
@@ -609,11 +609,11 @@ class _WorkspaceTabState extends State<_WorkspaceTab> {
       final now=DateTime.now();age=now.year-dob.year;
       if(now.month<dob.month||(now.month==dob.month&&now.day<dob.day))age--;
     }
-    final height=p['heightFeet']!=null?'\${p['heightFeet']}′\${p['heightInches']??0}″':null;
+    final height=p['heightFeet']!=null?'${p['heightFeet']}′${p['heightInches']??0}″':null;
     final location=[p['cityName'],p['stateName']].where((v)=>v!=null&&v.toString().trim().isNotEmpty).join(', ');
     final profession=(p['profession']??'').toString().trim();
     final education=(p['education']??'').toString().trim();
-    final meta=[if(age!=null)'\$age yrs',if(height!=null)height].join('  •  ');
+    final meta=[if(age!=null)'$age yrs',if(height!=null)height].join('  •  ');
     return AdminFadeIn(
       delay:Duration(milliseconds:20*(resultIndex%8)),
       child:Container(
