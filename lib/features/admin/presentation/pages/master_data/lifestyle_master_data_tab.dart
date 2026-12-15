@@ -40,11 +40,25 @@ class _LifestyleMasterDataTabState extends State<LifestyleMasterDataTab> with Si
   @override
   Widget build(BuildContext context) {
     return Column(children: [
-      TabBar(
-        controller: _tabController,
-        labelColor: AppPalette.darkMaroon,
-        indicatorColor: AppPalette.gold,
-        tabs: const [Tab(text: 'Mother Tongue'), Tab(text: 'Hobby'), Tab(text: 'Habit')],
+      Padding(
+        padding: const EdgeInsets.fromLTRB(8, 8, 8, 2),
+        child: Container(
+          decoration: BoxDecoration(color: AppPalette.background, borderRadius: BorderRadius.circular(13), border: Border.all(color: AppPalette.border)),
+          child: TabBar(
+            controller: _tabController,
+            isScrollable: true,
+            tabAlignment: TabAlignment.start,
+            dividerColor: Colors.transparent,
+            indicatorSize: TabBarIndicatorSize.tab,
+            indicator: BoxDecoration(color: AppPalette.darkMaroon, borderRadius: BorderRadius.circular(10)),
+            labelColor: AppPalette.surface,
+            unselectedLabelColor: AppPalette.secondary,
+            labelStyle: const TextStyle(fontFamily: 'sans-serif', fontSize: 11, fontWeight: FontWeight.w700),
+            unselectedLabelStyle: const TextStyle(fontFamily: 'sans-serif', fontSize: 11, fontWeight: FontWeight.w600),
+            padding: const EdgeInsets.all(4),
+            tabs: const [Tab(height: 40, text: 'Mother Tongue'), Tab(height: 40, text: 'Hobby'), Tab(height: 40, text: 'Habit')],
+          ),
+        ),
       ),
       const SizedBox(height: 10),
       Expanded(
