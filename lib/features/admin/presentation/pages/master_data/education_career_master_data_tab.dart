@@ -47,11 +47,23 @@ class _EducationCareerMasterDataTabState extends State<EducationCareerMasterData
   @override
   Widget build(BuildContext context) {
     return Column(children: [
-      TabBar(
-        controller: _tabController,
-        labelColor: AppPalette.darkMaroon,
-        indicatorColor: AppPalette.gold,
-        tabs: const [Tab(text: 'Education'), Tab(text: 'Career')],
+      Padding(
+        padding: const EdgeInsets.fromLTRB(8, 8, 8, 2),
+        child: Container(
+          decoration: BoxDecoration(color: AppPalette.background, borderRadius: BorderRadius.circular(13), border: Border.all(color: AppPalette.border)),
+          child: TabBar(
+            controller: _tabController,
+            dividerColor: Colors.transparent,
+            indicatorSize: TabBarIndicatorSize.tab,
+            indicator: BoxDecoration(color: AppPalette.darkMaroon, borderRadius: BorderRadius.circular(10)),
+            labelColor: AppPalette.surface,
+            unselectedLabelColor: AppPalette.secondary,
+            labelStyle: const TextStyle(fontFamily: 'sans-serif', fontSize: 11, fontWeight: FontWeight.w700),
+            unselectedLabelStyle: const TextStyle(fontFamily: 'sans-serif', fontSize: 11, fontWeight: FontWeight.w600),
+            padding: const EdgeInsets.all(4),
+            tabs: const [Tab(height: 40, text: 'Education'), Tab(height: 40, text: 'Career')],
+          ),
+        ),
       ),
       const SizedBox(height: 10),
       Expanded(
