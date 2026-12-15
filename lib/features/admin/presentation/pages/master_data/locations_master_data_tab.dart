@@ -393,7 +393,14 @@ class _LocationsMasterDataTabState extends State<LocationsMasterDataTab> {
               const SizedBox(height: 10),
               if (_loading) const Padding(padding: EdgeInsets.all(24), child: Center(child: CircularProgressIndicator(color: AppPalette.maroon))),
               if (!_loading && _error != null)
-                Padding(padding: const EdgeInsets.all(16), child: Column(children: [Text(_error!, style: const TextStyle(color: AppPalette.error)), TextButton(onPressed: _loadCountries, child: const Text('Retry'))])),
+                Padding(padding: const EdgeInsets.all(16), child: Column(children: [Text(_error!, style: const TextStyle(color: AppPalette.error)), TextButton(
+                  onPressed: () => _level == 0
+                      ? _loadCountries()
+                      : _level == 1
+                          ? (_selectedCountry == null ? Future.value() : _loadStates(_selectedCountry!))
+                          : (_selectedState == null ? Future.value() : _loadCities(_selectedState!, search: _searchController.text.trim())),
+                  child: const Text('Retry'),
+                )])),
               if (!_loading && _error == null) rows,
             ],
           ),
