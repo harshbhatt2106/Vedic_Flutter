@@ -252,7 +252,14 @@ class MasterDataSearchHeader extends StatelessWidget {
           prefixIcon: const Icon(Icons.search_rounded, size: 19, color: AppPalette.gold),
           suffixIcon: controller.text.isEmpty
               ? null
-              : IconButton(tooltip: 'Clear search', onPressed: controller.clear, icon: const Icon(Icons.close, size: 17)),
+              : IconButton(
+                  tooltip: 'Clear search',
+                  onPressed: () {
+                    controller.clear();
+                    onChanged?.call('');
+                  },
+                  icon: const Icon(Icons.close, size: 17),
+                ),
           contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
           filled: true,
           fillColor: AppPalette.surface,
