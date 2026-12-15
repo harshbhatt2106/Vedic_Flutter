@@ -28,6 +28,8 @@ class AppIcons {
   static const subscriptionPlansFill = Icons.workspace_premium_rounded;
   static const paymentHistory = Icons.receipt_long_outlined;
   static const paymentHistoryFill = Icons.receipt_long_rounded;
+  static const advertisements = Icons.campaign_outlined;
+  static const advertisementsFill = Icons.campaign_rounded;
   static const privacyPolicy = Icons.shield_outlined;
   static const privacyPolicyFill = Icons.shield_rounded;
   static const successStories = Icons.favorite_border_rounded;

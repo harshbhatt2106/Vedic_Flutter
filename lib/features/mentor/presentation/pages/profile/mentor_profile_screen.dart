@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import '../../../../../app/theme/app_theme.dart';
 import '../../../../../core/api/api_client.dart';
+import '../../../../../core/widgets/brand_app_bar.dart';
 
 /// Mirrors MentorProfilePage.tsx (which just embeds AccountSettingsPage):
 /// name + password are editable here; email/username/mobile are shown
@@ -20,12 +21,18 @@ class _MentorProfileScreenState extends State<MentorProfileScreen> {
 
   final _firstName = TextEditingController();
   final _lastName = TextEditingController();
-  String _username = '';
+  final _username = TextEditingController();
   String _email = '';
   String _mobile = '';
 
   bool _nameSaving = false;
   String? _nameNotice;
+
+  bool _usernameAvailable = false;
+  bool _checkingUsername = false;
+  bool _usernameSaving = false;
+  String? _usernameNotice;
+  bool _usernameNoticeIsError = false;
 
   final _currentPassword = TextEditingController();
   final _newPassword = TextEditingController();
@@ -45,6 +52,7 @@ class _MentorProfileScreenState extends State<MentorProfileScreen> {
   void dispose() {
     _firstName.dispose();
     _lastName.dispose();
+    _username.dispose();
     _currentPassword.dispose();
     _newPassword.dispose();
     _confirmPassword.dispose();
@@ -59,7 +67,7 @@ class _MentorProfileScreenState extends State<MentorProfileScreen> {
       if (d is Map) {
         _firstName.text = d['firstName']?.toString() ?? '';
         _lastName.text = d['lastName']?.toString() ?? '';
-        _username = d['userName']?.toString() ?? '';
+        _username.text = d['userName']?.toString() ?? '';
         _email = d['email']?.toString() ?? '';
         _mobile = d['mobileNumber']?.toString() ?? '';
       }
@@ -90,6 +98,58 @@ class _MentorProfileScreenState extends State<MentorProfileScreen> {
       setState(() => _nameNotice = e.toString().replaceFirst('ApiException: ', ''));
     } finally {
       if (mounted) setState(() => _nameSaving = false);
+    }
+  }
+
+  Future<void> _checkUsername() async {
+    final value = _username.text.trim();
+    if (value.isEmpty) {
+      setState(() { _usernameNotice = 'Enter a username first.'; _usernameNoticeIsError = true; });
+      return;
+    }
+    setState(() { _checkingUsername = true; _usernameNotice = null; });
+    try {
+      final r = await widget.apiClient.get(
+        '/account/username-availability?username=${Uri.encodeQueryComponent(value)}',
+        authenticated: true,
+      );
+      final d = r['data'];
+      final available = d is Map && d['available'] == true;
+      setState(() {
+        _usernameAvailable = available;
+        _usernameNotice = available ? 'Username is available.' : 'Username is not available.';
+        _usernameNoticeIsError = !available;
+      });
+    } catch (e) {
+      setState(() { _usernameNotice = e.toString().replaceFirst('ApiException: ', ''); _usernameNoticeIsError = true; });
+    } finally {
+      if (mounted) setState(() => _checkingUsername = false);
+    }
+  }
+
+  Future<void> _saveUsername() async {
+    if (!_usernameAvailable) {
+      setState(() { _usernameNotice = 'Check that the username is available before saving.'; _usernameNoticeIsError = true; });
+      return;
+    }
+    setState(() { _usernameSaving = true; _usernameNotice = null; });
+    try {
+      final r = await widget.apiClient.put(
+        '/account/username',
+        body: {'username': _username.text.trim()},
+        authenticated: true,
+      );
+      final updated = (r['data'] is Map ? (r['data'] as Map)['username']?.toString() : null) ?? _username.text.trim();
+      setState(() {
+        _username.text = updated;
+        _usernameAvailable = false;
+        _usernameNotice = 'Username updated.';
+        _usernameNoticeIsError = false;
+      });
+    } catch (e) {
+      setState(() { _usernameNotice = e.toString().replaceFirst('ApiException: ', ''); _usernameNoticeIsError = true; });
+    } finally {
+      if (mounted) setState(() => _usernameSaving = false);
     }
   }
 
@@ -144,10 +204,10 @@ class _MentorProfileScreenState extends State<MentorProfileScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: AppPalette.background,
-      appBar: AppBar(
-        backgroundColor: AppPalette.surface,
-        foregroundColor: AppPalette.darkMaroon,
-        title: const Text('My Profile'),
+      appBar: BrandAppBar(
+        title: 'My Profile',
+        icon: Icons.person_outline_rounded,
+        actions: [IconButton(icon: const Icon(Icons.refresh_rounded), tooltip: 'Refresh', onPressed: _load)],
       ),
       body: _loading
           ? const Center(child: CircularProgressIndicator(color: AppPalette.maroon))
@@ -176,9 +236,42 @@ class _MentorProfileScreenState extends State<MentorProfileScreen> {
                         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                           const Text('Account Details', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 15)),
                           const SizedBox(height: 12),
-                          _readOnlyField('Username', '@$_username'),
                           _readOnlyField('Email', _email),
                           _readOnlyField('Mobile number', _mobile),
+                        ]),
+                      ),
+                    ),
+                    const SizedBox(height: 16),
+                    Card(
+                      color: AppPalette.surface,
+                      elevation: 0,
+                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14), side: const BorderSide(color: AppPalette.border)),
+                      child: Padding(
+                        padding: const EdgeInsets.all(16),
+                        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                          const Text('Username', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 15)),
+                          const SizedBox(height: 12),
+                          TextField(
+                            controller: _username,
+                            onChanged: (_) => setState(() => _usernameAvailable = false),
+                            decoration: const InputDecoration(prefixText: '@', labelText: 'Username', border: OutlineInputBorder()),
+                          ),
+                          if (_usernameNotice != null) Padding(
+                            padding: const EdgeInsets.only(top: 10),
+                            child: Text(_usernameNotice!, style: TextStyle(fontSize: 12, color: _usernameNoticeIsError ? AppPalette.error : const Color(0xFF287A55))),
+                          ),
+                          const SizedBox(height: 12),
+                          Row(children: [
+                            Expanded(child: OutlinedButton(
+                              onPressed: _checkingUsername ? null : _checkUsername,
+                              child: Text(_checkingUsername ? 'Checking…' : 'Check availability'),
+                            )),
+                            const SizedBox(width: 10),
+                            Expanded(child: FilledButton(
+                              onPressed: !_usernameAvailable || _usernameSaving ? null : _saveUsername,
+                              child: Text(_usernameSaving ? 'Saving…' : 'Update username'),
+                            )),
+                          ]),
                         ]),
                       ),
                     ),

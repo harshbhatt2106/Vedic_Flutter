@@ -20,10 +20,11 @@ class UserInterestsScreen extends StatefulWidget {
   State<UserInterestsScreen> createState() => _UserInterestsScreenState();
 }
 
-class _UserInterestsScreenState extends State<UserInterestsScreen> with SingleTickerProviderStateMixin {
+class _UserInterestsScreenState extends State<UserInterestsScreen> with SingleTickerProviderStateMixin, WidgetsBindingObserver {
   late final TabController _tabs;
   bool _loading = true;
   bool _working = false;
+  bool _refreshing = false;
   String? _error;
   List<Map<String, dynamic>> _received = [];
   List<Map<String, dynamic>> _sent = [];
@@ -35,12 +36,14 @@ class _UserInterestsScreenState extends State<UserInterestsScreen> with SingleTi
     _tabs = TabController(length: 2, vsync: this)..addListener(() {
       if (mounted && !_tabs.indexIsChanging) setState(() {});
     });
+    WidgetsBinding.instance.addObserver(this);
     PushNotificationRouter.foregroundRefresh.addListener(_onForegroundPush);
     _load();
   }
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     PushNotificationRouter.foregroundRefresh.removeListener(_onForegroundPush);
     _tabs.dispose();
     super.dispose();
@@ -51,11 +54,26 @@ class _UserInterestsScreenState extends State<UserInterestsScreen> with SingleTi
   void _onForegroundPush() {
     final type = PushNotificationRouter.foregroundRefresh.value?.toLowerCase();
     if (type == null || !type.startsWith('interest')) return;
-    _load();
+    _load(silent: true);
   }
 
-  Future<void> _load() async {
-    setState(() { _loading = true; _error = null; });
+  // Fallback for when a push was missed entirely (app was backgrounded/killed
+  // when it arrived, or delivery failed) - a fresh pull the moment the member
+  // comes back to the app, without a recurring poll running the rest of the time.
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) _load(silent: true);
+  }
+
+  Future<void> _load({bool silent = false}) async {
+    // A silent (push/resume-triggered) refresh must not race a second one,
+    // and must not blank the list with the loading skeleton while it runs.
+    if (silent && _refreshing) return;
+    if (silent) {
+      _refreshing = true;
+    } else {
+      setState(() { _loading = true; _error = null; });
+    }
     try {
       final results = await Future.wait([
         widget.apiClient.get('/interests/received', authenticated: true),
@@ -74,9 +92,16 @@ class _UserInterestsScreenState extends State<UserInterestsScreen> with SingleTi
         unawaited(widget.apiClient.getBytes('/user-profile/$userId/primary-photo',authenticated:true).then((bytes){if(mounted)setState(()=>_avatars[userId]=bytes);}).catchError((_){}));
       }
     } catch (error) {
-      if (mounted) setState(() => _error = error.toString().replaceFirst('ApiException: ', ''));
+      // A silent refresh failing (e.g. a dropped connection on resume) must
+      // leave the already-shown list alone rather than replacing it with an
+      // error screen - the data on screen is still the last good fetch.
+      if (!silent && mounted) setState(() => _error = error.toString().replaceFirst('ApiException: ', ''));
     } finally {
-      if (mounted) setState(() => _loading = false);
+      if (silent) {
+        _refreshing = false;
+      } else if (mounted) {
+        setState(() => _loading = false);
+      }
     }
   }
 

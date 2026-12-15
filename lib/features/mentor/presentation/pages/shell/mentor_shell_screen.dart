@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../../../../../app/theme/app_theme.dart';
+import '../../../../../core/widgets/brand_app_bar.dart';
 import '../../../../../core/api/api_client.dart';
 import '../../../../../core/notifications/push_notification_router.dart';
 import '../../../../auth/data/models/auth_models.dart';
@@ -27,6 +28,23 @@ class MentorShellScreen extends StatefulWidget {
 
 class _MentorShellScreenState extends State<MentorShellScreen> {
   int _index = 0;
+  final _dashboardKey = GlobalKey<MentorDashboardScreenState>();
+  final _membersKey = GlobalKey<MentorMyMembersScreenState>();
+  final _sharedKey = GlobalKey<MentorSharedProfilesScreenState>();
+  final _requestsKey = GlobalKey<MentorRequestMembersScreenState>();
+
+  Future<void> _refreshCurrentPage() async {
+    switch (_index) {
+      case 0:
+        await _dashboardKey.currentState?.refresh();
+      case 1:
+        await _membersKey.currentState?.refresh();
+      case 2:
+        await _sharedKey.currentState?.refresh();
+      case 3:
+        await _requestsKey.currentState?.refresh();
+    }
+  }
 
   void _navigateFromDashboard(int navIndex) => setState(() => _index = navIndex);
 
@@ -65,19 +83,25 @@ class _MentorShellScreenState extends State<MentorShellScreen> {
   @override
   Widget build(BuildContext context) {
     final pages = <Widget>[
-      MentorDashboardScreen(apiClient: widget.apiClient, onNavigate: _navigateFromDashboard),
-      MentorMyMembersScreen(apiClient: widget.apiClient),
-      MentorSharedProfilesScreen(apiClient: widget.apiClient),
-      MentorRequestMembersScreen(apiClient: widget.apiClient),
+      MentorDashboardScreen(key: _dashboardKey, apiClient: widget.apiClient, onNavigate: _navigateFromDashboard),
+      MentorMyMembersScreen(key: _membersKey, apiClient: widget.apiClient),
+      MentorSharedProfilesScreen(key: _sharedKey, apiClient: widget.apiClient),
+      MentorRequestMembersScreen(key: _requestsKey, apiClient: widget.apiClient),
     ];
 
+    const titles = ['Dashboard', 'Members', 'Shared Profiles', 'Requests'];
+    const icons = [Icons.home_outlined, Icons.groups_outlined, Icons.share_outlined, Icons.inbox_outlined];
     return Scaffold(
       backgroundColor: AppPalette.background,
-      appBar: AppBar(
-        backgroundColor: AppPalette.surface,
-        foregroundColor: AppPalette.darkMaroon,
-        title: const Text('VedicVivah', style: TextStyle(fontWeight: FontWeight.w700)),
+      appBar: BrandAppBar(
+        title: titles[_index],
+        icon: icons[_index],
         actions: [
+          IconButton(
+            icon: const Icon(Icons.refresh_rounded),
+            tooltip: 'Refresh',
+            onPressed: () => _refreshCurrentPage(),
+          ),
           IconButton(
             icon: const Icon(Icons.logout),
             tooltip: 'Sign out',

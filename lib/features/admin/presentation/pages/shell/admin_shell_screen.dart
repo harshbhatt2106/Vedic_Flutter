@@ -20,6 +20,7 @@ import '../success_stories/admin_success_stories_screen.dart';
 import '../settings/admin_settings_screen.dart';
 import '../account_settings/admin_profile_screen.dart';
 import '../master_data/admin_master_data_screen.dart';
+import '../advertisements/admin_advertisements_screen.dart';
 
 class AdminShellScreen extends StatefulWidget {
   const AdminShellScreen({
@@ -51,6 +52,7 @@ class _AdminShellScreenState extends State<AdminShellScreen> {
     _AdminModule('Master Data', AppIcons.masterData, AppIcons.masterDataFill, const Color(0xFF547A78)),
     _AdminModule('Subscription Plans', AppIcons.subscriptionPlans, AppIcons.subscriptionPlansFill, AppPalette.gold),
     _AdminModule('Payment History', AppIcons.paymentHistory, AppIcons.paymentHistoryFill, const Color(0xFF5276A5)),
+    _AdminModule('Advertisements', AppIcons.advertisements, AppIcons.advertisementsFill, const Color(0xFFBF6A02)),
     _AdminModule('Privacy Policy', AppIcons.privacyPolicy, AppIcons.privacyPolicyFill, const Color(0xFF547A78)),
     _AdminModule('Success Stories', AppIcons.successStories, AppIcons.successStoriesFill, const Color(0xFF9B5368)),
     _AdminModule('Support', AppIcons.support, AppIcons.supportFill, const Color(0xFF477F91)),
@@ -231,6 +233,10 @@ class _AdminShellScreenState extends State<AdminShellScreen> {
           ),
         'Master Data' => AdminMasterDataScreen(
             key: const ValueKey('admin-master-data'),
+            apiClient: widget.apiClient,
+          ),
+        'Advertisements' => AdminAdvertisementsScreen(
+            key: const ValueKey('admin-advertisements'),
             apiClient: widget.apiClient,
           ),
         _ => _ModuleNotImplementedScreen(module: _selected),

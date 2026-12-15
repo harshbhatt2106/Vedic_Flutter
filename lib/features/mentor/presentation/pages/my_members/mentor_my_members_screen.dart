@@ -2,6 +2,7 @@ import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import '../../../../../app/theme/app_theme.dart';
 import '../../../../../core/api/api_client.dart';
+import '../../../../../core/notifications/push_notification_router.dart';
 
 /// Mirrors MentorMyMembersPage.tsx: the mentor's assigned members, with a
 /// read-only full profile view, a share-to-colleague action, and (for
@@ -28,8 +29,9 @@ const _statusColors = <String, Color>{
   'Rejected': AppPalette.error,
 };
 
-class MentorMyMembersScreenState extends State<MentorMyMembersScreen> {
+class MentorMyMembersScreenState extends State<MentorMyMembersScreen> with WidgetsBindingObserver {
   bool _loading = true;
+  bool _refreshing = false;
   String? _error;
   List<Map<String, dynamic>> _members = [];
   String _search = '';
@@ -39,10 +41,38 @@ class MentorMyMembersScreenState extends State<MentorMyMembersScreen> {
   void initState() {
     super.initState();
     load();
+    WidgetsBinding.instance.addObserver(this);
+    PushNotificationRouter.foregroundRefresh.addListener(_onForegroundPush);
   }
 
-  Future<void> load() async {
-    setState(() { _loading = true; _error = null; });
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    PushNotificationRouter.foregroundRefresh.removeListener(_onForegroundPush);
+    super.dispose();
+  }
+
+  // Admin assigning a member to this mentor (or the mentor's own "new member"
+  // actions) now sends a push - reload the list live instead of waiting for a
+  // manual pull, mirroring the same fix on the member's Interests screen.
+  void _onForegroundPush() {
+    final type = PushNotificationRouter.foregroundRefresh.value?.toLowerCase();
+    if (type == null || !type.startsWith('newmember')) return;
+    load(silent: true);
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) load(silent: true);
+  }
+
+  /// Alias so the shell's top-bar refresh button can call the same method
+  /// name on every mentor page.
+  Future<void> refresh() => load();
+
+  Future<void> load({bool silent = false}) async {
+    if (silent && _refreshing) return;
+    if (silent) { _refreshing = true; } else { setState(() { _loading = true; _error = null; }); }
     try {
       final r = await widget.apiClient.get('/mentor/created-profiles', authenticated: true);
       final raw = r['data'];
@@ -55,9 +85,10 @@ class MentorMyMembersScreenState extends State<MentorMyMembersScreen> {
         }).catchError((_) {});
       }
     } catch (e) {
-      _error = e.toString().replaceFirst('ApiException: ', '');
+      if (!silent) _error = e.toString().replaceFirst('ApiException: ', '');
     } finally {
-      if (mounted) setState(() => _loading = false);
+      if (silent) { _refreshing = false; } else if (mounted) { setState(() => _loading = false); }
+      if (silent && mounted) setState(() {});
     }
   }
 

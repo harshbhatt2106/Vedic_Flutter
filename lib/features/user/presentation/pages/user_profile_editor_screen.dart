@@ -121,6 +121,7 @@ class UserProfileEditorScreenState extends State<UserProfileEditorScreen>{
     try{final r=await widget.apiClient.get('/user-references',authenticated:true);final d=r['data'];if(mounted)setState(()=>referenceCount=d is List?d.length:0);}catch(_){}
   }
   bool get _canSubmitForReview=>photoCount>0&&referenceCount>=3&&_wizardSectionsComplete.every((x)=>x);
+  bool get _isPendingReview=>profile['approvalStatus']?.toString()=='SubmittedForReview';
   Widget _completionHeader(){final done=_completionDone;final percent=_completionPercent;
     return Container(padding:const EdgeInsets.all(14),decoration:BoxDecoration(color:AppPalette.surface,borderRadius:BorderRadius.circular(14),border:Border.all(color:AppPalette.border)),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
       Row(children:[Expanded(child:Text('$done of $_totalSections sections complete',style:const TextStyle(fontSize:13,fontWeight:FontWeight.w600,color:AppPalette.ink))),Text('$percent%',style:const TextStyle(color:AppPalette.maroon,fontWeight:FontWeight.w700))]),
@@ -264,6 +265,8 @@ class UserProfileEditorScreenState extends State<UserProfileEditorScreen>{
       const SizedBox(height:10),
       if(profile['approvalStatus']?.toString()=='Approved')
         Row(children:const[Icon(Icons.check_circle_rounded,size:17,color:Color(0xFF287A55)),SizedBox(width:7),Text('Your profile is approved and live.',style:TextStyle(color:Color(0xFF287A55),fontSize:12,fontWeight:FontWeight.w600))])
+      else if(_isPendingReview)
+        Row(children:const[Icon(Icons.hourglass_top_rounded,size:17,color:AppPalette.secondary),SizedBox(width:7),Expanded(child:Text('Submitted - waiting for admin review.',style:TextStyle(color:AppPalette.secondary,fontSize:12,fontWeight:FontWeight.w600)))])
       else ...[
         if(!_canSubmitForReview)Padding(padding:const EdgeInsets.only(bottom:8),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
           const Text('Submission is locked. Complete these items first:',style:TextStyle(color:AppPalette.secondary,fontSize:12,fontWeight:FontWeight.w600)),

@@ -4,6 +4,7 @@ import '../../../../core/api/api_client.dart';
 import 'package:flutter/services.dart';
 import '../../../../app/theme/app_theme.dart';
 import '../../../../core/errors/api_exception.dart';
+import '../../../../core/utils/device_sim_check.dart';
 import '../../data/repositories/auth_repository.dart';
 import '../../domain/auth_validation.dart';
 import '../widgets/auth_feedback.dart';
@@ -82,6 +83,14 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
       if (_mentorCodeStatus != _MentorCodeStatus.valid) { setState(() => _error = 'This mentor code is invalid or unavailable.'); return; }
     }
     setState(() { _loading = true; _error = null; _info = null; });
+    final simMatch = await DeviceSimCheck.matches(_phone.text);
+    if (simMatch == SimMatchResult.mismatch) {
+      setState(() {
+        _loading = false;
+        _error = 'This mobile number is not active on this phone. Please register with the mobile number that is actually in this device, or log in and add other family members from your dashboard.';
+      });
+      return;
+    }
     try {
       final result = await widget.repository.beginRegistration(
         userName: _userName.text.trim().toLowerCase(),

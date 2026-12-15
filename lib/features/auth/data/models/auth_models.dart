@@ -9,6 +9,7 @@ class AuthSession {
     required this.expiresAtUtc,
     required this.refreshToken,
     required this.refreshTokenExpiresAtUtc,
+    this.mustChangePassword = false,
   });
 
   final String userId;
@@ -18,6 +19,7 @@ class AuthSession {
   final DateTime expiresAtUtc;
   final String refreshToken;
   final DateTime refreshTokenExpiresAtUtc;
+  final bool mustChangePassword;
 
   factory AuthSession.fromJson(Map<String, dynamic> json) => AuthSession(
         userId: json['userId'].toString(),
@@ -28,6 +30,18 @@ class AuthSession {
         refreshToken: json['refreshToken'].toString(),
         refreshTokenExpiresAtUtc:
             DateTime.parse(json['refreshTokenExpiresAtUtc'].toString()).toUtc(),
+        mustChangePassword: json['mustChangePassword'] == true,
+      );
+
+  AuthSession copyWith({bool? mustChangePassword}) => AuthSession(
+        userId: userId,
+        userName: userName,
+        role: role,
+        accessToken: accessToken,
+        expiresAtUtc: expiresAtUtc,
+        refreshToken: refreshToken,
+        refreshTokenExpiresAtUtc: refreshTokenExpiresAtUtc,
+        mustChangePassword: mustChangePassword ?? this.mustChangePassword,
       );
 
   Map<String, dynamic> toJson() => {
@@ -39,6 +53,7 @@ class AuthSession {
         'refreshToken': refreshToken,
         'refreshTokenExpiresAtUtc':
             refreshTokenExpiresAtUtc.toUtc().toIso8601String(),
+        'mustChangePassword': mustChangePassword,
       };
 
   String toJsonString() => jsonEncode(toJson());

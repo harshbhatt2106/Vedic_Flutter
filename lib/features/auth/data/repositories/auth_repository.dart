@@ -16,7 +16,8 @@ class AuthRepository {
     required String password,
     required bool rememberMe,
   }) async {
-    final session = await _api.login(identifier: identifier, password: password);
+    final session =
+        await _api.login(identifier: identifier, password: password);
     _validateRole(session.role);
     await _sessions.save(session, rememberMe: rememberMe);
     unawaited(PushNotificationService.instance.registerToken());
@@ -92,14 +93,16 @@ class AuthRepository {
     required String resetRequestId,
     required String newPassword,
   }) =>
-      _api.resetPassword(resetRequestId: resetRequestId, newPassword: newPassword);
+      _api.resetPassword(
+          resetRequestId: resetRequestId, newPassword: newPassword);
 
   Future<AuthSession?> restoreSession() async {
     final session = await _sessions.readPersistent();
     if (session == null) return null;
 
     try {
-      if (session.expiresAtUtc.isAfter(DateTime.now().toUtc().add(const Duration(seconds: 30)))) {
+      if (session.expiresAtUtc
+          .isAfter(DateTime.now().toUtc().add(const Duration(seconds: 30)))) {
         _validateRole(session.role);
         unawaited(PushNotificationService.instance.registerToken());
         return session;
@@ -140,7 +143,7 @@ class AuthRepository {
   }
 
   void _validateRole(String role) {
-    if (!const {'Admin', 'User', 'Mentor'}.contains(role)) {
+    if (!const {'Admin', 'User', 'Mentor', 'Advertiser'}.contains(role)) {
       throw const ApiException(
         message: 'Your account role is not configured correctly.',
       );

@@ -21,10 +21,10 @@ class MentorDashboardScreen extends StatefulWidget {
   final ValueChanged<int> onNavigate;
 
   @override
-  State<MentorDashboardScreen> createState() => _MentorDashboardScreenState();
+  State<MentorDashboardScreen> createState() => MentorDashboardScreenState();
 }
 
-class _MentorDashboardScreenState extends State<MentorDashboardScreen> {
+class MentorDashboardScreenState extends State<MentorDashboardScreen> {
   bool _loading = true;
   bool _error = false;
 
@@ -57,6 +57,10 @@ class _MentorDashboardScreenState extends State<MentorDashboardScreen> {
     final salutation = hour < 12 ? 'Good morning' : hour < 17 ? 'Good afternoon' : 'Good evening';
     return (name == null || name.trim().isEmpty) ? '$salutation.' : '$salutation, ${name.trim()}.';
   }
+
+  /// Public so the shell's top-bar refresh button can reload this page
+  /// without needing its own duplicate fetch logic.
+  Future<void> refresh() => _initialize();
 
   Future<void> _initialize() async {
     setState(() {

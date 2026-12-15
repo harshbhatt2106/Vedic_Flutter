@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import '../../../../app/theme/app_theme.dart';
 import '../../../../core/api/api_client.dart';
 import '../../../../core/errors/api_exception.dart';
+import '../../../../core/utils/device_sim_check.dart';
 import '../../data/repositories/auth_repository.dart';
 import '../../domain/auth_validation.dart';
 import '../widgets/auth_feedback.dart';
@@ -115,6 +116,14 @@ class _FamilyRegistrationScreenState extends State<FamilyRegistrationScreen> {
     }
 
     setState(() { _loading = true; _error = null; _info = null; });
+    final simMatch = await DeviceSimCheck.matches(_registrantMobile.text);
+    if (simMatch == SimMatchResult.mismatch) {
+      setState(() {
+        _loading = false;
+        _error = 'Your mobile number is not active on this phone. Please register with the mobile number that is actually in this device.';
+      });
+      return;
+    }
     try {
       final result = await widget.repository.registerFamily(
         relationType: _candidateRelation!,

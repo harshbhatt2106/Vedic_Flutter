@@ -10,10 +10,10 @@ class MentorSharedProfilesScreen extends StatefulWidget {
   final ApiClient apiClient;
 
   @override
-  State<MentorSharedProfilesScreen> createState() => _MentorSharedProfilesScreenState();
+  State<MentorSharedProfilesScreen> createState() => MentorSharedProfilesScreenState();
 }
 
-class _MentorSharedProfilesScreenState extends State<MentorSharedProfilesScreen> {
+class MentorSharedProfilesScreenState extends State<MentorSharedProfilesScreen> {
   bool _loading = true;
   String? _error;
   bool _sentTab = true;
@@ -25,6 +25,9 @@ class _MentorSharedProfilesScreenState extends State<MentorSharedProfilesScreen>
     super.initState();
     _load();
   }
+
+  /// Public so the shell's top-bar refresh button can reload this page.
+  Future<void> refresh() => _load();
 
   Future<void> _load() async {
     setState(() { _loading = true; _error = null; });

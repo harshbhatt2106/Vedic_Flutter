@@ -11,10 +11,10 @@ class MentorRequestMembersScreen extends StatefulWidget {
   final ApiClient apiClient;
 
   @override
-  State<MentorRequestMembersScreen> createState() => _MentorRequestMembersScreenState();
+  State<MentorRequestMembersScreen> createState() => MentorRequestMembersScreenState();
 }
 
-class _MentorRequestMembersScreenState extends State<MentorRequestMembersScreen> {
+class MentorRequestMembersScreenState extends State<MentorRequestMembersScreen> {
   final _searchController = TextEditingController();
   Timer? _debounce;
   bool _searching = false;
@@ -27,6 +27,7 @@ class _MentorRequestMembersScreenState extends State<MentorRequestMembersScreen>
   bool _sending = false;
   String? _toastMessage;
   bool _toastIsError = false;
+  final Set<String> _deleting = {};
 
   @override
   void initState() {
@@ -40,6 +41,9 @@ class _MentorRequestMembersScreenState extends State<MentorRequestMembersScreen>
     _searchController.dispose();
     super.dispose();
   }
+
+  /// Public so the shell's top-bar refresh button can reload this page.
+  Future<void> refresh() => _loadRequests();
 
   Future<void> _loadRequests() async {
     setState(() => _requestsLoading = true);
@@ -103,6 +107,31 @@ class _MentorRequestMembersScreenState extends State<MentorRequestMembersScreen>
       _showToast(e.toString().replaceFirst('ApiException: ', ''), isError: true);
     } finally {
       if (mounted) setState(() => _sending = false);
+    }
+  }
+
+  Future<void> _deleteRequest(String requestId) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Delete request'),
+        content: const Text('Are you sure you want to delete this request?'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
+          FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Delete')),
+        ],
+      ),
+    );
+    if (confirmed != true) return;
+    setState(() => _deleting.add(requestId));
+    try {
+      await widget.apiClient.delete('/mentor/user-requests/$requestId', authenticated: true);
+      if (mounted) setState(() => _requests.removeWhere((r) => r['id']?.toString() == requestId));
+      _showToast('Request deleted.');
+    } catch (e) {
+      _showToast(e.toString().replaceFirst('ApiException: ', ''), isError: true);
+    } finally {
+      if (mounted) setState(() => _deleting.remove(requestId));
     }
   }
 
@@ -206,6 +235,8 @@ class _MentorRequestMembersScreenState extends State<MentorRequestMembersScreen>
         else ..._requests.map((req) {
           final status = req['status']?.toString() ?? 'Pending';
           final color = status == 'Fulfilled' ? const Color(0xFF287A55) : status == 'Rejected' ? AppPalette.error : AppPalette.gold;
+          final requestId = req['id']?.toString() ?? '';
+          final deleting = _deleting.contains(requestId);
           return Card(
             margin: const EdgeInsets.only(bottom: 8),
             color: AppPalette.surface,
@@ -214,14 +245,24 @@ class _MentorRequestMembersScreenState extends State<MentorRequestMembersScreen>
             child: ListTile(
               title: Text(req['requestedName']?.toString() ?? ''),
               subtitle: Text(req['requestedMobileNumber']?.toString() ?? ''),
-              trailing: Column(crossAxisAlignment: CrossAxisAlignment.end, mainAxisSize: MainAxisSize.min, children: [
-                Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                  decoration: BoxDecoration(color: color.withValues(alpha: .12), borderRadius: BorderRadius.circular(7)),
-                  child: Text(status, style: TextStyle(fontSize: 10, fontWeight: FontWeight.w700, color: color)),
-                ),
-                const SizedBox(height: 4),
-                Text(_formatDate(req['createdAtUtc']?.toString()), style: const TextStyle(fontFamily: 'sans-serif', fontSize: 10, color: AppPalette.secondary)),
+              trailing: Row(mainAxisSize: MainAxisSize.min, children: [
+                Column(crossAxisAlignment: CrossAxisAlignment.end, mainAxisSize: MainAxisSize.min, children: [
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                    decoration: BoxDecoration(color: color.withValues(alpha: .12), borderRadius: BorderRadius.circular(7)),
+                    child: Text(status, style: TextStyle(fontSize: 10, fontWeight: FontWeight.w700, color: color)),
+                  ),
+                  const SizedBox(height: 4),
+                  Text(_formatDate(req['createdAtUtc']?.toString()), style: const TextStyle(fontFamily: 'sans-serif', fontSize: 10, color: AppPalette.secondary)),
+                ]),
+                const SizedBox(width: 4),
+                deleting
+                    ? const SizedBox(width: 32, height: 32, child: Padding(padding: EdgeInsets.all(8), child: CircularProgressIndicator(strokeWidth: 2)))
+                    : IconButton(
+                        tooltip: 'Delete request',
+                        icon: const Icon(Icons.delete_outline, size: 19, color: AppPalette.error),
+                        onPressed: requestId.isEmpty ? null : () => _deleteRequest(requestId),
+                      ),
               ]),
             ),
           );
