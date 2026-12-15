@@ -221,11 +221,12 @@ class MasterDataRow extends StatelessWidget {
 }
 
 class MasterDataSearchHeader extends StatelessWidget {
-  const MasterDataSearchHeader({super.key, required this.controller, required this.hint, required this.onAdd, required this.addLabel});
+  const MasterDataSearchHeader({super.key, required this.controller, required this.hint, required this.onAdd, required this.addLabel, this.onChanged});
   final TextEditingController controller;
   final String hint;
   final VoidCallback onAdd;
   final String addLabel;
+  final ValueChanged<String>? onChanged;
 
   @override
   Widget build(BuildContext context) {
@@ -244,6 +245,7 @@ class MasterDataSearchHeader extends StatelessWidget {
       );
       final search = TextField(
         controller: controller,
+        onChanged: onChanged,
         textInputAction: TextInputAction.search,
         decoration: InputDecoration(
           hintText: hint,
