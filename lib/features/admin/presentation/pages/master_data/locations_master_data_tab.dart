@@ -380,16 +380,16 @@ class _LocationsMasterDataTabState extends State<LocationsMasterDataTab> {
             padding: const EdgeInsets.fromLTRB(4, 0, 4, 20),
             physics: const AlwaysScrollableScrollPhysics(),
             children: [
-              TextField(
+              MasterDataSearchHeader(
                 controller: _searchController,
+                hint: hint,
+                onAdd: onAdd,
+                addLabel: addLabel,
                 onChanged: (_) {
                   setState(() {});
                   if (_level == 2) _onCitySearchChanged();
                 },
-                decoration: InputDecoration(hintText: hint, prefixIcon: const Icon(Icons.search, size: 18)),
               ),
-              const SizedBox(height: 8),
-              Align(alignment: Alignment.centerRight, child: FilledButton.icon(onPressed: onAdd, icon: const Icon(Icons.add, size: 16), label: Text(addLabel))),
               const SizedBox(height: 10),
               if (_loading) const Padding(padding: EdgeInsets.all(24), child: Center(child: CircularProgressIndicator(color: AppPalette.maroon))),
               if (!_loading && _error != null)
