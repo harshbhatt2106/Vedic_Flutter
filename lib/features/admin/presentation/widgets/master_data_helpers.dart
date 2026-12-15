@@ -1,14 +1,6 @@
 import 'package:flutter/material.dart';
 import '../../../../app/theme/app_theme.dart';
 
-/// Shared dialogs/row widgets reused across the Master Data tabs
-/// (Locations, Community, Mother Tongues/Hobbies/Habits, Education &
-/// Career), mirroring AppDialog.PromptAsync / AppDialog.ActionSheetAsync /
-/// DisplayAlertAsync usage in the matching MAUI pages.
-
-/// Mirrors PromptNameAsync: returns null if cancelled, otherwise a
-/// non-empty trimmed name. Shows "Name is required." itself on blank submit
-/// (matching MAUI) rather than letting the caller re-prompt.
 Future<String?> showNamePrompt(
   BuildContext context, {
   required String title,
@@ -20,13 +12,16 @@ Future<String?> showNamePrompt(
   final result = await showDialog<String>(
     context: context,
     builder: (dialogContext) => AlertDialog(
-      title: Text(title),
+      backgroundColor: AppPalette.surface,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+      title: Text(title, style: const TextStyle(color: AppPalette.darkMaroon, fontWeight: FontWeight.w700)),
       content: TextField(
         controller: controller,
         autofocus: true,
         maxLength: maxLength,
-        decoration: InputDecoration(hintText: message),
+        decoration: InputDecoration(hintText: message, counterStyle: const TextStyle(color: AppPalette.secondary)),
       ),
+      actionsPadding: const EdgeInsets.fromLTRB(20, 0, 20, 18),
       actions: [
         TextButton(onPressed: () => Navigator.pop(dialogContext), child: const Text('Cancel')),
         FilledButton(onPressed: () => Navigator.pop(dialogContext, controller.text), child: const Text('Save')),
@@ -43,33 +38,46 @@ Future<String?> showNamePrompt(
   return trimmed;
 }
 
-/// Mirrors AppDialog.ActionSheetAsync(this, name, "Cancel", "Rename", toggleLabel).
-/// Returns 'rename', 'toggle' or null.
 Future<String?> showRenameToggleSheet(BuildContext context, {required String itemName, required bool isActive}) {
   final toggleLabel = isActive ? 'Deactivate' : 'Activate';
   return showModalBottomSheet<String>(
     context: context,
     backgroundColor: AppPalette.surface,
-    shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(18))),
+    isScrollControlled: true,
+    shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
     builder: (sheetContext) => SafeArea(
-      child: Column(mainAxisSize: MainAxisSize.min, children: [
-        Padding(
-          padding: const EdgeInsets.fromLTRB(16, 16, 16, 4),
-          child: Text(itemName, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 15)),
-        ),
-        const Divider(height: 1, color: AppPalette.border),
-        ListTile(title: const Text('Rename'), onTap: () => Navigator.pop(sheetContext, 'rename')),
-        ListTile(title: Text(toggleLabel), onTap: () => Navigator.pop(sheetContext, 'toggle')),
-        ListTile(title: const Text('Cancel'), onTap: () => Navigator.pop(sheetContext, null)),
-      ]),
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(18, 12, 18, 18),
+        child: Column(mainAxisSize: MainAxisSize.min, children: [
+          Container(width: 38, height: 4, decoration: BoxDecoration(color: AppPalette.border, borderRadius: BorderRadius.circular(8))),
+          const SizedBox(height: 18),
+          Align(alignment: Alignment.centerLeft, child: Text(itemName, style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w700, color: AppPalette.darkMaroon))),
+          const SizedBox(height: 12),
+          _ActionSheetTile(icon: Icons.edit_outlined, title: 'Rename', onTap: () => Navigator.pop(sheetContext, 'rename')),
+          _ActionSheetTile(icon: isActive ? Icons.pause_circle_outline : Icons.check_circle_outline, title: toggleLabel, onTap: () => Navigator.pop(sheetContext, 'toggle')),
+          _ActionSheetTile(icon: Icons.close, title: 'Cancel', onTap: () => Navigator.pop(sheetContext, null)),
+        ]),
+      ),
     ),
   );
 }
 
-/// Mirrors ConfirmDeleteAsync: confirm dialog with the given message/action
-/// label, calls [delete] then [reload] then shows [successMessage]; on
-/// failure shows the error in an "Unable to delete" dialog. Returns nothing
-/// — all side effects happen inside.
+class _ActionSheetTile extends StatelessWidget {
+  const _ActionSheetTile({required this.icon, required this.title, required this.onTap});
+  final IconData icon;
+  final String title;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) => ListTile(
+        contentPadding: const EdgeInsets.symmetric(horizontal: 10),
+        leading: Icon(icon, color: AppPalette.maroon, size: 20),
+        title: Text(title, style: const TextStyle(fontFamily: 'sans-serif', fontWeight: FontWeight.w600, color: AppPalette.ink)),
+        onTap: onTap,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+      );
+}
+
 Future<void> confirmAndDelete(
   BuildContext context, {
   required String title,
@@ -82,8 +90,11 @@ Future<void> confirmAndDelete(
   final confirmed = await showDialog<bool>(
     context: context,
     builder: (dialogContext) => AlertDialog(
-      title: Text(title),
-      content: Text(message),
+      backgroundColor: AppPalette.surface,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+      title: Text(title, style: const TextStyle(color: AppPalette.darkMaroon, fontWeight: FontWeight.w700)),
+      content: Text(message, style: const TextStyle(height: 1.45, color: AppPalette.secondary)),
+      actionsPadding: const EdgeInsets.fromLTRB(20, 0, 20, 18),
       actions: [
         TextButton(onPressed: () => Navigator.pop(dialogContext, false), child: const Text('Cancel')),
         FilledButton(
@@ -110,16 +121,15 @@ Future<void> showSimpleAlert(BuildContext context, {required String title, requi
   return showDialog<void>(
     context: context,
     builder: (dialogContext) => AlertDialog(
-      title: Text(title),
-      content: Text(message),
+      backgroundColor: AppPalette.surface,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+      title: Text(title, style: const TextStyle(color: AppPalette.darkMaroon, fontWeight: FontWeight.w700)),
+      content: Text(message, style: const TextStyle(height: 1.45, color: AppPalette.secondary)),
       actions: [TextButton(onPressed: () => Navigator.pop(dialogContext), child: const Text('OK'))],
     ),
   );
 }
 
-/// A single master-data row: name + active chip + optional active switch +
-/// optional edit/delete buttons. Mirrors BuildRow / BuildSimpleRow /
-/// BuildChildRow / BuildRecordRow across the MAUI master-data pages.
 class MasterDataRow extends StatelessWidget {
   const MasterDataRow({
     super.key,
@@ -144,30 +154,66 @@ class MasterDataRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Material(
-      color: isSelected ? const Color(0xFFFAF0E8) : Colors.transparent,
-      borderRadius: BorderRadius.circular(10),
-      child: InkWell(
-        borderRadius: BorderRadius.circular(10),
-        onTap: onTap,
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
-          child: Row(children: [
-            Container(width: 6, height: 6, decoration: BoxDecoration(shape: BoxShape.circle, color: isActive ? const Color(0xFF2D6A3F) : const Color(0xFF8B3240))),
-            const SizedBox(width: 8),
-            Expanded(child: Text(name, style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 14), maxLines: 2, overflow: TextOverflow.ellipsis)),
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-              decoration: BoxDecoration(color: isActive ? const Color(0xFFEDF7EF) : const Color(0xFFFDF3F4), borderRadius: BorderRadius.circular(7)),
-              child: Text(isActive ? 'Active' : 'Inactive', style: TextStyle(fontFamily: 'sans-serif', fontSize: 10, fontWeight: FontWeight.w700, color: isActive ? const Color(0xFF2D6A3F) : const Color(0xFF8B3240))),
-            ),
-            if (onToggleActive != null)
-              Switch(value: isActive, activeColor: const Color(0xFF16A34A), onChanged: onToggleActive),
-            if (onEdit != null)
-              IconButton(onPressed: onEdit, icon: const Icon(Icons.edit_outlined, size: 18, color: AppPalette.darkMaroon)),
-            if (onDelete != null)
-              IconButton(onPressed: onDelete, icon: Icon(deleteIcon, size: 18, color: const Color(0xFF9B4650))),
-          ]),
+    final statusColor = isActive ? const Color(0xFF397451) : AppPalette.error;
+    return Container(
+      margin: const EdgeInsets.only(bottom: 8),
+      decoration: BoxDecoration(
+        color: isSelected ? const Color(0xFFFFF8EF) : AppPalette.surface,
+        borderRadius: BorderRadius.circular(15),
+        border: Border.all(color: isSelected ? AppPalette.gold.withValues(alpha: .7) : AppPalette.border),
+      ),
+      child: Material(
+        color: Colors.transparent,
+        child: InkWell(
+          borderRadius: BorderRadius.circular(15),
+          onTap: onTap,
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(13, 9, 7, 9),
+            child: Row(children: [
+              Container(
+                width: 34,
+                height: 34,
+                alignment: Alignment.center,
+                decoration: BoxDecoration(color: AppPalette.champagne.withValues(alpha: .55), borderRadius: BorderRadius.circular(10)),
+                child: Icon(onTap == null ? Icons.list_alt_rounded : Icons.chevron_right_rounded, color: AppPalette.maroon, size: 19),
+              ),
+              const SizedBox(width: 11),
+              Expanded(
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+                  Text(name, maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontFamily: 'sans-serif', fontSize: 13, height: 1.3, fontWeight: FontWeight.w700, color: AppPalette.ink)),
+                  const SizedBox(height: 4),
+                  Row(mainAxisSize: MainAxisSize.min, children: [
+                    Container(width: 6, height: 6, decoration: BoxDecoration(color: statusColor, shape: BoxShape.circle)),
+                    const SizedBox(width: 5),
+                    Text(isActive ? 'Active' : 'Inactive', style: TextStyle(fontFamily: 'sans-serif', fontSize: 10, fontWeight: FontWeight.w600, color: statusColor)),
+                  ]),
+                ]),
+              ),
+              if (onToggleActive != null)
+                Transform.scale(
+                  scale: .82,
+                  child: Switch.adaptive(
+                    value: isActive,
+                    activeTrackColor: AppPalette.maroon,
+                    onChanged: onToggleActive,
+                  ),
+                ),
+              if (onEdit != null)
+                IconButton(
+                  tooltip: 'Edit $name',
+                  visualDensity: VisualDensity.compact,
+                  onPressed: onEdit,
+                  icon: const Icon(Icons.edit_outlined, size: 18, color: AppPalette.maroon),
+                ),
+              if (onDelete != null)
+                IconButton(
+                  tooltip: 'Delete $name',
+                  visualDensity: VisualDensity.compact,
+                  onPressed: onDelete,
+                  icon: Icon(deleteIcon, size: 18, color: AppPalette.error),
+                ),
+            ]),
+          ),
         ),
       ),
     );
@@ -183,15 +229,41 @@ class MasterDataSearchHeader extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Row(children: [
-      Expanded(
-        child: TextField(
-          controller: controller,
-          decoration: InputDecoration(hintText: hint, prefixIcon: const Icon(Icons.search, size: 18)),
+    return LayoutBuilder(builder: (context, constraints) {
+      final addButton = FilledButton.icon(
+        style: FilledButton.styleFrom(
+          backgroundColor: AppPalette.darkMaroon,
+          foregroundColor: AppPalette.surface,
+          minimumSize: const Size(0, 50),
+          padding: const EdgeInsets.symmetric(horizontal: 15),
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
         ),
-      ),
-      const SizedBox(width: 8),
-      FilledButton.icon(onPressed: onAdd, icon: const Icon(Icons.add, size: 16), label: Text(addLabel)),
-    ]);
+        onPressed: onAdd,
+        icon: const Icon(Icons.add_rounded, size: 18),
+        label: Text(addLabel, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontFamily: 'sans-serif', fontSize: 12, fontWeight: FontWeight.w700)),
+      );
+      final search = TextField(
+        controller: controller,
+        textInputAction: TextInputAction.search,
+        decoration: InputDecoration(
+          hintText: hint,
+          prefixIcon: const Icon(Icons.search_rounded, size: 19, color: AppPalette.gold),
+          suffixIcon: controller.text.isEmpty
+              ? null
+              : IconButton(tooltip: 'Clear search', onPressed: controller.clear, icon: const Icon(Icons.close, size: 17)),
+          contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
+          filled: true,
+          fillColor: AppPalette.surface,
+        ),
+      );
+      if (constraints.maxWidth < 430) {
+        return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          search,
+          const SizedBox(height: 9),
+          Align(alignment: Alignment.centerRight, child: addButton),
+        ]);
+      }
+      return Row(children: [Expanded(child: search), const SizedBox(width: 10), addButton]);
+    });
   }
 }
