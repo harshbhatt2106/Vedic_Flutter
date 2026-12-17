@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import '../../../../../app/theme/app_theme.dart';
 import '../../../../../core/api/api_client.dart';
+import '../../../../../core/errors/friendly_error_message.dart';
 
 class AdminDashboardScreen extends StatefulWidget {
   const AdminDashboardScreen({
@@ -106,7 +107,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
         ],
       ),
     );
-    if (confirmed != true) return;
+    if (confirmed != true || !mounted) return;
 
     setState(() => _emailActionBusy = true);
     try {
@@ -123,7 +124,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
     } catch (error) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(error.toString().replaceFirst('ApiException: ', ''))),
+        SnackBar(content: Text(friendlyErrorMessage(error))),
       );
     } finally {
       if (mounted) setState(() => _emailActionBusy = false);

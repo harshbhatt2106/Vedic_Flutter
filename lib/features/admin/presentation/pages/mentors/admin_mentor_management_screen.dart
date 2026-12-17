@@ -6,6 +6,7 @@ import '../../../../../core/widgets/premium_select_field.dart';
 import '../../../data/models/admin_member.dart';
 import '../../../data/models/admin_mentor_models.dart';
 import 'admin_mentor_form_sheet.dart';
+import '../../../../../core/errors/friendly_error_message.dart';
 
 /// Mirrors AdminMentorsPage.xaml.cs / AdminMentorService.GetMentorsPagedAsync
 /// (AdminManagementServices.cs): GET /admin/users?page=&pageSize=25&role=Mentor
@@ -31,6 +32,7 @@ class _AdminMentorManagementScreenState extends State<AdminMentorManagementScree
 
   final TextEditingController _searchController = TextEditingController();
   Timer? _searchTimer;
+  final Set<String> _busyMentorActionIds = {};
   String _status = 'All statuses';
   bool _loading = true;
   bool _loadingMore = false;
@@ -104,10 +106,10 @@ class _AdminMentorManagementScreenState extends State<AdminMentorManagementScree
       if (!mounted) return;
       setState(() {
         if (append) {
-          _loadMoreError = error.toString().replaceFirst('ApiException: ', '');
+          _loadMoreError = friendlyErrorMessage(error);
           _loadingMore = false;
         } else {
-          _error = error.toString().replaceFirst('ApiException: ', '');
+          _error = friendlyErrorMessage(error);
           _loading = false;
         }
       });
@@ -172,6 +174,7 @@ class _AdminMentorManagementScreenState extends State<AdminMentorManagementScree
   }
 
   Future<void> _toggleActive(AdminMember mentor) async {
+    if (_busyMentorActionIds.contains(mentor.userId)) return;
     final nextActive = !mentor.isActive;
     final verb = nextActive ? 'activate' : 'deactivate';
     final confirmed = await showDialog<bool>(
@@ -185,7 +188,8 @@ class _AdminMentorManagementScreenState extends State<AdminMentorManagementScree
         ],
       ),
     );
-    if (confirmed != true) return;
+    if (confirmed != true || !mounted) return;
+    _busyMentorActionIds.add(mentor.userId);
     try {
       // Matches MAUI's ToggleActiveAsync: no location fields are sent here.
       await widget.apiClient.put(
@@ -216,14 +220,17 @@ class _AdminMentorManagementScreenState extends State<AdminMentorManagementScree
         context: context,
         builder: (dialogContext) => AlertDialog(
           title: const Text('Mentors'),
-          content: Text(error.toString().replaceFirst('ApiException: ', '')),
+          content: Text(friendlyErrorMessage(error)),
           actions: [TextButton(onPressed: () => Navigator.pop(dialogContext), child: const Text('OK'))],
         ),
       );
+    } finally {
+      _busyMentorActionIds.remove(mentor.userId);
     }
   }
 
   Future<void> _deleteMentor(AdminMember mentor) async {
+    if (_busyMentorActionIds.contains(mentor.userId)) return;
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
@@ -239,7 +246,8 @@ class _AdminMentorManagementScreenState extends State<AdminMentorManagementScree
         ],
       ),
     );
-    if (confirmed != true) return;
+    if (confirmed != true || !mounted) return;
+    _busyMentorActionIds.add(mentor.userId);
     try {
       await widget.apiClient.delete('/admin/mentors/${mentor.userId}', authenticated: true);
       if (!mounted) return;
@@ -258,10 +266,12 @@ class _AdminMentorManagementScreenState extends State<AdminMentorManagementScree
         context: context,
         builder: (dialogContext) => AlertDialog(
           title: const Text('Mentors'),
-          content: Text(error.toString().replaceFirst('ApiException: ', '')),
+          content: Text(friendlyErrorMessage(error)),
           actions: [TextButton(onPressed: () => Navigator.pop(dialogContext), child: const Text('OK'))],
         ),
       );
+    } finally {
+      _busyMentorActionIds.remove(mentor.userId);
     }
   }
 
@@ -343,6 +353,7 @@ class _AdminMentorManagementScreenState extends State<AdminMentorManagementScree
               Text('$_totalCount mentors', style: const TextStyle(fontFamily: 'sans-serif', fontSize: 11, fontWeight: FontWeight.w700)),
               const SizedBox(height: 8),
               ..._mentors.map((mentor) => _MentorCard(
+                    key: ValueKey(mentor.userId),
                     mentor: mentor,
                     date: _date(mentor.createdAtUtc),
                     onView: () => _openProfile(mentor),
@@ -384,7 +395,7 @@ class _MentorMetric extends StatelessWidget {
 }
 
 class _MentorCard extends StatelessWidget {
-  const _MentorCard({required this.mentor, required this.date, required this.onView, required this.onMembers, required this.onToggle, required this.onDelete});
+  const _MentorCard({super.key, required this.mentor, required this.date, required this.onView, required this.onMembers, required this.onToggle, required this.onDelete});
   final AdminMember mentor;
   final String date;
   final VoidCallback onView;
@@ -527,7 +538,7 @@ class _AdminMentorMembersSheetState extends State<AdminMentorMembersSheet> {
     } catch (error) {
       if (!mounted) return;
       setState(() {
-        _error = error.toString().replaceFirst('ApiException: ', '');
+        _error = friendlyErrorMessage(error);
         _loading = false;
       });
     }
@@ -561,7 +572,7 @@ class _AdminMentorMembersSheetState extends State<AdminMentorMembersSheet> {
       messenger.showSnackBar(const SnackBar(content: Text('Member removed from this mentor. Other assignments were not changed.')));
     } catch (error) {
       if (!mounted) return;
-      messenger.showSnackBar(SnackBar(content: Text(error.toString().replaceFirst('ApiException: ', ''))));
+      messenger.showSnackBar(SnackBar(content: Text(friendlyErrorMessage(error))));
     } finally {
       if (mounted) setState(() => _busy = false);
     }

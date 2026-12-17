@@ -8,6 +8,7 @@ import '../../../../../core/api/api_client.dart';
 import '../../../../../core/config/app_config.dart';
 import '../../../../../core/storage/session_store.dart';
 import '../../../data/advertisement_realtime_service.dart';
+import '../../../../../core/errors/friendly_error_message.dart';
 
 /// Company registration and campaign creation stay Web-only
 /// (AdvertisementsPage.tsx) - this mobile screen covers what was explicitly
@@ -103,7 +104,7 @@ class _AdminAdvertisementsScreenState extends State<AdminAdvertisementsScreen> {
     } catch (error) {
       if (!mounted) return;
       setState(() {
-        _error = error.toString().replaceFirst('ApiException: ', '');
+        _error = friendlyErrorMessage(error);
         _loading = false;
       });
     }
@@ -167,6 +168,7 @@ class _AdminAdvertisementsScreenState extends State<AdminAdvertisementsScreen> {
                 : '${isVideo ? 'Video' : 'Photo'} size must be under ${isVideo ? 50 : 5} MB.')));
         return;
       }
+      if (!mounted) return;
       final slotKey = '$campaignId-${isVideo ? 'video' : 'photo'}';
       setState(() => _busySlot = slotKey);
       await widget.apiClient.putMultipartFile(
@@ -183,7 +185,7 @@ class _AdminAdvertisementsScreenState extends State<AdminAdvertisementsScreen> {
     } catch (error) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-          content: Text(error.toString().replaceFirst('ApiException: ', ''))));
+          content: Text(friendlyErrorMessage(error))));
     } finally {
       if (mounted) setState(() => _busySlot = null);
     }
@@ -248,7 +250,7 @@ class _AdminAdvertisementsScreenState extends State<AdminAdvertisementsScreen> {
     } catch (error) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-          content: Text(error.toString().replaceFirst('ApiException: ', ''))));
+          content: Text(friendlyErrorMessage(error))));
     } finally {
       if (mounted) setState(() => _busySlot = null);
     }
@@ -271,7 +273,7 @@ class _AdminAdvertisementsScreenState extends State<AdminAdvertisementsScreen> {
         ],
       ),
     );
-    if (confirmed != true) return;
+    if (confirmed != true || !mounted) return;
     final slotKey = 'renew-$companyId';
     setState(() => _busySlot = slotKey);
     try {
@@ -286,7 +288,7 @@ class _AdminAdvertisementsScreenState extends State<AdminAdvertisementsScreen> {
     } catch (error) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-          content: Text(error.toString().replaceFirst('ApiException: ', ''))));
+          content: Text(friendlyErrorMessage(error))));
     } finally {
       if (mounted) setState(() => _busySlot = null);
     }

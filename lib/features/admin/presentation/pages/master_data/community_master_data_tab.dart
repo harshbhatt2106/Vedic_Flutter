@@ -3,6 +3,7 @@ import '../../../../../app/theme/app_theme.dart';
 import '../../../../../core/api/api_client.dart';
 import '../../../data/models/admin_master_item.dart';
 import '../../widgets/master_data_helpers.dart';
+import '../../../../../core/errors/friendly_error_message.dart';
 
 /// Mirrors AdminCommunityPage.xaml.cs / AdminCommunityService
 /// (AdminManagementServices.cs): Religion -> Caste -> SubCaste drill-down.
@@ -45,6 +46,7 @@ class _CommunityMasterDataTabState extends State<CommunityMasterDataTab> {
   }
 
   Future<void> _loadReligions() async {
+    if (!mounted) return;
     setState(() {
       _loading = true;
       _error = null;
@@ -60,7 +62,7 @@ class _CommunityMasterDataTabState extends State<CommunityMasterDataTab> {
     } catch (error) {
       if (!mounted) return;
       setState(() {
-        _error = error.toString().replaceFirst('ApiException: ', '');
+        _error = friendlyErrorMessage(error);
         _loading = false;
       });
     }
@@ -70,6 +72,7 @@ class _CommunityMasterDataTabState extends State<CommunityMasterDataTab> {
       raw is List ? raw.whereType<Map>().map((m) => AdminMasterItem.fromJson(Map<String, dynamic>.from(m))).toList() : <AdminMasterItem>[];
 
   Future<void> _loadCastes(AdminMasterItem religion) async {
+    if (!mounted) return;
     setState(() => _loading = true);
     try {
       final response = await widget.apiClient.get('/reference-data/admin/castes?religionId=${religion.id}', authenticated: true);
@@ -81,13 +84,14 @@ class _CommunityMasterDataTabState extends State<CommunityMasterDataTab> {
     } catch (error) {
       if (!mounted) return;
       setState(() {
-        _error = error.toString().replaceFirst('ApiException: ', '');
+        _error = friendlyErrorMessage(error);
         _loading = false;
       });
     }
   }
 
   Future<void> _loadSubCastes(AdminMasterItem caste) async {
+    if (!mounted) return;
     setState(() => _loading = true);
     try {
       final response = await widget.apiClient.get('/reference-data/admin/sub-castes?casteId=${caste.id}', authenticated: true);
@@ -99,7 +103,7 @@ class _CommunityMasterDataTabState extends State<CommunityMasterDataTab> {
     } catch (error) {
       if (!mounted) return;
       setState(() {
-        _error = error.toString().replaceFirst('ApiException: ', '');
+        _error = friendlyErrorMessage(error);
         _loading = false;
       });
     }
@@ -146,7 +150,7 @@ class _CommunityMasterDataTabState extends State<CommunityMasterDataTab> {
       await widget.apiClient.post('/reference-data/admin/religions', body: {'name': name}, authenticated: true);
       await _loadReligions();
     } catch (error) {
-      if (mounted) await showSimpleAlert(context, title: 'Community', message: error.toString().replaceFirst('ApiException: ', ''));
+      if (mounted) await showSimpleAlert(context, title: 'Community', message: friendlyErrorMessage(error));
     }
   }
 
@@ -161,7 +165,7 @@ class _CommunityMasterDataTabState extends State<CommunityMasterDataTab> {
       await widget.apiClient.post('/reference-data/admin/castes', body: {'religionId': _selectedReligion!.id, 'name': name}, authenticated: true);
       await _loadCastes(_selectedReligion!);
     } catch (error) {
-      if (mounted) await showSimpleAlert(context, title: 'Community', message: error.toString().replaceFirst('ApiException: ', ''));
+      if (mounted) await showSimpleAlert(context, title: 'Community', message: friendlyErrorMessage(error));
     }
   }
 
@@ -176,7 +180,7 @@ class _CommunityMasterDataTabState extends State<CommunityMasterDataTab> {
       await widget.apiClient.post('/reference-data/admin/sub-castes', body: {'casteId': _selectedCaste!.id, 'name': name}, authenticated: true);
       await _loadSubCastes(_selectedCaste!);
     } catch (error) {
-      if (mounted) await showSimpleAlert(context, title: 'Community', message: error.toString().replaceFirst('ApiException: ', ''));
+      if (mounted) await showSimpleAlert(context, title: 'Community', message: friendlyErrorMessage(error));
     }
   }
 
@@ -195,7 +199,7 @@ class _CommunityMasterDataTabState extends State<CommunityMasterDataTab> {
     try {
       await widget.apiClient.put('/reference-data/admin/religions/$id', body: {'name': name, 'isActive': active}, authenticated: true);
     } catch (error) {
-      if (mounted) await showSimpleAlert(context, title: 'Community', message: error.toString().replaceFirst('ApiException: ', ''));
+      if (mounted) await showSimpleAlert(context, title: 'Community', message: friendlyErrorMessage(error));
     } finally {
       await _loadReligions();
     }
@@ -216,7 +220,7 @@ class _CommunityMasterDataTabState extends State<CommunityMasterDataTab> {
     try {
       await widget.apiClient.put('/reference-data/admin/castes/$id', body: {'name': name, 'isActive': active}, authenticated: true);
     } catch (error) {
-      if (mounted) await showSimpleAlert(context, title: 'Community', message: error.toString().replaceFirst('ApiException: ', ''));
+      if (mounted) await showSimpleAlert(context, title: 'Community', message: friendlyErrorMessage(error));
     } finally {
       if (_selectedReligion != null) await _loadCastes(_selectedReligion!);
     }
@@ -237,7 +241,7 @@ class _CommunityMasterDataTabState extends State<CommunityMasterDataTab> {
     try {
       await widget.apiClient.put('/reference-data/admin/sub-castes/$id', body: {'name': name, 'isActive': active}, authenticated: true);
     } catch (error) {
-      if (mounted) await showSimpleAlert(context, title: 'Community', message: error.toString().replaceFirst('ApiException: ', ''));
+      if (mounted) await showSimpleAlert(context, title: 'Community', message: friendlyErrorMessage(error));
     } finally {
       if (_selectedCaste != null) await _loadSubCastes(_selectedCaste!);
     }
@@ -251,6 +255,7 @@ class _CommunityMasterDataTabState extends State<CommunityMasterDataTab> {
         successMessage: '“${item.name}” was deleted successfully.',
         delete: () => widget.apiClient.delete('/reference-data/admin/religions/${item.id}', authenticated: true),
         reload: () {
+          if (!mounted) return Future.value();
           if (_selectedReligion?.id == item.id) {
             setState(() {
               _selectedReligion = null;
@@ -269,6 +274,7 @@ class _CommunityMasterDataTabState extends State<CommunityMasterDataTab> {
         successMessage: '“${item.name}” was deleted successfully.',
         delete: () => widget.apiClient.delete('/reference-data/admin/castes/${item.id}', authenticated: true),
         reload: () {
+          if (!mounted) return Future.value();
           if (_selectedCaste?.id == item.id) {
             setState(() {
               _selectedCaste = null;
@@ -304,7 +310,7 @@ class _CommunityMasterDataTabState extends State<CommunityMasterDataTab> {
       case 1:
         source = _castes;
         hint = 'Search castes…';
-        addLabel = '+ Caste';
+        addLabel = 'Caste';
         onAdd = _addCaste;
         onTap = _selectCaste;
         onEdit = _editCaste;
@@ -313,7 +319,7 @@ class _CommunityMasterDataTabState extends State<CommunityMasterDataTab> {
       case 2:
         source = _subCastes;
         hint = 'Search sub-castes…';
-        addLabel = '+ Sub-Caste';
+        addLabel = 'Sub-Caste';
         onAdd = _addSubCaste;
         onTap = (_) {};
         onEdit = _editSubCaste;
@@ -322,7 +328,7 @@ class _CommunityMasterDataTabState extends State<CommunityMasterDataTab> {
       default:
         source = _religions;
         hint = 'Search religions…';
-        addLabel = '+ Religion';
+        addLabel = 'Religion';
         onAdd = _addReligion;
         onTap = _selectReligion;
         onEdit = _editReligion;
@@ -359,10 +365,18 @@ class _CommunityMasterDataTabState extends State<CommunityMasterDataTab> {
               const SizedBox(height: 10),
               if (_loading && source.isEmpty) const Padding(padding: EdgeInsets.all(24), child: Center(child: CircularProgressIndicator(color: AppPalette.maroon))),
               if (!_loading && _error != null)
-                Padding(padding: const EdgeInsets.all(16), child: Column(children: [Text(_error!, style: const TextStyle(color: AppPalette.error)), TextButton(onPressed: _loadReligions, child: const Text('Retry'))])),
+                Padding(padding: const EdgeInsets.all(16), child: Column(children: [Text(_error!, style: const TextStyle(color: AppPalette.error)), TextButton(
+                  onPressed: () => _level == 0
+                      ? _loadReligions()
+                      : _level == 1
+                          ? (_selectedReligion == null ? Future.value() : _loadCastes(_selectedReligion!))
+                          : (_selectedCaste == null ? Future.value() : _loadSubCastes(_selectedCaste!)),
+                  child: const Text('Retry'),
+                )])),
               if (!_loading && _error == null && visible.isEmpty)
                 const Padding(padding: EdgeInsets.all(20), child: Text('No matching records.', textAlign: TextAlign.center, style: TextStyle(color: AppPalette.secondary))),
               ...visible.map((item) => MasterDataRow(
+                    key: ValueKey('community-$_level-${item.id}'),
                     name: item.name,
                     isActive: item.isActive,
                     isSelected: _level == 1 ? _selectedCaste?.id == item.id : false,

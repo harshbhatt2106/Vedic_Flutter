@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import '../../../../../app/theme/app_theme.dart';
 import '../../../../../core/api/api_client.dart';
 import '../../../data/models/admin_support_ticket.dart';
+import '../../../../../core/errors/friendly_error_message.dart';
 
 /// Mirrors AdminSupportPage.xaml.cs + AdminSupportService (AdminManagementServices.cs):
 /// GET /admin/support-tickets, POST /admin/support-tickets/{id}/reply { reply }.
@@ -57,7 +58,7 @@ class _AdminSupportScreenState extends State<AdminSupportScreen> {
     } catch (error) {
       if (!mounted) return;
       setState(() {
-        _error = error.toString().replaceFirst('ApiException: ', '');
+        _error = friendlyErrorMessage(error);
         _loading = false;
       });
     }
@@ -76,6 +77,7 @@ class _AdminSupportScreenState extends State<AdminSupportScreen> {
         body: {'reply': text},
         authenticated: true,
       );
+      if (!mounted) return;
       controller.clear();
       await _load();
     } catch (error) {
@@ -84,7 +86,7 @@ class _AdminSupportScreenState extends State<AdminSupportScreen> {
         context: context,
         builder: (dialogContext) => AlertDialog(
           title: const Text('Error'),
-          content: Text(error.toString().replaceFirst('ApiException: ', '')),
+          content: Text(friendlyErrorMessage(error)),
           actions: [TextButton(onPressed: () => Navigator.pop(dialogContext), child: const Text('OK'))],
         ),
       );
@@ -122,6 +124,7 @@ class _AdminSupportScreenState extends State<AdminSupportScreen> {
             const _StateCard(title: 'No support queries yet.', message: ''),
           if (_tickets.isNotEmpty)
             ..._tickets.map((ticket) => _TicketCard(
+                  key: ValueKey(ticket.id),
                   ticket: ticket,
                   dateLabel: _date(ticket.createdAtUtc),
                   controller: _controllerFor(ticket.id),
@@ -135,7 +138,7 @@ class _AdminSupportScreenState extends State<AdminSupportScreen> {
 }
 
 class _TicketCard extends StatelessWidget {
-  const _TicketCard({required this.ticket, required this.dateLabel, required this.controller, required this.sending, required this.onReply});
+  const _TicketCard({super.key, required this.ticket, required this.dateLabel, required this.controller, required this.sending, required this.onReply});
   final AdminSupportTicket ticket;
   final String dateLabel;
   final TextEditingController controller;

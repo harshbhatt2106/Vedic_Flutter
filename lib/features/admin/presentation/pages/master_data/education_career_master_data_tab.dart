@@ -3,6 +3,7 @@ import '../../../../../app/theme/app_theme.dart';
 import '../../../../../core/api/api_client.dart';
 import '../../../data/models/admin_master_item.dart';
 import '../../widgets/master_data_helpers.dart';
+import '../../../../../core/errors/friendly_error_message.dart';
 
 /// Mirrors AdminEducationCareerPage.xaml.cs / AdminEducationCareerService
 /// (AdminManagementServices.cs). Two independent sub-tabs:
@@ -117,6 +118,7 @@ class _EducationPanelState extends State<_EducationPanel> {
       raw is List ? raw.whereType<Map>().map((m) => AdminMasterItem.fromJson(Map<String, dynamic>.from(m))).toList() : <AdminMasterItem>[];
 
   Future<void> _loadQualifications() async {
+    if (!mounted) return;
     setState(() {
       _loading = true;
       _error = null;
@@ -131,13 +133,14 @@ class _EducationPanelState extends State<_EducationPanel> {
     } catch (error) {
       if (!mounted) return;
       setState(() {
-        _error = error.toString().replaceFirst('ApiException: ', '');
+        _error = friendlyErrorMessage(error);
         _loading = false;
       });
     }
   }
 
   Future<void> _loadCourses(AdminMasterItem qualification) async {
+    if (!mounted) return;
     setState(() => _loading = true);
     try {
       final response = await widget.apiClient.get('/reference-data/admin/courses?qualificationId=${qualification.id}', authenticated: true);
@@ -149,13 +152,14 @@ class _EducationPanelState extends State<_EducationPanel> {
     } catch (error) {
       if (!mounted) return;
       setState(() {
-        _error = error.toString().replaceFirst('ApiException: ', '');
+        _error = friendlyErrorMessage(error);
         _loading = false;
       });
     }
   }
 
   Future<void> _loadFields(AdminMasterItem course) async {
+    if (!mounted) return;
     setState(() => _loading = true);
     try {
       final response = await widget.apiClient.get('/reference-data/admin/education-fields?courseId=${course.id}', authenticated: true);
@@ -167,7 +171,7 @@ class _EducationPanelState extends State<_EducationPanel> {
     } catch (error) {
       if (!mounted) return;
       setState(() {
-        _error = error.toString().replaceFirst('ApiException: ', '');
+        _error = friendlyErrorMessage(error);
         _loading = false;
       });
     }
@@ -214,7 +218,7 @@ class _EducationPanelState extends State<_EducationPanel> {
       await widget.apiClient.post('/reference-data/admin/qualifications', body: {'name': name}, authenticated: true);
       await _loadQualifications();
     } catch (error) {
-      if (mounted) await showSimpleAlert(context, title: 'Education & Career', message: error.toString().replaceFirst('ApiException: ', ''));
+      if (mounted) await showSimpleAlert(context, title: 'Education & Career', message: friendlyErrorMessage(error));
     }
   }
 
@@ -229,7 +233,7 @@ class _EducationPanelState extends State<_EducationPanel> {
       await widget.apiClient.post('/reference-data/admin/courses', body: {'qualificationId': _selectedQualification!.id, 'name': name}, authenticated: true);
       await _loadCourses(_selectedQualification!);
     } catch (error) {
-      if (mounted) await showSimpleAlert(context, title: 'Education & Career', message: error.toString().replaceFirst('ApiException: ', ''));
+      if (mounted) await showSimpleAlert(context, title: 'Education & Career', message: friendlyErrorMessage(error));
     }
   }
 
@@ -244,7 +248,7 @@ class _EducationPanelState extends State<_EducationPanel> {
       await widget.apiClient.post('/reference-data/admin/education-fields', body: {'name': name, 'courseId': _selectedCourse!.id}, authenticated: true);
       await _loadFields(_selectedCourse!);
     } catch (error) {
-      if (mounted) await showSimpleAlert(context, title: 'Education & Career', message: error.toString().replaceFirst('ApiException: ', ''));
+      if (mounted) await showSimpleAlert(context, title: 'Education & Career', message: friendlyErrorMessage(error));
     }
   }
 
@@ -263,7 +267,7 @@ class _EducationPanelState extends State<_EducationPanel> {
     try {
       await widget.apiClient.put('/reference-data/admin/qualifications/$id', body: {'name': name, 'isActive': active}, authenticated: true);
     } catch (error) {
-      if (mounted) await showSimpleAlert(context, title: 'Education & Career', message: error.toString().replaceFirst('ApiException: ', ''));
+      if (mounted) await showSimpleAlert(context, title: 'Education & Career', message: friendlyErrorMessage(error));
     } finally {
       await _loadQualifications();
     }
@@ -284,7 +288,7 @@ class _EducationPanelState extends State<_EducationPanel> {
     try {
       await widget.apiClient.put('/reference-data/admin/courses/$id', body: {'name': name, 'isActive': active}, authenticated: true);
     } catch (error) {
-      if (mounted) await showSimpleAlert(context, title: 'Education & Career', message: error.toString().replaceFirst('ApiException: ', ''));
+      if (mounted) await showSimpleAlert(context, title: 'Education & Career', message: friendlyErrorMessage(error));
     } finally {
       if (_selectedQualification != null) await _loadCourses(_selectedQualification!);
     }
@@ -305,7 +309,7 @@ class _EducationPanelState extends State<_EducationPanel> {
     try {
       await widget.apiClient.put('/reference-data/admin/education-fields/$id', body: {'name': name, 'isActive': active}, authenticated: true);
     } catch (error) {
-      if (mounted) await showSimpleAlert(context, title: 'Education & Career', message: error.toString().replaceFirst('ApiException: ', ''));
+      if (mounted) await showSimpleAlert(context, title: 'Education & Career', message: friendlyErrorMessage(error));
     } finally {
       if (_selectedCourse != null) await _loadFields(_selectedCourse!);
     }
@@ -329,6 +333,7 @@ class _EducationPanelState extends State<_EducationPanel> {
         successMessage: '“${item.name}” was deleted successfully.',
         delete: () => widget.apiClient.delete('/reference-data/admin/courses/${item.id}', authenticated: true),
         reload: () {
+          if (!mounted) return Future.value();
           if (_selectedCourse?.id == item.id) {
             setState(() {
               _selectedCourse = null;
@@ -369,7 +374,7 @@ class _EducationPanelState extends State<_EducationPanel> {
     if (_level == 0) {
       source = _qualifications;
       hint = 'Search education levels…';
-      addLabel = '+ Level';
+      addLabel = 'Level';
       onAdd = _addQualification;
       onTap = _selectQualification;
       onEdit = _editQualification;
@@ -377,7 +382,7 @@ class _EducationPanelState extends State<_EducationPanel> {
     } else if (_level == 1) {
       source = _courses;
       hint = 'Search courses…';
-      addLabel = '+ Course';
+      addLabel = 'Course';
       onAdd = _addCourse;
       onTap = _selectCourse;
       onEdit = _editCourse;
@@ -385,7 +390,7 @@ class _EducationPanelState extends State<_EducationPanel> {
     } else {
       source = _fields;
       hint = 'Search specializations…';
-      addLabel = '+ Specialization';
+      addLabel = 'Specialization';
       onAdd = _addField;
       onTap = (_) {};
       onEdit = _editField;
@@ -410,10 +415,18 @@ class _EducationPanelState extends State<_EducationPanel> {
             const SizedBox(height: 10),
             if (_loading) const Padding(padding: EdgeInsets.all(24), child: Center(child: CircularProgressIndicator(color: AppPalette.maroon))),
             if (!_loading && _error != null)
-              Padding(padding: const EdgeInsets.all(16), child: Column(children: [Text(_error!, style: const TextStyle(color: AppPalette.error)), TextButton(onPressed: _loadQualifications, child: const Text('Retry'))])),
+              Padding(padding: const EdgeInsets.all(16), child: Column(children: [Text(_error!, style: const TextStyle(color: AppPalette.error)), TextButton(
+                onPressed: () => _level == 0
+                    ? _loadQualifications()
+                    : _level == 1
+                        ? (_selectedQualification == null ? Future.value() : _loadCourses(_selectedQualification!))
+                        : (_selectedCourse == null ? Future.value() : _loadFields(_selectedCourse!)),
+                child: const Text('Retry'),
+              )])),
             if (!_loading && _error == null && visible.isEmpty)
               const Padding(padding: EdgeInsets.all(20), child: Text('No matching records.', textAlign: TextAlign.center, style: TextStyle(color: AppPalette.secondary))),
             ...visible.map((item) => MasterDataRow(
+                  key: ValueKey('education-$_level-${item.id}'),
                   name: item.name,
                   isActive: item.isActive,
                   isSelected: _level == 0 ? _selectedQualification?.id == item.id : _level == 1 ? _selectedCourse?.id == item.id : false,
@@ -469,6 +482,7 @@ class _CareerPanelState extends State<_CareerPanel> {
       raw is List ? raw.whereType<Map>().map((m) => AdminMasterItem.fromJson(Map<String, dynamic>.from(m))).toList() : <AdminMasterItem>[];
 
   Future<void> _load() async {
+    if (!mounted) return;
     setState(() {
       _loading = true;
       _error = null;
@@ -487,7 +501,7 @@ class _CareerPanelState extends State<_CareerPanel> {
     } catch (error) {
       if (!mounted) return;
       setState(() {
-        _error = error.toString().replaceFirst('ApiException: ', '');
+        _error = friendlyErrorMessage(error);
         _loading = false;
       });
     }
@@ -512,7 +526,7 @@ class _CareerPanelState extends State<_CareerPanel> {
       await widget.apiClient.post('/reference-data/admin/occupations', body: {'name': name}, authenticated: true);
       await _reloadOccupations();
     } catch (error) {
-      if (mounted) await showSimpleAlert(context, title: 'Education & Career', message: error.toString().replaceFirst('ApiException: ', ''));
+      if (mounted) await showSimpleAlert(context, title: 'Education & Career', message: friendlyErrorMessage(error));
     }
   }
 
@@ -523,7 +537,7 @@ class _CareerPanelState extends State<_CareerPanel> {
       await widget.apiClient.post('/reference-data/admin/professions', body: {'occupationId': null, 'name': name}, authenticated: true);
       await _reloadProfessions();
     } catch (error) {
-      if (mounted) await showSimpleAlert(context, title: 'Education & Career', message: error.toString().replaceFirst('ApiException: ', ''));
+      if (mounted) await showSimpleAlert(context, title: 'Education & Career', message: friendlyErrorMessage(error));
     }
   }
 
@@ -542,7 +556,7 @@ class _CareerPanelState extends State<_CareerPanel> {
     try {
       await widget.apiClient.put('/reference-data/admin/occupations/$id', body: {'name': name, 'isActive': active}, authenticated: true);
     } catch (error) {
-      if (mounted) await showSimpleAlert(context, title: 'Education & Career', message: error.toString().replaceFirst('ApiException: ', ''));
+      if (mounted) await showSimpleAlert(context, title: 'Education & Career', message: friendlyErrorMessage(error));
     } finally {
       await _reloadOccupations();
     }
@@ -563,7 +577,7 @@ class _CareerPanelState extends State<_CareerPanel> {
     try {
       await widget.apiClient.put('/reference-data/admin/professions/$id', body: {'name': name, 'isActive': active}, authenticated: true);
     } catch (error) {
-      if (mounted) await showSimpleAlert(context, title: 'Education & Career', message: error.toString().replaceFirst('ApiException: ', ''));
+      if (mounted) await showSimpleAlert(context, title: 'Education & Career', message: friendlyErrorMessage(error));
     } finally {
       await _reloadProfessions();
     }
@@ -609,9 +623,10 @@ class _CareerPanelState extends State<_CareerPanel> {
         children: [
           const Text('Work types', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 14)),
           const SizedBox(height: 6),
-          MasterDataSearchHeader(controller: _occSearch, hint: 'Search work types…', onAdd: _addOccupation, addLabel: '+ Work type'),
+          MasterDataSearchHeader(controller: _occSearch, hint: 'Search work types…', onAdd: _addOccupation, addLabel: 'Work type'),
           const SizedBox(height: 6),
           ...visibleOcc.map((item) => MasterDataRow(
+                key: ValueKey('occupation-${item.id}'),
                 name: item.name,
                 isActive: item.isActive,
                 onTap: () => setState(() {}),
@@ -622,9 +637,10 @@ class _CareerPanelState extends State<_CareerPanel> {
           const Divider(height: 24, color: AppPalette.border),
           const Text('Occupations', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 14)),
           const SizedBox(height: 6),
-          MasterDataSearchHeader(controller: _profSearch, hint: 'Search occupations…', onAdd: _addProfession, addLabel: '+ Occupation'),
+          MasterDataSearchHeader(controller: _profSearch, hint: 'Search occupations…', onAdd: _addProfession, addLabel: 'Occupation'),
           const SizedBox(height: 6),
           ...visibleProf.map((item) => MasterDataRow(
+                key: ValueKey('profession-${item.id}'),
                 name: item.name,
                 isActive: item.isActive,
                 onTap: () => setState(() {}),

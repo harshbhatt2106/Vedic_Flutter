@@ -84,6 +84,7 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
     }
     setState(() { _loading = true; _error = null; _info = null; });
     final simMatch = await DeviceSimCheck.matches(_phone.text);
+    if (!mounted) return;
     if (simMatch == SimMatchResult.mismatch) {
       setState(() {
         _loading = false;

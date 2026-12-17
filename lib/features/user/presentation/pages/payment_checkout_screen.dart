@@ -3,6 +3,7 @@ import 'package:webview_flutter/webview_flutter.dart';
 import '../../../../app/theme/app_theme.dart';
 import '../../../../core/widgets/brand_app_bar.dart';
 import '../../../../core/api/api_client.dart';
+import '../../../../core/errors/friendly_error_message.dart';
 
 /// Razorpay checkout, embedded the same way MAUI's PaymentCheckoutPage does
 /// it: load checkout.js in a WebView and open it with the order details the
@@ -47,7 +48,7 @@ class _PaymentCheckoutScreenState extends State<PaymentCheckoutScreen> {
           }
           if (!_handled && url.startsWith(_cancelledHost)) {
             _handled = true;
-            Navigator.of(context).pop(false);
+            if (mounted) Navigator.of(context).pop(false);
             return NavigationDecision.prevent;
           }
           return NavigationDecision.navigate;
@@ -77,7 +78,7 @@ class _PaymentCheckoutScreenState extends State<PaymentCheckoutScreen> {
         planName: planName,
       ));
     } catch (e) {
-      if (mounted) setState(() { _loading = false; _error = e.toString().replaceFirst('ApiException: ', ''); });
+      if (mounted) setState(() { _loading = false; _error = friendlyErrorMessage(e); });
     }
   }
 
@@ -108,7 +109,7 @@ class _PaymentCheckoutScreenState extends State<PaymentCheckoutScreen> {
       if (mounted) Navigator.of(context).pop(true);
     } catch (e) {
       if (!mounted) return;
-      setState(() { _loading = false; _error = e.toString().replaceFirst('ApiException: ', ''); });
+      setState(() { _loading = false; _error = friendlyErrorMessage(e); });
     }
   }
 

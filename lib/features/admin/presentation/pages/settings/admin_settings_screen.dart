@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import '../../../../../app/theme/app_theme.dart';
 import '../../../../../core/api/api_client.dart';
 import '../../../data/models/admin_app_settings.dart';
+import '../../../../../core/errors/friendly_error_message.dart';
 
 /// Mirrors AdminSettingsPage.xaml.cs / AdminSettingsService +
 /// AdminMentorService.GetMentorsAsync (AdminManagementServices.cs):
@@ -46,6 +47,11 @@ class _AdminSettingsScreenState extends State<AdminSettingsScreen> {
 
   List<_MentorItem> _mentors = [];
   final Map<String, bool> _mentorSelected = {};
+  // Default-mentor ids saved on the backend that no longer match an active
+  // mentor (the mentor account was later deleted). Mirrors AdminSettingsPage.tsx:
+  // these stay selected until an admin explicitly removes them, instead of
+  // being silently dropped the next time any other mentor checkbox is toggled.
+  final Set<String> _staleDefaultMentorIds = {};
   bool _savingMentors = false;
   String? _mentorStatus;
   Color _mentorStatusColor = AppPalette.secondary;
@@ -104,13 +110,16 @@ class _AdminSettingsScreenState extends State<AdminSettingsScreen> {
         for (final m in mentors) {
           _mentorSelected[m.userId] = settings.defaultMentorUserIds.contains(m.userId);
         }
+        _staleDefaultMentorIds
+          ..clear()
+          ..addAll(settings.defaultMentorUserIds.where((id) => !mentors.any((m) => m.userId == id)));
         _loaded = true;
         _loading = false;
       });
     } catch (error) {
       if (!mounted) return;
       setState(() {
-        _error = error.toString().replaceFirst('ApiException: ', '');
+        _error = friendlyErrorMessage(error);
         _loading = false;
       });
     }
@@ -127,7 +136,10 @@ class _AdminSettingsScreenState extends State<AdminSettingsScreen> {
       _mentorStatusColor = AppPalette.secondary;
     });
 
-    final selected = _mentorSelected.entries.where((e) => e.value).map((e) => e.key).toList();
+    final selected = [
+      ..._mentorSelected.entries.where((e) => e.value).map((e) => e.key),
+      ..._staleDefaultMentorIds,
+    ];
     try {
       await widget.apiClient.put('/admin/settings/default-mentors', body: {'mentorUserIds': selected}, authenticated: true);
       if (!mounted) return;
@@ -142,7 +154,7 @@ class _AdminSettingsScreenState extends State<AdminSettingsScreen> {
         _mentorSelected.clear();
         _mentorSelected.addAll(previous);
         _mentorStatus = null;
-        _error = error.toString().replaceFirst('ApiException: ', '');
+        _error = friendlyErrorMessage(error);
         _savingMentors = false;
       });
     }
@@ -159,7 +171,7 @@ class _AdminSettingsScreenState extends State<AdminSettingsScreen> {
       if (!mounted) return;
       setState(() {
         _ageGapEnabled = !value;
-        _error = error.toString().replaceFirst('ApiException: ', '');
+        _error = friendlyErrorMessage(error);
       });
     }
   }
@@ -193,7 +205,7 @@ class _AdminSettingsScreenState extends State<AdminSettingsScreen> {
       );
     } catch (error) {
       if (!mounted) return;
-      setState(() => _error = error.toString().replaceFirst('ApiException: ', ''));
+      setState(() => _error = friendlyErrorMessage(error));
     } finally {
       if (mounted) {
         setState(() {

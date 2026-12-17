@@ -51,7 +51,7 @@ class ApiClient {
           retryAfterRefresh &&
           !path.startsWith('/auth/')) {
         if (await _refreshSession()) {
-          return postMultipart(path,
+          return await postMultipart(path,
               fields: fields, authenticated: true, retryAfterRefresh: false);
         }
         await _sessionStore.clear();
@@ -137,7 +137,7 @@ class ApiClient {
           retryAfterRefresh &&
           !path.startsWith('/auth/')) {
         if (await _refreshSession()) {
-          return postMultipartWithOptionalFile(path,
+          return await postMultipartWithOptionalFile(path,
               fields: fields,
               bytes: bytes,
               filename: filename,
@@ -221,7 +221,7 @@ class ApiClient {
           retryAfterRefresh &&
           !path.startsWith('/auth/')) {
         if (await _refreshSession())
-          return postMultipartFile(path,
+          return await postMultipartFile(path,
               bytes: bytes,
               filename: filename,
               fieldName: fieldName,
@@ -302,7 +302,7 @@ class ApiClient {
           retryAfterRefresh &&
           !path.startsWith('/auth/')) {
         if (await _refreshSession()) {
-          return putMultipartFile(path,
+          return await putMultipartFile(path,
               bytes: bytes,
               filename: filename,
               fieldName: fieldName,
@@ -366,7 +366,7 @@ class ApiClient {
           retryAfterRefresh &&
           !path.startsWith('/auth/')) {
         if (await _refreshSession()) {
-          return getBytes(path, authenticated: true, retryAfterRefresh: false);
+          return await getBytes(path, authenticated: true, retryAfterRefresh: false);
         }
         await _sessionStore.clear();
         throw const ApiException(
@@ -431,7 +431,7 @@ class ApiClient {
           retryAfterRefresh &&
           !path.startsWith('/auth/')) {
         if (await _refreshSession())
-          return _request(method, path,
+          return await _request(method, path,
               body: body, authenticated: true, retryAfterRefresh: false);
         await _sessionStore.clear();
         throw const ApiException(

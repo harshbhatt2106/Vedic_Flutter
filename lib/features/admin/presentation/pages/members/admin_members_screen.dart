@@ -9,6 +9,7 @@ import '../../../data/models/admin_member.dart';
 import '../../../data/models/admin_profile_review_models.dart';
 import '../../widgets/admin_motion.dart';
 import '../pending_requests/profile_review_detail_screen.dart';
+import '../../../../../core/errors/friendly_error_message.dart';
 
 class AdminMembersScreen extends StatefulWidget {
   const AdminMembersScreen({super.key, required this.apiClient});
@@ -28,6 +29,7 @@ class _AdminMembersScreenState extends State<AdminMembersScreen> {
   String _gender = 'All';
   String _completion = 'All';
   int _page = 1;
+  final Set<String> _busyMemberActionIds = {};
   int _totalCount = 0;
   int _userCount = 0;
   int _mentorCount = 0;
@@ -171,7 +173,7 @@ class _AdminMembersScreenState extends State<AdminMembersScreen> {
     } catch (error) {
       if (!mounted) return;
       setState(() {
-        _error = error.toString().replaceFirst('ApiException: ', '');
+        _error = friendlyErrorMessage(error);
         _loading = false;
       });
     }
@@ -273,6 +275,7 @@ class _AdminMembersScreenState extends State<AdminMembersScreen> {
   }
 
   Future<void> _changeActiveState(AdminMember member) async {
+    if (_busyMemberActionIds.contains(member.userId)) return;
     final action = member.isActive ? 'deactivate' : 'activate';
     final confirmed = await showDialog<bool>(
       context: context,
@@ -287,7 +290,8 @@ class _AdminMembersScreenState extends State<AdminMembersScreen> {
         ],
       ),
     );
-    if (confirmed != true) return;
+    if (confirmed != true || !mounted) return;
+    _busyMemberActionIds.add(member.userId);
     try {
       await widget.apiClient.put('/admin/users/${member.userId}/$action', body: const {}, authenticated: true);
       if (!mounted) return;
@@ -324,7 +328,9 @@ class _AdminMembersScreenState extends State<AdminMembersScreen> {
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(action == 'activate' ? 'Member activated.' : 'Member deactivated.')));
     } catch (error) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(error.toString().replaceFirst('ApiException: ', ''))));
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(friendlyErrorMessage(error))));
+    } finally {
+      _busyMemberActionIds.remove(member.userId);
     }
   }
 
@@ -342,6 +348,7 @@ class _AdminMembersScreenState extends State<AdminMembersScreen> {
   }
 
   Future<void> _toggleVisibility(AdminMember member) async {
+    if (_busyMemberActionIds.contains(member.userId)) return;
     final isVisible = (member.visibilityStatus ?? '').toLowerCase() == 'visible';
     final nextStatus = isVisible ? 'Hidden' : 'Visible';
     final action = isVisible ? 'Visibility Off' : 'Visibility On';
@@ -356,7 +363,8 @@ class _AdminMembersScreenState extends State<AdminMembersScreen> {
         ],
       ),
     );
-    if (confirmed != true) return;
+    if (confirmed != true || !mounted) return;
+    _busyMemberActionIds.add(member.userId);
     try {
       await widget.apiClient.put(
         '/admin/profiles/${member.userId}/visibility',
@@ -372,18 +380,21 @@ class _AdminMembersScreenState extends State<AdminMembersScreen> {
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Profile is now $nextStatus.')));
     } catch (error) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(error.toString().replaceFirst('ApiException: ', ''))));
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(friendlyErrorMessage(error))));
+    } finally {
+      _busyMemberActionIds.remove(member.userId);
     }
   }
 
   // Mirrors AdminUsersPage.xaml.cs's DeleteMemberAsync — destructive,
   // DELETE /admin/users/{userId}.
   Future<void> _deleteMember(AdminMember member) async {
+    if (_busyMemberActionIds.contains(member.userId)) return;
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
         title: const Text('Delete User'),
-        content: Text('Permanently delete ${member.displayName}? This cannot be undone.'),
+        content: Text('Delete ${member.displayName}? The account will be deactivated and retained as a soft-deleted record.'),
         actions: [
           TextButton(onPressed: () => Navigator.pop(dialogContext, false), child: const Text('Cancel')),
           FilledButton(
@@ -394,19 +405,23 @@ class _AdminMembersScreenState extends State<AdminMembersScreen> {
         ],
       ),
     );
-    if (confirmed != true) return;
+    if (confirmed != true || !mounted) return;
+    _busyMemberActionIds.add(member.userId);
     try {
       await widget.apiClient.delete('/admin/users/${member.userId}', authenticated: true);
       if (!mounted) return;
-      setState(() {
-        _members = _members.where((item) => item.userId != member.userId).toList();
-        _totalCount = _totalCount > 0 ? _totalCount - 1 : 0;
-      });
+      if (_members.length <= 1 && _page > 1) {
+        setState(() => _page--);
+      }
+      await _load();
+      if (!mounted) return;
       _loadRoleCounts();
       ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('User deleted.')));
     } catch (error) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(error.toString().replaceFirst('ApiException: ', ''))));
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(friendlyErrorMessage(error))));
+    } finally {
+      _busyMemberActionIds.remove(member.userId);
     }
   }
 
@@ -463,7 +478,7 @@ class _AdminMembersScreenState extends State<AdminMembersScreen> {
       await _loadMentors();
     } catch (error) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(error.toString().replaceFirst('ApiException: ', ''))));
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(friendlyErrorMessage(error))));
       return;
     }
     if (!mounted) return;
@@ -521,7 +536,7 @@ class _AdminMembersScreenState extends State<AdminMembersScreen> {
                         Navigator.of(sheetContext).pop();
                         messenger.showSnackBar(const SnackBar(content: Text('Mentor assignment removed.')));
                       } catch (error) {
-                        if (sheetContext.mounted) messenger.showSnackBar(SnackBar(content: Text(error.toString().replaceFirst('ApiException: ', ''))));
+                        if (sheetContext.mounted) messenger.showSnackBar(SnackBar(content: Text(friendlyErrorMessage(error))));
                       } finally {
                         if (sheetContext.mounted) setSheetState(() => busy = false);
                       }
@@ -551,7 +566,7 @@ class _AdminMembersScreenState extends State<AdminMembersScreen> {
                       Navigator.of(sheetContext).pop();
                       messenger.showSnackBar(const SnackBar(content: Text('Mentor assigned.')));
                     } catch (error) {
-                      if (sheetContext.mounted) messenger.showSnackBar(SnackBar(content: Text(error.toString().replaceFirst('ApiException: ', ''))));
+                      if (sheetContext.mounted) messenger.showSnackBar(SnackBar(content: Text(friendlyErrorMessage(error))));
                     } finally {
                       if (sheetContext.mounted) setSheetState(() => busy = false);
                     }
@@ -718,6 +733,7 @@ class _AdminMembersScreenState extends State<AdminMembersScreen> {
                 itemBuilder: (context, index) {
                   final member = _members[index];
                   return AdminFadeIn(
+                    key: ValueKey(member.userId),
                     delay: Duration(milliseconds: index * 35),
                     child: _MemberCard(
                       member: member,

@@ -105,12 +105,12 @@ class _AuthRoleLandingScreenState extends State<AuthRoleLandingScreen> {
                 Text('You are securely signed in as ${session.role}.',
                     textAlign: TextAlign.center),
                 const SizedBox(height: 28),
-                const Text('Mentor Dashboard',
+                const Text('Unsupported account role',
                     style:
                         TextStyle(fontSize: 22, fontWeight: FontWeight.w600)),
                 const SizedBox(height: 10),
                 const Text(
-                    'The Mentor mobile area is not part of this Admin implementation stage.',
+                    'This account role is not supported in this app yet. Please contact support for assistance.',
                     textAlign: TextAlign.center),
                 const SizedBox(height: 28),
                 OutlinedButton(

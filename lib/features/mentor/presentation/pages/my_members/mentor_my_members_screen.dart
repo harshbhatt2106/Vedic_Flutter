@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../../../../app/theme/app_theme.dart';
 import '../../../../../core/api/api_client.dart';
 import '../../../../../core/notifications/push_notification_router.dart';
+import '../../../../../core/errors/friendly_error_message.dart';
 
 /// Mirrors MentorMyMembersPage.tsx: the mentor's assigned members, with a
 /// read-only full profile view, a share-to-colleague action, and (for
@@ -85,7 +86,7 @@ class MentorMyMembersScreenState extends State<MentorMyMembersScreen> with Widge
         }).catchError((_) {});
       }
     } catch (e) {
-      if (!silent) _error = e.toString().replaceFirst('ApiException: ', '');
+      if (!silent) _error = friendlyErrorMessage(e);
     } finally {
       if (silent) { _refreshing = false; } else if (mounted) { setState(() => _loading = false); }
       if (silent && mounted) setState(() {});
@@ -117,6 +118,8 @@ class MentorMyMembersScreenState extends State<MentorMyMembersScreen> with Widge
     List<Map<String, dynamic>> colleagues = [];
     bool loading = true;
     bool fetchStarted = false;
+    bool sharing = false;
+    bool dialogClosed = false;
     String? error;
     String? selected;
 
@@ -129,9 +132,11 @@ class MentorMyMembersScreenState extends State<MentorMyMembersScreen> with Widge
             final raw = r['data'];
             colleagues = raw is List ? raw.whereType<Map>().map((e) => Map<String, dynamic>.from(e)).toList() : [];
             loading = false;
+            if (dialogClosed) return;
             setDialogState(() {});
           }).catchError((_) {
             loading = false;
+            if (dialogClosed) return;
             setDialogState(() {});
           });
         }
@@ -160,7 +165,9 @@ class MentorMyMembersScreenState extends State<MentorMyMembersScreen> with Widge
           actions: [
             TextButton(onPressed: () => Navigator.pop(dialogContext), child: const Text('Cancel')),
             FilledButton(
-              onPressed: selected == null ? null : () async {
+              onPressed: selected == null || sharing ? null : () async {
+                sharing = true;
+                setDialogState(() {});
                 try {
                   await widget.apiClient.post(
                     '/mentor/profiles/${member['userId']}/share',
@@ -174,16 +181,25 @@ class MentorMyMembersScreenState extends State<MentorMyMembersScreen> with Widge
                     );
                   }
                 } catch (e) {
-                  error = e.toString().replaceFirst('ApiException: ', '');
+                  sharing = false;
+                  if (dialogClosed) return;
+                  error = friendlyErrorMessage(e);
                   setDialogState(() {});
                 }
               },
-              child: const Text('Share'),
+              child: sharing
+                  ? const SizedBox(
+                      height: 18,
+                      width: 18,
+                      child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
+                    )
+                  : const Text('Share'),
             ),
           ],
         );
       }),
     );
+    dialogClosed = true;
   }
 
   @override
@@ -228,6 +244,7 @@ class MentorMyMembersScreenState extends State<MentorMyMembersScreen> with Widge
             final status = m['approvalStatus']?.toString() ?? 'Pending';
             final avatar = _avatars[m['userId'].toString()];
             return Card(
+              key: ValueKey(m['userId']),
               margin: const EdgeInsets.only(bottom: 10),
               color: AppPalette.surface,
               elevation: 0,

@@ -1,10 +1,10 @@
 import 'package:flutter/material.dart';
 import '../../../../app/theme/app_theme.dart';
-import '../../../../app/theme/app_icons.dart';
 import '../../../../core/api/api_client.dart';
 import '../../../../core/widgets/premium_select_field.dart';
 import '../../../admin/presentation/widgets/admin_motion.dart';
 import '../widgets/user_design_system.dart';
+import '../../../../core/errors/friendly_error_message.dart';
 
 class UserReferencesScreen extends StatefulWidget {
   const UserReferencesScreen({super.key,required this.apiClient});
@@ -17,7 +17,7 @@ class _UserReferencesScreenState extends State<UserReferencesScreen>{
   String? editingId;
   @override void initState(){super.initState();load();}
   @override void dispose(){for(final c in [name,phone,city,relation]){c.dispose();}super.dispose();}
-  Future<void> load()async{setState(() { loading=true; error=null; });try{final results=await Future.wait([widget.apiClient.get('/user-references',authenticated:true),widget.apiClient.get('/locations/countries',authenticated:true)]);final d=results[0]['data'],countryData=results[1]['data'];refs=d is List?d.whereType<Map>().map((x)=>Map<String,dynamic>.from(x)).toList():[];countries=countryData is List?countryData.whereType<Map>().map((x)=>Map<String,dynamic>.from(x)).toList():[];}catch(e){error=e.toString();}finally{if(mounted)setState(()=>loading=false);}}
+  Future<void> load()async{setState(() { loading=true; error=null; });try{final results=await Future.wait([widget.apiClient.get('/user-references',authenticated:true),widget.apiClient.get('/locations/countries',authenticated:true)]);final d=results[0]['data'],countryData=results[1]['data'];refs=d is List?d.whereType<Map>().map((x)=>Map<String,dynamic>.from(x)).toList():[];countries=countryData is List?countryData.whereType<Map>().map((x)=>Map<String,dynamic>.from(x)).toList():[];}catch(e){error=friendlyErrorMessage(e);}finally{if(mounted)setState(()=>loading=false);}}
   Future<void> selectCountry(int? value)async{
     final token=++_stateRequestToken;
     ++_cityRequestToken;
@@ -35,7 +35,7 @@ class _UserReferencesScreenState extends State<UserReferencesScreen>{
         _statesLoading=false;
       });
     }catch(e){
-      if(mounted&&token==_stateRequestToken)setState((){_statesLoading=false;error=e.toString();});
+      if(mounted&&token==_stateRequestToken)setState((){_statesLoading=false;error=friendlyErrorMessage(e);});
     }
   }
   Future<void> selectState(int? value)async{
@@ -54,7 +54,7 @@ class _UserReferencesScreenState extends State<UserReferencesScreen>{
         _citiesLoading=false;
       });
     }catch(e){
-      if(mounted&&token==_cityRequestToken)setState((){_citiesLoading=false;error=e.toString();});
+      if(mounted&&token==_cityRequestToken)setState((){_citiesLoading=false;error=friendlyErrorMessage(e);});
     }
   }
   Widget locationSelectors()=>Column(children:[
@@ -92,7 +92,7 @@ class _UserReferencesScreenState extends State<UserReferencesScreen>{
     if(!RegExp(r'^\d{10}$').hasMatch(phone.text.trim())){setState(()=>error='Phone number must be exactly 10 digits.');return;}
     if(selectedCountryId==null||selectedStateId==null||cityId==null){setState(()=>error='Please select country, state and city.');return;}
     if(editingId==null&&refs.length>=3){setState(()=>error='You can add a maximum of 3 relative contacts.');return;}
-    setState(()=>busy=true);try{final body={'name':name.text.trim(),'phoneNumber':phone.text.trim(),'cityId':cityId,'relationshipWithUser':relation.text.trim()};if(editingId==null){await widget.apiClient.post('/user-references',body:body,authenticated:true);}else{await widget.apiClient.put('/user-references/$editingId',body:body,authenticated:true);}name.clear();phone.clear();city.clear();relation.clear();editingId=null;selectedCountryId=null;selectedStateId=null;selectedCityId=null;states=[];cities=[];await load();}catch(e){setState(()=>error=e.toString());}finally{if(mounted)setState((){busy=false;_statesLoading=false;_citiesLoading=false;});}}
+    setState(()=>busy=true);try{final body={'name':name.text.trim(),'phoneNumber':phone.text.trim(),'cityId':cityId,'relationshipWithUser':relation.text.trim()};if(editingId==null){await widget.apiClient.post('/user-references',body:body,authenticated:true);}else{await widget.apiClient.put('/user-references/$editingId',body:body,authenticated:true);}name.clear();phone.clear();city.clear();relation.clear();editingId=null;selectedCountryId=null;selectedStateId=null;selectedCityId=null;states=[];cities=[];await load();}catch(e){if(mounted)setState(()=>error=friendlyErrorMessage(e));}finally{if(mounted)setState((){busy=false;_statesLoading=false;_citiesLoading=false;});}}
   Future<void> edit(Map<String,dynamic> item)async{
     final cityId=(item['cityId'] as num?)?.toInt();
     ++_stateRequestToken;++_cityRequestToken;
@@ -116,11 +116,11 @@ class _UserReferencesScreenState extends State<UserReferencesScreen>{
         }
       }
       if(mounted)setState((){error='Could not resolve this contact city. Select country, state and city again.';_statesLoading=false;_citiesLoading=false;});
-    }catch(e){if(mounted)setState(()=>error=e.toString());}
+    }catch(e){if(mounted)setState(()=>error=friendlyErrorMessage(e));}
     finally{if(mounted)setState((){busy=false;_statesLoading=false;_citiesLoading=false;});}
   }
   void clearForm(){++_stateRequestToken;++_cityRequestToken;setState(() { editingId=null;selectedCountryId=null;selectedStateId=null;selectedCityId=null;states=[];cities=[];_statesLoading=false;_citiesLoading=false; });name.clear();phone.clear();city.clear();relation.clear();}
-  Future<void> remove(String id)async{final yes=await showDialog<bool>(context:context,builder:(ctx)=>AlertDialog(title:const Text('Delete reference?'),content:const Text('This reference contact will be removed.'),actions:[TextButton(onPressed:()=>Navigator.pop(ctx,false),child:const Text('Cancel')),FilledButton(onPressed:()=>Navigator.pop(ctx,true),child:const Text('Delete'))]));if(yes!=true)return;try{await widget.apiClient.delete('/user-references/$id',authenticated:true);await load();}catch(e){setState(()=>error=e.toString());}}
+  Future<void> remove(String id)async{final yes=await showDialog<bool>(context:context,builder:(ctx)=>AlertDialog(title:const Text('Delete reference?'),content:const Text('This reference contact will be removed.'),actions:[TextButton(onPressed:()=>Navigator.pop(ctx,false),child:const Text('Cancel')),FilledButton(onPressed:()=>Navigator.pop(ctx,true),child:const Text('Delete'))]));if(yes!=true||!mounted)return;try{await widget.apiClient.delete('/user-references/$id',authenticated:true);await load();}catch(e){if(mounted)setState(()=>error=friendlyErrorMessage(e));}}
   Widget field(String label,TextEditingController c,{TextInputType? keyboard})=>Padding(padding:const EdgeInsets.only(bottom:8),child:TextField(controller:c,keyboardType:keyboard,decoration:InputDecoration(labelText:label,filled:true)));
   Widget phoneField()=>Padding(padding:const EdgeInsets.only(bottom:8),child:TextField(controller:phone,keyboardType:TextInputType.phone,maxLength:10,decoration:const InputDecoration(labelText:'Phone number',filled:true,counterText:''),onChanged:(value){
     final digits=value.replaceAll(RegExp(r'\D'),'');
@@ -147,7 +147,7 @@ class _UserReferencesScreenState extends State<UserReferencesScreen>{
       if(editingId!=null)TextButton(onPressed:busy?null:clearForm,child:const Text('Cancel editing')),
     ])),
     if(refs.isEmpty)_panel(Column(children:[const Icon(Icons.contacts_outlined,size:34,color:AppPalette.gold),const SizedBox(height:8),const Text('No reference contacts added yet.')]),delay:40),
-    ...refs.asMap().entries.map((entry){final r=entry.value;final id=r['referenceId']?.toString()??'';return AdminFadeIn(delay:Duration(milliseconds:30*entry.key+40),child:_panel(Row(children:[
+    ...refs.asMap().entries.map((entry){final r=entry.value;final id=r['referenceId']?.toString()??'';return AdminFadeIn(key:ValueKey(id),delay:Duration(milliseconds:30*entry.key+40),child:_panel(Row(children:[
       Container(width:38,height:44,alignment:Alignment.center,decoration:BoxDecoration(color:AppPalette.background,border:Border.all(color:AppPalette.border),borderRadius:BorderRadius.circular(6)),child:Text((r['name']?.toString().isNotEmpty==true?r['name'].toString()[0]:'R').toUpperCase(),style:const TextStyle(color:AppPalette.maroon,fontWeight:FontWeight.w700))),
       const SizedBox(width:12),
       Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
@@ -166,7 +166,7 @@ class UserMentorScreen extends StatefulWidget{
 class _UserMentorScreenState extends State<UserMentorScreen>{
   bool loading=true;String? error;Map<String,dynamic>? current;
   @override void initState(){super.initState();load();}
-  Future<void> load()async{if(mounted)setState(() { loading=true; error=null; });try{final r=await widget.apiClient.get('/user/mentor',authenticated:true);final data=r['data'];current=data is Map?Map<String,dynamic>.from(data):null;}catch(e){error=e.toString();}finally{if(mounted)setState(()=>loading=false);}}
+  Future<void> load()async{if(mounted)setState(() { loading=true; error=null; });try{final r=await widget.apiClient.get('/user/mentor',authenticated:true);final data=r['data'];current=data is Map?Map<String,dynamic>.from(data):null;}catch(e){error=friendlyErrorMessage(e);}finally{if(mounted)setState(()=>loading=false);}}
   Widget _mentorTile(Map<String,dynamic>? m,{bool highlight=false,Widget? trailing,String subtitle=''})=>UserSurfaceCard(
     borderColor:highlight?AppPalette.gold:AppPalette.border,
     padding:const EdgeInsets.all(15),

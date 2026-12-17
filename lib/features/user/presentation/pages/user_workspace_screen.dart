@@ -20,6 +20,7 @@ import 'payment_checkout_screen.dart';
 import '../../domain/marital_status.dart';
 import '../../data/chat_realtime_service.dart';
 import '../widgets/user_design_system.dart';
+import '../../../../core/errors/friendly_error_message.dart';
 
 class UserWorkspaceScreen extends StatefulWidget {
   const UserWorkspaceScreen(
@@ -205,7 +206,16 @@ class _WorkspaceTabState extends State<_WorkspaceTab>
     with WidgetsBindingObserver {
   bool loading = true, working = false;
   String? error, notice;
+  // Guards against two overlapping load() calls (e.g. a second pull-to-refresh
+  // fired before the first finished) both mutating _adCardKeys/discoverAds at
+  // once - without this, both builds can assign the same ad's GlobalKey to two
+  // different widgets in the same frame, which Flutter treats as a fatal
+  // "GlobalKey reparenting" error, not just stale data.
+  int _loadGeneration = 0;
   List<Map<String, dynamic>> items = [];
+  int? conversationsTotal;
+  bool loadingMoreConversations = false;
+  static const conversationsPageSize = 50;
   List<Map<String, dynamic>> connections = [];
   Map<String, dynamic> data = {};
   final a = TextEditingController(),
@@ -468,6 +478,8 @@ class _WorkspaceTabState extends State<_WorkspaceTab>
   }
 
   Future<void> load() async {
+    if (!mounted) return;
+    final generation = ++_loadGeneration;
     setState(() {
       loading = true;
       error = null;
@@ -586,6 +598,11 @@ class _WorkspaceTabState extends State<_WorkspaceTab>
                   authenticated: true);
             } catch (_) {}
           }));
+          // A newer load() call has started since this one began (e.g. a
+          // second pull-to-refresh) - let that one own _adCardKeys/items from
+          // here on, instead of both calls racing to mutate and rebuild with
+          // the same ad GlobalKeys in the same frame.
+          if (generation != _loadGeneration) return;
           _adCardKeys.clear();
           _countedAdImpressions.clear();
           var eligibleAdCount = 0;
@@ -730,6 +747,7 @@ class _WorkspaceTabState extends State<_WorkspaceTab>
                 .map((x) => Map<String, dynamic>.from(x))
                 .toList()
             : [];
+        conversationsTotal = (r['totalCount'] as num?)?.toInt() ?? items.length;
         for (final c in items) {
           final otherUserId = (c['otherUserId'] ?? '').toString();
           if (otherUserId.isEmpty ||
@@ -768,9 +786,12 @@ class _WorkspaceTabState extends State<_WorkspaceTab>
         data = sub is Map ? Map<String, dynamic>.from(sub) : {};
       }
     } catch (ex) {
-      error = ex.toString().replaceFirst('ApiException: ', '');
+      if (generation == _loadGeneration) error = friendlyErrorMessage(ex);
     } finally {
-      if (mounted) setState(() => loading = false);
+      // A stale call (superseded mid-flight, see the discover-branch check
+      // above) must not flip loading back off while the newer call it lost
+      // to is still running.
+      if (mounted && generation == _loadGeneration) setState(() => loading = false);
     }
   }
 
@@ -781,7 +802,41 @@ class _WorkspaceTabState extends State<_WorkspaceTab>
     await load();
   }
 
+  Future<void> loadMoreConversations() async {
+    if (!mounted) return;
+    setState(() => loadingMoreConversations = true);
+    try {
+      final nextPage = (items.length / conversationsPageSize).floor() + 1;
+      final r = await widget.api.get(
+          '/conversations?page=$nextPage&pageSize=$conversationsPageSize',
+          authenticated: true);
+      final raw = r['data'];
+      final more = raw is List
+          ? raw.whereType<Map>().map((x) => Map<String, dynamic>.from(x)).toList()
+          : <Map<String, dynamic>>[];
+      if (!mounted) return;
+      setState(() {
+        items = [...items, ...more];
+        conversationsTotal = (r['totalCount'] as num?)?.toInt() ?? conversationsTotal;
+      });
+      for (final c in more) {
+        final otherUserId = (c['otherUserId'] ?? '').toString();
+        if (otherUserId.isEmpty || conversationAvatars.containsKey(otherUserId)) continue;
+        unawaited(widget.api
+            .getBytes('/user-profile/$otherUserId/primary-photo', authenticated: true)
+            .then((bytes) {
+          if (mounted) setState(() => conversationAvatars[otherUserId] = bytes);
+        }).catchError((_) {}));
+      }
+    } catch (_) {
+      /* keep the already-shown list; a transient failure here isn't worth an error screen */
+    } finally {
+      if (mounted) setState(() => loadingMoreConversations = false);
+    }
+  }
+
   Future<void> run(Future<void> Function() action) async {
+    if (!mounted) return;
     setState(() {
       working = true;
       error = null;
@@ -792,7 +847,7 @@ class _WorkspaceTabState extends State<_WorkspaceTab>
     } catch (ex) {
       if (mounted)
         setState(
-            () => error = ex.toString().replaceFirst('ApiException: ', ''));
+            () => error = friendlyErrorMessage(ex));
     } finally {
       if (mounted) setState(() => working = false);
     }
@@ -807,7 +862,8 @@ class _WorkspaceTabState extends State<_WorkspaceTab>
               maxLines: lines,
               keyboardType: keyboard,
               decoration: InputDecoration(labelText: label, filled: true)));
-  Widget panel(Widget child, {int delay = 0}) => AdminFadeIn(
+  Widget panel(Widget child, {int delay = 0, Key? key}) => AdminFadeIn(
+        key: key,
         delay: Duration(milliseconds: delay),
         child: UserSurfaceCard(
             margin: const EdgeInsets.only(bottom: 10),
@@ -1182,7 +1238,7 @@ class _WorkspaceTabState extends State<_WorkspaceTab>
       if (_discoveryOptionTokens[key] == token) {
         discoveryOptions[key] = [];
         _discoveryOptionErrors[key] =
-            error.toString().replaceFirst('ApiException: ', '');
+            friendlyErrorMessage(error);
       }
     } finally {
       if (_discoveryOptionTokens[key] == token && mounted) {
@@ -1808,6 +1864,7 @@ class _WorkspaceTabState extends State<_WorkspaceTab>
           }
 
           final profileCard = AdminFadeIn(
+            key: ValueKey(id),
             delay: Duration(milliseconds: 25 * entry.key),
             child: Container(
               margin: const EdgeInsets.only(bottom: 12),
@@ -2368,7 +2425,7 @@ class _WorkspaceTabState extends State<_WorkspaceTab>
                       ])))));
     } catch (e) {
       if (mounted)
-        setState(() => error = e.toString().replaceFirst('ApiException: ', ''));
+        setState(() => error = friendlyErrorMessage(e));
     } finally {
       if (mounted) setState(() => working = false);
     }
@@ -2391,7 +2448,7 @@ class _WorkspaceTabState extends State<_WorkspaceTab>
       }
     } catch (e) {
       if (mounted)
-        showTopToast(context, e.toString().replaceFirst('ApiException: ', ''),
+        showTopToast(context, friendlyErrorMessage(e),
             success: false);
     } finally {
       if (mounted) setState(() => _pendingInterest.remove(userId));
@@ -2406,7 +2463,7 @@ class _WorkspaceTabState extends State<_WorkspaceTab>
       widget.onOpenMessages?.call();
     } catch (e) {
       if (mounted)
-        showTopToast(context, e.toString().replaceFirst('ApiException: ', ''),
+        showTopToast(context, friendlyErrorMessage(e),
             success: false);
     } finally {
       if (mounted) setState(() => _pendingInterest.remove(userId));
@@ -2419,7 +2476,15 @@ class _WorkspaceTabState extends State<_WorkspaceTab>
     final isPending = _pendingInterest.contains(id);
     final sending = isPending && status != 'Pending';
     final withdrawing = isPending && status == 'Pending';
-    final disabled = working || id.isEmpty || isPending || status == 'Accepted';
+    // Mirrors Web: once a Rejected row exists, re-sending from here would be
+    // silently ignored by the backend (any non-Withdrawn row blocks a new
+    // Send) — Rejected can only be revived via the Interests screen's
+    // Resubmit action, so the button is disabled here too.
+    final disabled = working ||
+        id.isEmpty ||
+        isPending ||
+        status == 'Accepted' ||
+        status == 'Rejected';
     final onTap = disabled
         ? null
         : (status == 'Pending'
@@ -2433,7 +2498,9 @@ class _WorkspaceTabState extends State<_WorkspaceTab>
                 ? 'Connected'
                 : status == 'Pending'
                     ? 'Withdraw interest'
-                    : 'Send interest';
+                    : status == 'Rejected'
+                        ? 'Rejected'
+                        : 'Send interest';
     final icon =
         status == 'Pending' ? Icons.undo_rounded : Icons.favorite_rounded;
     return FilledButton.icon(
@@ -2472,7 +2539,7 @@ class _WorkspaceTabState extends State<_WorkspaceTab>
                       onPressed: () => Navigator.pop(ctx, true),
                       child: const Text('Send interest'))
                 ]));
-    if (confirmed != true) return;
+    if (confirmed != true || !mounted) return;
     // Scoped to just this card's pending set, not the screen-wide `working`
     // flag, so sending one interest doesn't disable every other card's buttons.
     setState(() => _pendingInterest.add(userId));
@@ -2495,7 +2562,7 @@ class _WorkspaceTabState extends State<_WorkspaceTab>
       if (mounted) showTopToast(context, 'Interest sent successfully.');
     } catch (e) {
       if (mounted)
-        showTopToast(context, e.toString().replaceFirst('ApiException: ', ''),
+        showTopToast(context, friendlyErrorMessage(e),
             success: false);
     } finally {
       if (mounted) setState(() => _pendingInterest.remove(userId));
@@ -2519,7 +2586,7 @@ class _WorkspaceTabState extends State<_WorkspaceTab>
                       onPressed: () => Navigator.pop(ctx, true),
                       child: const Text('Withdraw'))
                 ]));
-    if (confirmed != true) return;
+    if (confirmed != true || !mounted) return;
     setState(() => _pendingInterest.add(userId));
     try {
       await widget.api.delete('/interests/$interestId', authenticated: true);
@@ -2530,7 +2597,7 @@ class _WorkspaceTabState extends State<_WorkspaceTab>
       if (mounted) showTopToast(context, 'Interest withdrawn.');
     } catch (e) {
       if (mounted)
-        showTopToast(context, e.toString().replaceFirst('ApiException: ', ''),
+        showTopToast(context, friendlyErrorMessage(e),
             success: false);
     } finally {
       if (mounted) setState(() => _pendingInterest.remove(userId));
@@ -2789,7 +2856,7 @@ class _WorkspaceTabState extends State<_WorkspaceTab>
       if (_preferenceOptionTokens[key] == token) {
         prefOptions[key] = [];
         _preferenceOptionErrors[key] =
-            error.toString().replaceFirst('ApiException: ', '');
+            friendlyErrorMessage(error);
       }
     } finally {
       if (_preferenceOptionTokens[key] == token && mounted) {
@@ -3212,7 +3279,7 @@ class _WorkspaceTabState extends State<_WorkspaceTab>
           ? d.whereType<Map>().map((x) => Map<String, dynamic>.from(x)).toList()
           : []);
     } catch (e) {
-      if (mounted) setState(() => error = e.toString());
+      if (mounted) setState(() => error = friendlyErrorMessage(e));
     }
   }
 
@@ -3232,7 +3299,7 @@ class _WorkspaceTabState extends State<_WorkspaceTab>
           field('Search accepted connections', b),
           button('Find connections', searchConnections)
         ])),
-        ...connections.map((u) => panel(Row(children: [
+        ...connections.map((u) => panel(key: ValueKey((u['userId'] ?? '').toString()), Row(children: [
               const Icon(Icons.person_outline_rounded,
                   size: 21, color: AppPalette.gold),
               const SizedBox(width: 11),
@@ -3284,6 +3351,7 @@ class _WorkspaceTabState extends State<_WorkspaceTab>
           final avatar =
               conversationAvatars[(c['otherUserId'] ?? '').toString()];
           return AdminFadeIn(
+              key: ValueKey((c['id'] ?? '').toString()),
               delay: Duration(milliseconds: 20 * entry.key),
               child: panel(InkWell(
                   onTap: () => openConversation(c),
@@ -3344,6 +3412,16 @@ class _WorkspaceTabState extends State<_WorkspaceTab>
                             ]),
                   ]))));
         }),
+        if (a.text.isEmpty &&
+            conversationsTotal != null &&
+            items.length < conversationsTotal!)
+          Center(
+              child: TextButton(
+                  onPressed: loadingMoreConversations
+                      ? null
+                      : loadMoreConversations,
+                  child: Text(
+                      loadingMoreConversations ? 'Loading…' : 'Load more'))),
       ];
   Future<void> deleteConversation(String id) async {
     final yes = await showDialog<bool>(
@@ -3406,6 +3484,7 @@ class _WorkspaceTabState extends State<_WorkspaceTab>
               (t['status']?.toString() ?? '') != 'Resolved';
           final statusColor = open ? AppPalette.gold : const Color(0xFF287A55);
           return AdminFadeIn(
+              key: ValueKey((t['id'] ?? '').toString()),
               delay: Duration(milliseconds: 25 * entry.key),
               child: panel(Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -3481,6 +3560,7 @@ class _WorkspaceTabState extends State<_WorkspaceTab>
               data['isExpired'] != true &&
               (data['planName'] ?? '').toString().isNotEmpty;
           return AdminFadeIn(
+              key: ValueKey((p['id'] ?? '').toString()),
               delay: Duration(milliseconds: 30 * entry.key),
               child: Container(
                 margin: const EdgeInsets.only(bottom: 10),
@@ -3673,7 +3753,7 @@ class _ConversationSheetState extends State<_ConversationSheet> {
       await widget.api
           .put('/conversations/' + id + '/read', body: {}, authenticated: true);
     } catch (e) {
-      error = e.toString();
+      error = friendlyErrorMessage(e);
     } finally {
       if (mounted) setState(() => loading = false);
     }
@@ -3693,7 +3773,7 @@ class _ConversationSheetState extends State<_ConversationSheet> {
           : <Map<String, dynamic>>[];
       if (mounted) setState(() => messages = [...older, ...messages]);
     } catch (e) {
-      if (mounted) setState(() => error = e.toString());
+      if (mounted) setState(() => error = friendlyErrorMessage(e));
     }
   }
 
@@ -3707,7 +3787,7 @@ class _ConversationSheetState extends State<_ConversationSheet> {
       text.clear();
       await load();
     } catch (e) {
-      if (mounted) setState(() => error = e.toString());
+      if (mounted) setState(() => error = friendlyErrorMessage(e));
     } finally {
       if (mounted) setState(() => sending = false);
     }
@@ -3719,7 +3799,7 @@ class _ConversationSheetState extends State<_ConversationSheet> {
           authenticated: true);
       await load();
     } catch (e) {
-      if (mounted) setState(() => error = e.toString());
+      if (mounted) setState(() => error = friendlyErrorMessage(e));
     }
   }
 
@@ -3970,12 +4050,17 @@ class _AdCardState extends State<_AdCard> {
   Widget build(BuildContext context) {
     final controller = _controller;
     final videoReady = controller != null && controller.value.isInitialized;
-    final video = FittedBox(
-        fit: BoxFit.contain,
-        child: SizedBox(
-            width: controller?.value.size.width ?? 0,
-            height: controller?.value.size.height ?? 0,
-            child: VideoPlayer(controller!)));
+    // Built only when there actually is a controller - a photo-only ad
+    // (videoPath == null) never gets one, and `VideoPlayer(controller!)`
+    // would otherwise throw immediately on every build of that card.
+    final video = controller == null
+        ? null
+        : FittedBox(
+            fit: BoxFit.contain,
+            child: SizedBox(
+                width: controller.value.size.width,
+                height: controller.value.size.height,
+                child: VideoPlayer(controller)));
     final photo = widget.photoBytes == null
         ? null
         : Image.memory(widget.photoBytes!,
@@ -3988,7 +4073,7 @@ class _AdCardState extends State<_AdCard> {
       // Never shows the photo first and then swaps to video once it loads -
       // only falls back to it if the video demonstrably failed.
       if (videoReady) {
-        media = video;
+        media = video!;
       } else if (_videoFailed && photo != null) {
         media = photo;
       } else if (controller != null) {
@@ -4000,7 +4085,7 @@ class _AdCardState extends State<_AdCard> {
     } else if (photo != null) {
       media = photo;
     } else if (videoReady) {
-      media = video;
+      media = video!;
     } else if (controller != null) {
       media = const Center(child: CircularProgressIndicator(strokeWidth: 2));
     } else {

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import '../../../../../app/theme/app_theme.dart';
 import '../../../../../core/api/api_client.dart';
+import '../../../../../core/errors/friendly_error_message.dart';
 
 /// Mirrors MentorSharedProfilesPage.tsx: profiles this mentor has shared
 /// with colleagues (Sent), and profiles colleagues have shared with this
@@ -19,6 +20,11 @@ class MentorSharedProfilesScreenState extends State<MentorSharedProfilesScreen> 
   bool _sentTab = true;
   List<Map<String, dynamic>> _sent = [];
   List<Map<String, dynamic>> _received = [];
+  final Set<String> _revoking = {};
+  int? _sentTotal;
+  int? _receivedTotal;
+  bool _loadingMore = false;
+  static const _pageSize = 200;
 
   @override
   void initState() {
@@ -40,14 +46,46 @@ class MentorSharedProfilesScreenState extends State<MentorSharedProfilesScreen> 
       final receivedRaw = results[1]['data'];
       _sent = sentRaw is List ? sentRaw.whereType<Map>().map((e) => Map<String, dynamic>.from(e)).toList() : [];
       _received = receivedRaw is List ? receivedRaw.whereType<Map>().map((e) => Map<String, dynamic>.from(e)).toList() : [];
+      _sentTotal = (results[0]['totalCount'] as num?)?.toInt() ?? _sent.length;
+      _receivedTotal = (results[1]['totalCount'] as num?)?.toInt() ?? _received.length;
     } catch (e) {
-      _error = e.toString().replaceFirst('ApiException: ', '');
+      _error = friendlyErrorMessage(e);
     } finally {
       if (mounted) setState(() => _loading = false);
     }
   }
 
+  Future<void> _loadMore() async {
+    if (!mounted) return;
+    setState(() => _loadingMore = true);
+    try {
+      final list = _sentTab ? _sent : _received;
+      final nextPage = (list.length / _pageSize).floor() + 1;
+      final path = _sentTab ? '/mentor/shares/sent' : '/mentor/shares/received';
+      final result = await widget.apiClient.get('$path?page=$nextPage&pageSize=$_pageSize', authenticated: true);
+      final raw = result['data'];
+      final more = raw is List ? raw.whereType<Map>().map((e) => Map<String, dynamic>.from(e)).toList() : <Map<String, dynamic>>[];
+      final total = (result['totalCount'] as num?)?.toInt();
+      if (!mounted) return;
+      setState(() {
+        if (_sentTab) {
+          _sent = [..._sent, ...more];
+          _sentTotal = total ?? _sentTotal;
+        } else {
+          _received = [..._received, ...more];
+          _receivedTotal = total ?? _receivedTotal;
+        }
+      });
+    } catch (_) {
+      /* keep the already-shown list; a transient failure here isn't worth an error screen */
+    } finally {
+      if (mounted) setState(() => _loadingMore = false);
+    }
+  }
+
   Future<void> _revoke(Map<String, dynamic> share) async {
+    final shareId = share['id']?.toString() ?? '';
+    if (_revoking.contains(shareId)) return;
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
@@ -59,7 +97,8 @@ class MentorSharedProfilesScreenState extends State<MentorSharedProfilesScreen> 
         ],
       ),
     );
-    if (confirmed != true) return;
+    if (confirmed != true || !mounted) return;
+    _revoking.add(shareId);
     try {
       await widget.apiClient.delete('/mentor/shares/${share['id']}', authenticated: true);
       if (mounted) setState(() => _sent.removeWhere((s) => s['id'] == share['id']));
@@ -68,8 +107,10 @@ class MentorSharedProfilesScreenState extends State<MentorSharedProfilesScreen> 
       }
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.toString().replaceFirst('ApiException: ', ''))));
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(friendlyErrorMessage(e))));
       }
+    } finally {
+      _revoking.remove(shareId);
     }
   }
 
@@ -149,6 +190,14 @@ class MentorSharedProfilesScreenState extends State<MentorSharedProfilesScreen> 
               ]),
             ),
           )),
+          if ((_sentTab ? _sentTotal : _receivedTotal) != null &&
+              list.length < (_sentTab ? _sentTotal! : _receivedTotal!))
+            Center(
+              child: TextButton(
+                onPressed: _loadingMore ? null : _loadMore,
+                child: Text(_loadingMore ? 'Loading…' : 'Load more'),
+              ),
+            ),
         ],
       ),
     );
