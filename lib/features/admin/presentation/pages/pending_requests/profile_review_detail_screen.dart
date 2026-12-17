@@ -7,6 +7,7 @@ import '../../../../../app/theme/app_theme.dart';
 import '../../../../../core/api/api_client.dart';
 import '../../../data/models/admin_profile_review_models.dart';
 import '../../widgets/admin_motion.dart';
+import '../../../../../core/errors/friendly_error_message.dart';
 
 class ProfileReviewDetailScreen extends StatefulWidget {
   const ProfileReviewDetailScreen({
@@ -96,7 +97,7 @@ class _ProfileReviewDetailScreenState extends State<ProfileReviewDetailScreen> {
       if (!mounted) return;
       if (silent) return; // keep showing the last good data, retry on the next tick
       setState(() {
-        _error = error.toString().replaceFirst('ApiException: ', '');
+        _error = friendlyErrorMessage(error);
         _loading = false;
       });
     }
@@ -251,7 +252,7 @@ class _ProfileReviewDetailScreenState extends State<ProfileReviewDetailScreen> {
     } catch (error) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(error.toString().replaceFirst('ApiException: ', ''))),
+        SnackBar(content: Text(friendlyErrorMessage(error))),
       );
     } finally {
       if (mounted) setState(() => _saving = false);

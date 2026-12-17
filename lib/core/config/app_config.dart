@@ -5,7 +5,7 @@ class AppConfig {
   /// Can be overridden at build time with --dart-define=API_BASE_URL=...
   static const String apiBaseUrl = String.fromEnvironment(
     'API_BASE_URL',
-    defaultValue: 'http://localhost:4000/api',
+    defaultValue: 'https://vedicvivah.co.in/api',
   );
 
   static Uri endpoint(String path) {

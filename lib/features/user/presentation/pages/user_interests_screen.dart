@@ -8,6 +8,7 @@ import '../../../../core/api/api_client.dart';
 import '../../../../core/notifications/push_notification_router.dart';
 import '../../../admin/presentation/widgets/admin_motion.dart';
 import '../widgets/user_design_system.dart';
+import '../../../../core/errors/friendly_error_message.dart';
 
 class UserInterestsScreen extends StatefulWidget {
   const UserInterestsScreen({super.key, required this.apiClient, required this.onOpenChat, required this.onOpenMenu, required this.onFindMatches});
@@ -28,6 +29,10 @@ class _UserInterestsScreenState extends State<UserInterestsScreen> with SingleTi
   String? _error;
   List<Map<String, dynamic>> _received = [];
   List<Map<String, dynamic>> _sent = [];
+  int? _receivedTotal;
+  int? _sentTotal;
+  bool _loadingMore = false;
+  static const _pageSize = 200;
   final Map<String,Uint8List> _avatars={};
 
   @override
@@ -86,6 +91,8 @@ class _UserInterestsScreenState extends State<UserInterestsScreen> with SingleTi
       setState(() {
         _received = parse(results[0]['data']);
         _sent = parse(results[1]['data']);
+        _receivedTotal = (results[0]['totalCount'] as num?)?.toInt() ?? _received.length;
+        _sentTotal = (results[1]['totalCount'] as num?)?.toInt() ?? _sent.length;
       });
       for(final item in [..._received,..._sent]){
         final userId=_read(item,['userId']);if(userId.isEmpty||_avatars.containsKey(userId))continue;
@@ -95,13 +102,45 @@ class _UserInterestsScreenState extends State<UserInterestsScreen> with SingleTi
       // A silent refresh failing (e.g. a dropped connection on resume) must
       // leave the already-shown list alone rather than replacing it with an
       // error screen - the data on screen is still the last good fetch.
-      if (!silent && mounted) setState(() => _error = error.toString().replaceFirst('ApiException: ', ''));
+      if (!silent && mounted) setState(() => _error = friendlyErrorMessage(error));
     } finally {
       if (silent) {
         _refreshing = false;
       } else if (mounted) {
         setState(() => _loading = false);
       }
+    }
+  }
+
+  Future<void> _loadMore(bool receivedTab) async {
+    if (!mounted) return;
+    setState(() => _loadingMore = true);
+    try {
+      final items = receivedTab ? _received : _sent;
+      final nextPage = (items.length / _pageSize).floor() + 1;
+      final path = receivedTab ? '/interests/received' : '/interests/sent';
+      final result = await widget.apiClient.get('$path?page=$nextPage&pageSize=$_pageSize', authenticated: true);
+      if (!mounted) return;
+      final more = (result['data'] as List?)?.whereType<Map>().map((e) => Map<String, dynamic>.from(e)).toList() ?? <Map<String, dynamic>>[];
+      final total = (result['totalCount'] as num?)?.toInt();
+      setState(() {
+        if (receivedTab) {
+          _received = [..._received, ...more];
+          _receivedTotal = total ?? _receivedTotal;
+        } else {
+          _sent = [..._sent, ...more];
+          _sentTotal = total ?? _sentTotal;
+        }
+      });
+      for (final item in more) {
+        final userId = _read(item, ['userId']);
+        if (userId.isEmpty || _avatars.containsKey(userId)) continue;
+        unawaited(widget.apiClient.getBytes('/user-profile/$userId/primary-photo', authenticated: true).then((bytes) { if (mounted) setState(() => _avatars[userId] = bytes); }).catchError((_) {}));
+      }
+    } catch (_) {
+      /* keep the already-shown list; a transient failure here isn't worth an error screen */
+    } finally {
+      if (mounted) setState(() => _loadingMore = false);
     }
   }
 
@@ -113,7 +152,7 @@ class _UserInterestsScreenState extends State<UserInterestsScreen> with SingleTi
     return '';
   }
 
-  Future<void> _openChat(Map<String,dynamic> item) async { final userId=_read(item,['userId']);if(userId.isEmpty)return;setState(()=>_working=true);try{await widget.apiClient.post('/conversations/$userId',body:{},authenticated:true);widget.onOpenChat();}catch(e){if(mounted)setState(()=>_error=e.toString().replaceFirst('ApiException: ',''));}finally{if(mounted)setState(()=>_working=false);} }
+  Future<void> _openChat(Map<String,dynamic> item) async { final userId=_read(item,['userId']);if(userId.isEmpty)return;setState(()=>_working=true);try{await widget.apiClient.post('/conversations/$userId',body:{},authenticated:true);widget.onOpenChat();}catch(e){if(mounted)setState(()=>_error=friendlyErrorMessage(e));}finally{if(mounted)setState(()=>_working=false);} }
 
   Future<void> _act(Map<String, dynamic> item, String action) async {
     final id = _read(item, ['id']);
@@ -142,7 +181,7 @@ class _UserInterestsScreenState extends State<UserInterestsScreen> with SingleTi
       }
       await _load();
     } catch (error) {
-      if (mounted) setState(() => _error = error.toString().replaceFirst('ApiException: ', ''));
+      if (mounted) setState(() => _error = friendlyErrorMessage(error));
     } finally {
       if (mounted) setState(() => _working = false);
     }
@@ -187,12 +226,26 @@ class _UserInterestsScreenState extends State<UserInterestsScreen> with SingleTi
             : RefreshIndicator(
                 color: AppPalette.maroon,
                 onRefresh: _load,
-                child: ListView.separated(
-                  padding: const EdgeInsets.fromLTRB(18,18,18,30),
-                  itemCount: items.length,
-                  separatorBuilder: (_, __) => const SizedBox(height: 10),
-                  itemBuilder: (context, index) => AdminFadeIn(delay:Duration(milliseconds:25*index),child:_card(items[index], receivedTab)),
-                ),
+                child: Builder(builder: (context) {
+                  final total = receivedTab ? _receivedTotal : _sentTotal;
+                  final hasMore = total != null && items.length < total;
+                  return ListView.separated(
+                    padding: const EdgeInsets.fromLTRB(18,18,18,30),
+                    itemCount: items.length + (hasMore ? 1 : 0),
+                    separatorBuilder: (_, __) => const SizedBox(height: 10),
+                    itemBuilder: (context, index) {
+                      if (index >= items.length) {
+                        return Center(
+                          child: TextButton(
+                            onPressed: _loadingMore ? null : () => _loadMore(receivedTab),
+                            child: Text(_loadingMore ? 'Loading…' : 'Load more'),
+                          ),
+                        );
+                      }
+                      return AdminFadeIn(key:ValueKey(_read(items[index],['id'])),delay:Duration(milliseconds:25*index),child:_card(items[index], receivedTab));
+                    },
+                  );
+                }),
               ),
     );
   }

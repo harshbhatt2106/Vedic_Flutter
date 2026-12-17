@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import '../../../../../app/theme/app_theme.dart';
 import '../../../../../core/api/api_client.dart';
 import '../../../data/models/admin_report.dart';
+import '../../../../../core/errors/friendly_error_message.dart';
 
 class AdminReportsScreen extends StatefulWidget {
   const AdminReportsScreen({super.key, required this.apiClient});
@@ -47,7 +48,7 @@ class _AdminReportsScreenState extends State<AdminReportsScreen> {
     } catch (error) {
       if (!mounted) return;
       setState(() {
-        _error = error.toString().replaceFirst('ApiException: ', '');
+        _error = friendlyErrorMessage(error);
         _loading = false;
       });
     }
@@ -103,7 +104,7 @@ class _AdminReportsScreenState extends State<AdminReportsScreen> {
           if (_reports.isNotEmpty) ...[
             Text('${_reports.length} reports returned by the server', style: const TextStyle(fontFamily: 'sans-serif', fontSize: 11, fontWeight: FontWeight.w700, color: AppPalette.ink)),
             const SizedBox(height: 8),
-            ..._reports.map((report) => _ReportCard(report: report, date: _date(report.createdAtUtc))),
+            ..._reports.map((report) => _ReportCard(key: ValueKey(report.id), report: report, date: _date(report.createdAtUtc))),
           ],
           const SizedBox(height: 10),
           const Text('The web Admin page is read-only and requests the default first 50 reports. No dismiss, block or delete action is available.', style: TextStyle(fontFamily: 'sans-serif', fontSize: 10, color: AppPalette.secondary)),
@@ -114,7 +115,7 @@ class _AdminReportsScreenState extends State<AdminReportsScreen> {
 }
 
 class _ReportCard extends StatelessWidget {
-  const _ReportCard({required this.report, required this.date});
+  const _ReportCard({super.key, required this.report, required this.date});
   final AdminReport report;
   final String date;
 

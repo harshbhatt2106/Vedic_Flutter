@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import '../../../../../app/theme/app_theme.dart';
 import '../../../../../core/api/api_client.dart';
 import '../../../../../core/widgets/brand_app_bar.dart';
+import '../../../../../core/errors/friendly_error_message.dart';
 
 /// Mirrors MentorProfilePage.tsx (which just embeds AccountSettingsPage):
 /// name + password are editable here; email/username/mobile are shown
@@ -72,7 +73,7 @@ class _MentorProfileScreenState extends State<MentorProfileScreen> {
         _mobile = d['mobileNumber']?.toString() ?? '';
       }
     } catch (e) {
-      _loadError = e.toString().replaceFirst('ApiException: ', '');
+      _loadError = friendlyErrorMessage(e);
     } finally {
       if (mounted) setState(() => _loading = false);
     }
@@ -93,9 +94,11 @@ class _MentorProfileScreenState extends State<MentorProfileScreen> {
         },
         authenticated: true,
       );
+      if (!mounted) return;
       setState(() => _nameNotice = 'Name updated.');
     } catch (e) {
-      setState(() => _nameNotice = e.toString().replaceFirst('ApiException: ', ''));
+      if (!mounted) return;
+      setState(() => _nameNotice = friendlyErrorMessage(e));
     } finally {
       if (mounted) setState(() => _nameSaving = false);
     }
@@ -115,13 +118,15 @@ class _MentorProfileScreenState extends State<MentorProfileScreen> {
       );
       final d = r['data'];
       final available = d is Map && d['available'] == true;
+      if (!mounted) return;
       setState(() {
         _usernameAvailable = available;
         _usernameNotice = available ? 'Username is available.' : 'Username is not available.';
         _usernameNoticeIsError = !available;
       });
     } catch (e) {
-      setState(() { _usernameNotice = e.toString().replaceFirst('ApiException: ', ''); _usernameNoticeIsError = true; });
+      if (!mounted) return;
+      setState(() { _usernameNotice = friendlyErrorMessage(e); _usernameNoticeIsError = true; });
     } finally {
       if (mounted) setState(() => _checkingUsername = false);
     }
@@ -140,6 +145,7 @@ class _MentorProfileScreenState extends State<MentorProfileScreen> {
         authenticated: true,
       );
       final updated = (r['data'] is Map ? (r['data'] as Map)['username']?.toString() : null) ?? _username.text.trim();
+      if (!mounted) return;
       setState(() {
         _username.text = updated;
         _usernameAvailable = false;
@@ -147,7 +153,8 @@ class _MentorProfileScreenState extends State<MentorProfileScreen> {
         _usernameNoticeIsError = false;
       });
     } catch (e) {
-      setState(() { _usernameNotice = e.toString().replaceFirst('ApiException: ', ''); _usernameNoticeIsError = true; });
+      if (!mounted) return;
+      setState(() { _usernameNotice = friendlyErrorMessage(e); _usernameNoticeIsError = true; });
     } finally {
       if (mounted) setState(() => _usernameSaving = false);
     }
@@ -177,6 +184,7 @@ class _MentorProfileScreenState extends State<MentorProfileScreen> {
         body: {'currentPassword': _currentPassword.text, 'newPassword': _newPassword.text},
         authenticated: true,
       );
+      if (!mounted) return;
       setState(() {
         _passwordNotice = 'Password changed.';
         _passwordNoticeIsError = false;
@@ -185,7 +193,8 @@ class _MentorProfileScreenState extends State<MentorProfileScreen> {
         _confirmPassword.clear();
       });
     } catch (e) {
-      setState(() { _passwordNotice = e.toString().replaceFirst('ApiException: ', ''); _passwordNoticeIsError = true; });
+      if (!mounted) return;
+      setState(() { _passwordNotice = friendlyErrorMessage(e); _passwordNoticeIsError = true; });
     } finally {
       if (mounted) setState(() => _passwordSaving = false);
     }

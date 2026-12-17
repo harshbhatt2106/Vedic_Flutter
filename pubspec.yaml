@@ -24,9 +24,21 @@ dev_dependencies:
   flutter_test:
     sdk: flutter
   flutter_lints: ^5.0.0
+  flutter_launcher_icons: ^0.14.3
 
 flutter:
   uses-material-design: true
   assets:
     - assets/images/
     - assets/icons/
+
+# Generates android/app/src/main/res/mipmap-anydpi-v26/ic_launcher.xml plus the
+# foreground/background PNGs it references - without this, Android 8+ shows a
+# plain square icon instead of the round/squircle/themed shape every other
+# app on the launcher gets. Run: dart run flutter_launcher_icons
+flutter_launcher_icons:
+  android: true
+  ios: false
+  image_path: "assets/images/vedicvivah_logo.png"
+  adaptive_icon_background: "#FFFFFF"
+  adaptive_icon_foreground: "assets/images/vedicvivah_logo.png"

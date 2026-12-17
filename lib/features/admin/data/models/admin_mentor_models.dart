@@ -4,7 +4,10 @@ class AdminLocationOption {
   final String name;
 
   static int? _readId(Map<String, dynamic> json) {
-    for (final key in const ['id', 'countryId', 'stateId', 'cityId']) {
+    // Most-specific key first: a StateDto also carries its parent countryId,
+    // and a CityDto also carries its parent stateId, so checking the generic/
+    // parent keys first returned the parent's id instead of the DTO's own.
+    for (final key in const ['cityId', 'stateId', 'countryId', 'id']) {
       final value = json[key];
       if (value is num) return value.toInt();
       final parsed = int.tryParse(value?.toString() ?? '');
@@ -14,7 +17,7 @@ class AdminLocationOption {
   }
 
   static String? _readName(Map<String, dynamic> json) {
-    for (final key in const ['name', 'countryName', 'stateName', 'cityName']) {
+    for (final key in const ['cityName', 'stateName', 'countryName', 'name']) {
       final value = json[key]?.toString().trim();
       if (value != null && value.isNotEmpty) return value;
     }

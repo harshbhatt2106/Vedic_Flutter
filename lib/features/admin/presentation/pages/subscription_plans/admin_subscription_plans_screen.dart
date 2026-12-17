@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import '../../../../../app/theme/app_theme.dart';
 import '../../../../../core/api/api_client.dart';
 import '../../../data/models/admin_subscription_plan.dart';
+import '../../../../../core/errors/friendly_error_message.dart';
+import '../../../../../core/utils/unfocus_then_pop.dart';
 
 /// Mirrors AdminSubscriptionPlansPage.xaml.cs / SubscriptionPlansService.cs:
 /// GET subscription-plans/admin/all, GET subscription-plans/admin/stats,
@@ -56,7 +58,7 @@ class _AdminSubscriptionPlansScreenState extends State<AdminSubscriptionPlansScr
     } catch (error) {
       if (!mounted) return;
       setState(() {
-        _error = error.toString().replaceFirst('ApiException: ', '');
+        _error = friendlyErrorMessage(error);
         _loading = false;
       });
     }
@@ -89,7 +91,7 @@ class _AdminSubscriptionPlansScreenState extends State<AdminSubscriptionPlansScr
         context: context,
         builder: (dialogContext) => AlertDialog(
           title: const Text('Error'),
-          content: Text(error.toString().replaceFirst('ApiException: ', '')),
+          content: Text(friendlyErrorMessage(error)),
           actions: [TextButton(onPressed: () => Navigator.pop(dialogContext), child: const Text('OK'))],
         ),
       );
@@ -143,7 +145,7 @@ class _AdminSubscriptionPlansScreenState extends State<AdminSubscriptionPlansScr
             if (_plans.isEmpty)
               const _StateCard(message: 'No subscription plans yet.')
             else
-              ..._plans.map((plan) => _PlanCard(plan: plan, onEdit: () => _openEditSheet(plan), onDelete: () => _deletePlan(plan))),
+              ..._plans.map((plan) => _PlanCard(key: ValueKey(plan.id), plan: plan, onEdit: () => _openEditSheet(plan), onDelete: () => _deletePlan(plan))),
           ],
         ],
       ),
@@ -171,7 +173,7 @@ class _StatTile extends StatelessWidget {
 }
 
 class _PlanCard extends StatelessWidget {
-  const _PlanCard({required this.plan, required this.onEdit, required this.onDelete});
+  const _PlanCard({super.key, required this.plan, required this.onEdit, required this.onDelete});
   final AdminSubscriptionPlan plan;
   final VoidCallback onEdit;
   final VoidCallback onDelete;
@@ -327,7 +329,7 @@ class _PlanEditorSheetState extends State<_PlanEditorSheet> {
         await widget.apiClient.post('subscription-plans/admin', body: body, authenticated: true);
       }
       if (!mounted) return;
-      Navigator.of(context).pop(true);
+      unfocusThenPop(context, true);
     } catch (_) {
       if (!mounted) return;
       setState(() {
@@ -349,7 +351,7 @@ class _PlanEditorSheetState extends State<_PlanEditorSheet> {
             const SizedBox(height: 18),
             Row(children: [
               Expanded(child: Text(_isEdit ? 'Edit Plan' : 'New Plan', style: Theme.of(context).textTheme.titleLarge)),
-              IconButton(onPressed: () => Navigator.of(context).pop(false), icon: const Icon(Icons.close)),
+              IconButton(onPressed: () => unfocusThenPop(context, false), icon: const Icon(Icons.close)),
             ]),
             const SizedBox(height: 10),
             TextField(controller: _nameController, decoration: const InputDecoration(labelText: 'Plan Name *', hintText: 'e.g. Silver, Gold, Platinum')),

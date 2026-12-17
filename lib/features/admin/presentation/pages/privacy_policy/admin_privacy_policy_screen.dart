@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import '../../../../../app/theme/app_theme.dart';
 import '../../../../../core/api/api_client.dart';
 import '../../../data/models/admin_privacy_policy.dart';
+import '../../../../../core/errors/friendly_error_message.dart';
 
 /// Mirrors AdminPrivacyPoliciesPage.xaml.cs + PrivacyPolicyService.cs:
 /// GET /admin/privacy-policies, POST /admin/privacy-policies { title, details },
@@ -60,7 +61,7 @@ class _AdminPrivacyPolicyScreenState extends State<AdminPrivacyPolicyScreen> {
     } catch (error) {
       if (!mounted) return;
       setState(() {
-        _error = error.toString().replaceFirst('ApiException: ', '');
+        _error = friendlyErrorMessage(error);
         _loading = false;
       });
     }
@@ -110,7 +111,7 @@ class _AdminPrivacyPolicyScreenState extends State<AdminPrivacyPolicyScreen> {
       await _load();
     } catch (error) {
       if (!mounted) return;
-      setState(() => _editorError = error.toString().replaceFirst('ApiException: ', ''));
+      setState(() => _editorError = friendlyErrorMessage(error));
     } finally {
       if (mounted) setState(() => _saving = false);
     }
@@ -142,7 +143,7 @@ class _AdminPrivacyPolicyScreenState extends State<AdminPrivacyPolicyScreen> {
         context: context,
         builder: (dialogContext) => AlertDialog(
           title: const Text('Unable to publish'),
-          content: Text(error.toString().replaceFirst('ApiException: ', '')),
+          content: Text(friendlyErrorMessage(error)),
           actions: [TextButton(onPressed: () => Navigator.pop(dialogContext), child: const Text('OK'))],
         ),
       );
@@ -178,6 +179,7 @@ class _AdminPrivacyPolicyScreenState extends State<AdminPrivacyPolicyScreen> {
             const _StateCard(message: 'No Privacy Policies have been created yet.'),
           if (_policies.isNotEmpty)
             ..._policies.map((policy) => _PolicyCard(
+                  key: ValueKey(policy.id),
                   policy: policy,
                   dateLabel: policy.isPublished && policy.publishedAtUtc != null
                       ? 'Published ${_date(policy.publishedAtUtc)}'
@@ -234,7 +236,7 @@ class _AdminPrivacyPolicyScreenState extends State<AdminPrivacyPolicyScreen> {
 }
 
 class _PolicyCard extends StatelessWidget {
-  const _PolicyCard({required this.policy, required this.dateLabel, required this.onEdit, required this.onPublish});
+  const _PolicyCard({super.key, required this.policy, required this.dateLabel, required this.onEdit, required this.onPublish});
   final AdminPrivacyPolicy policy;
   final String dateLabel;
   final VoidCallback onEdit;

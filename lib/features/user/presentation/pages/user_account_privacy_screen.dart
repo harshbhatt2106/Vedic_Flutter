@@ -10,6 +10,8 @@ import '../../../../core/storage/session_store.dart';
 import '../../../auth/data/models/auth_models.dart';
 import '../../../admin/presentation/widgets/admin_motion.dart';
 import '../widgets/user_design_system.dart';
+import '../../../../core/errors/friendly_error_message.dart';
+import 'user_profile_visibility_screen.dart';
 
 class UserAccountPrivacyScreen extends StatefulWidget {
   const UserAccountPrivacyScreen({super.key,required this.apiClient,required this.onSignOut, required this.onOpenMenu});
@@ -51,7 +53,7 @@ class _AccountSettingsTabState extends State<_AccountSettingsTab>{
   @override void initState(){super.initState();load();}
   @override void dispose(){resendTimer?.cancel();mobileResendTimer?.cancel();for(final c in [first,last,username,newEmail,current,newPassword,confirmPassword,newMobile,mobilePassword,mobileOtp]){c.dispose();}
     super.dispose();}
-  Future<void> load()async{setState(() { loading=true; error=null; });try{final r=await widget.api.get('/account',authenticated:true);final d=r['data'];if(d is Map){first.text=d['firstName']?.toString()??'';last.text=d['lastName']?.toString()??'';username.text=d['userName']?.toString()??'';email=d['email']?.toString()??'';pendingEmail=d['pendingEmail']?.toString()??'';mobile=d['mobileNumber']?.toString()??'';newEmail.text=email;}await _loadPrimaryPhoto();}catch(e){error=e.toString();}finally{if(mounted)setState(()=>loading=false);}}
+  Future<void> load()async{setState(() { loading=true; error=null; });try{final r=await widget.api.get('/account',authenticated:true);final d=r['data'];if(d is Map){first.text=d['firstName']?.toString()??'';last.text=d['lastName']?.toString()??'';username.text=d['userName']?.toString()??'';email=d['email']?.toString()??'';pendingEmail=d['pendingEmail']?.toString()??'';mobile=d['mobileNumber']?.toString()??'';newEmail.text=email;}await _loadPrimaryPhoto();}catch(e){error=friendlyErrorMessage(e);}finally{if(mounted)setState(()=>loading=false);}}
   Future<void> _loadPrimaryPhoto()async{
     primaryPhotoId='';primaryPhotoBytes=null;
     try{
@@ -63,7 +65,7 @@ class _AccountSettingsTabState extends State<_AccountSettingsTab>{
       }
     }catch(_){}
   }
-  Future<void> run(String id,Future<void> Function() fn)async{setState(() { busyId=id; error=null; notice=null; });try{await fn();}catch(e){if(mounted)setState(()=>error=e.toString().replaceFirst('ApiException: ',''));}finally{if(mounted)setState(()=>busyId=null);}}
+  Future<void> run(String id,Future<void> Function() fn)async{setState(() { busyId=id; error=null; notice=null; });try{await fn();}catch(e){if(mounted)setState(()=>error=friendlyErrorMessage(e));}finally{if(mounted)setState(()=>busyId=null);}}
   String photoPreviewName='';
   // Mirrors Web's AccountSettingsPage: picking a photo only previews it —
   // the upload happens on an explicit "Save photo", with a "Cancel" to
@@ -215,7 +217,7 @@ class _AccountSettingsTabState extends State<_AccountSettingsTab>{
               await widget.api.post('/account/delete/resend',body:{'verificationId':verificationId},authenticated:true);
               setDialog(()=>dialogError='A new code has been sent.');
               startResendCooldown();
-            }catch(e){setDialog(()=>dialogError=e.toString().replaceFirst('ApiException: ',''));}
+            }catch(e){setDialog(()=>dialogError=friendlyErrorMessage(e));}
           },child:Text(resendCooldown>0?'Resend in ${resendCooldown}s':'Resend code')),
           FilledButton(style:FilledButton.styleFrom(backgroundColor:AppPalette.error),onPressed:()=>Navigator.pop(ctx,deleteOtp.text.trim()),child:const Text('Delete my account forever')),
         ],
@@ -229,7 +231,7 @@ class _AccountSettingsTabState extends State<_AccountSettingsTab>{
         await widget.onSignOut();
         return;
       }catch(e){
-        dialogError=e.toString().replaceFirst('ApiException: ','');
+        dialogError=friendlyErrorMessage(e);
       }
     }
   }
@@ -344,6 +346,16 @@ class _AccountSettingsTabState extends State<_AccountSettingsTab>{
         Expanded(child:FilledButton(onPressed:busyId=='photo'?null:confirmAccountPhoto,child:const Text('Save photo'))),
       ])),
     ])),
+    panel(delay:170,Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+      heading('Profile visibility',Icons.visibility_outlined),
+      const Text('By default, every approved member can find your profile. You can restrict it to only people you pick.',style:TextStyle(fontSize:12,color:AppPalette.secondary)),
+      const SizedBox(height:10),
+      SizedBox(width:double.infinity,child:OutlinedButton.icon(
+        onPressed:()=>Navigator.of(context).push(MaterialPageRoute(builder:(_)=>UserProfileVisibilityScreen(apiClient:widget.api))),
+        icon:const Icon(Icons.visibility_outlined,size:16),
+        label:const Text('Choose who can see my profile'),
+      )),
+    ])),
     panel(delay:180,Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
       heading('Account security',Icons.shield_outlined),
       Container(padding:const EdgeInsets.all(10),decoration:BoxDecoration(color:AppPalette.error.withValues(alpha:.06),borderRadius:BorderRadius.circular(10),border:Border.all(color:AppPalette.error.withValues(alpha:.2))),child:const Text('Deleting your account permanently removes your profile, photos, messages and all activity. This cannot be undone.',style:TextStyle(fontSize:12,color:AppPalette.error))),
@@ -370,8 +382,8 @@ class _PrivacyPoliciesTabState extends State<_PrivacyPoliciesTab>{
   @override void initState(){super.initState();load();}
   @override void dispose(){controller.dispose();super.dispose();}
   void checkBottom(){if(!controller.hasClients)return;final end=controller.position.maxScrollExtent<=1||controller.position.pixels>=controller.position.maxScrollExtent-2;if(end&&!bottom&&mounted)setState(()=>bottom=true);}
-  Future<void> load()async{setState(() { loading=true; error=null; bottom=false; confirmed=false; });try{final r=await widget.api.get('/privacy-policy/pending-acceptance',authenticated:true);if(r['success']==false)throw Exception(r['message']??'Unable to load required policies.');final d=r['data'];policies=d is List?d.whereType<Map>().map((x)=>Map<String,dynamic>.from(x)).toList():[];}catch(e){error=e.toString();}finally{if(mounted){setState(()=>loading=false);WidgetsBinding.instance.addPostFrameCallback((_)=>checkBottom());}}}
-  Future<void> accept()async{setState(()=>busy=true);try{final accepted=await widget.api.post('/privacy-policy/accept-all',body:{},authenticated:true);if(accepted['success']!=true)throw Exception(accepted['message']??'Policy acceptance failed.');final pending=await widget.api.get('/privacy-policy/pending-acceptance',authenticated:true);if(pending['success']!=true)throw Exception(pending['message']??'Unable to verify policy acceptance.');final d=pending['data'];if(d is List&&d.isNotEmpty)throw Exception('Some required policies are still pending.');if(mounted)setState(()=>policies=[]);}catch(e){if(mounted)setState(()=>error=e.toString());}finally{if(mounted)setState(()=>busy=false);}}
+  Future<void> load()async{setState(() { loading=true; error=null; bottom=false; confirmed=false; });try{final r=await widget.api.get('/privacy-policy/pending-acceptance',authenticated:true);if(r['success']==false)throw Exception(r['message']??'Unable to load required policies.');final d=r['data'];policies=d is List?d.whereType<Map>().map((x)=>Map<String,dynamic>.from(x)).toList():[];}catch(e){error=friendlyErrorMessage(e);}finally{if(mounted){setState(()=>loading=false);WidgetsBinding.instance.addPostFrameCallback((_)=>checkBottom());}}}
+  Future<void> accept()async{setState(()=>busy=true);try{final accepted=await widget.api.post('/privacy-policy/accept-all',body:{},authenticated:true);if(accepted['success']!=true)throw Exception(accepted['message']??'Policy acceptance failed.');final pending=await widget.api.get('/privacy-policy/pending-acceptance',authenticated:true);if(pending['success']!=true)throw Exception(pending['message']??'Unable to verify policy acceptance.');final d=pending['data'];if(d is List&&d.isNotEmpty)throw Exception('Some required policies are still pending.');if(mounted)setState(()=>policies=[]);}catch(e){if(mounted)setState(()=>error=friendlyErrorMessage(e));}finally{if(mounted)setState(()=>busy=false);}}
   @override Widget build(BuildContext context){
     if(loading)return ListView(padding:const EdgeInsets.all(15),children:const [AdminShimmer(height:160,borderRadius:16),SizedBox(height:14),AdminShimmer(height:220,borderRadius:16)]);
     if(error!=null)return Center(child:Column(mainAxisSize:MainAxisSize.min,children:[const Icon(Icons.error_outline,color:AppPalette.error,size:34),const SizedBox(height:8),Text(error!),TextButton(onPressed:load,child:const Text('Retry'))]));

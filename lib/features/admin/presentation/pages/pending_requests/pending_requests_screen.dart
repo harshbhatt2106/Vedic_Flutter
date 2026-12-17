@@ -6,6 +6,7 @@ import '../../../../../core/api/api_client.dart';
 import '../../../data/models/admin_profile_review_models.dart';
 import '../../widgets/admin_motion.dart';
 import 'profile_review_detail_screen.dart';
+import '../../../../../core/errors/friendly_error_message.dart';
 
 class PendingRequestsScreen extends StatefulWidget {
   const PendingRequestsScreen({super.key, required this.apiClient});
@@ -93,7 +94,7 @@ class _PendingRequestsScreenState extends State<PendingRequestsScreen> {
       if (!mounted) return;
       if (silent) return; // keep showing the last good data, retry on the next tick
       setState(() {
-        _error = error.toString().replaceFirst('ApiException: ', '');
+        _error = friendlyErrorMessage(error);
         _loading = false;
       });
     }
@@ -276,6 +277,7 @@ class _PendingRequestsScreenState extends State<PendingRequestsScreen> {
             const SizedBox(height: 10),
             for (var i = 0; i < _profiles.length; i++)
               AdminFadeIn(
+                key: ValueKey(_profiles[i].id),
                 delay: Duration(milliseconds: i * 35),
                 child: _ProfileQueueCard(
                   profile: _profiles[i],

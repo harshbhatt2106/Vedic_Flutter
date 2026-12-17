@@ -8,6 +8,7 @@ import '../../../../../app/theme/app_icons.dart';
 import '../../../../../core/api/api_client.dart';
 import '../../../../admin/presentation/widgets/admin_motion.dart';
 import '../../../../auth/data/models/auth_models.dart';
+import '../../../../../core/errors/friendly_error_message.dart';
 
 class UserDashboardScreen extends StatefulWidget {
  const UserDashboardScreen({super.key,required this.apiClient,required this.session,required this.onSignOut,required this.onNavigate, required this.onOpenMenu, this.onOpenBiodataSection});
@@ -95,7 +96,7 @@ class UserDashboardScreenState extends State<UserDashboardScreen>{
  final primary=_photos.whereType<Map>().cast<Map>().where((x)=>x['isPrimary']==true).firstOrNull??(_photos.isNotEmpty?_photos.first:null);
  if(primary is Map&&primary['id']!=null){try{_primaryPhotoBytes=await widget.apiClient.getBytes('/user-profile/photos/${primary['id']}/content',authenticated:true);}catch(_){_primaryPhotoBytes=null;}}
  _stories.sort((a,b)=>DateTime.tryParse(b is Map?(b['marriedOn']??'').toString():'')?.compareTo(DateTime.tryParse(a is Map?(a['marriedOn']??'').toString():'')??DateTime(1900))??0);
- }catch(e){if(!silent&&mounted)_error=e.toString().replaceFirst('ApiException: ','');}
+ }catch(e){if(!silent&&mounted)_error=friendlyErrorMessage(e);}
  finally{if(mounted)setState(()=>_loading=false);}
  }
  bool _filled(Map<String,dynamic> p,List<String> keys)=>keys.every((k)=>p[k]!=null&&p[k].toString().trim().isNotEmpty);

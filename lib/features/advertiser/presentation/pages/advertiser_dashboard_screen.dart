@@ -7,6 +7,7 @@ import '../../../../core/api/api_client.dart';
 import '../../../../core/config/app_config.dart';
 import '../../../../core/storage/session_store.dart';
 import '../../../admin/data/advertisement_realtime_service.dart';
+import '../../../../core/errors/friendly_error_message.dart';
 // (shared service lives under admin/data/ since this feature grew out of the
 // admin advertisements screen; both the admin list and this dashboard use it)
 
@@ -82,7 +83,7 @@ class AdvertiserDashboardScreenState extends State<AdvertiserDashboardScreen> {
     } catch (error) {
       if (!mounted) return;
       setState(() {
-        _error = error.toString().replaceFirst('ApiException: ', '');
+        _error = friendlyErrorMessage(error);
         _loading = false;
       });
     }

@@ -6,6 +6,7 @@ import '../../../../app/theme/app_icons.dart';
 import '../../../../core/api/api_client.dart';
 import '../../../admin/presentation/widgets/admin_motion.dart';
 import '../widgets/user_design_system.dart';
+import '../../../../core/errors/friendly_error_message.dart';
 
 enum UserToolKind { notifications, shortlist, blocked, reports }
 
@@ -25,7 +26,14 @@ class _UserToolsScreenState extends State<UserToolsScreen> {
   bool _working = false;
   String? _error;
   List<Map<String, dynamic>> _items = [];
+  int? _total;
+  bool _loadingMore = false;
   final Map<String, Uint8List> _avatars = {};
+
+  // Only shortlist/blocked got real backend pagination - notifications stays capped at
+  // take=100 and reports is unbounded-but-small, neither changed by this.
+  bool get _paginated => widget.kind == UserToolKind.shortlist || widget.kind == UserToolKind.blocked;
+  int get _pageSize => widget.kind == UserToolKind.shortlist ? 500 : 200;
 
   String get _title => switch (widget.kind) {
     UserToolKind.notifications => 'Notifications',
@@ -55,10 +63,11 @@ class _UserToolsScreenState extends State<UserToolsScreen> {
       if (!mounted) return;
       setState(() {
         _items = raw is List ? raw.whereType<Map>().map((e) => Map<String, dynamic>.from(e)).toList() : [];
+        _total = (response['totalCount'] as num?)?.toInt() ?? _items.length;
       });
       if (widget.kind == UserToolKind.shortlist) _loadAvatars();
     } catch (error) {
-      if (mounted) setState(() => _error = error.toString().replaceFirst('ApiException: ', ''));
+      if (mounted) setState(() => _error = friendlyErrorMessage(error));
     } finally {
       if (mounted) setState(() => _loading = false);
     }
@@ -73,6 +82,27 @@ class _UserToolsScreenState extends State<UserToolsScreen> {
       widget.apiClient.getBytes('/user-profile/$userId/primary-photo', authenticated: true).then((bytes) {
         if (mounted) setState(() => _avatars[userId] = bytes);
       }).catchError((_) {});
+    }
+  }
+
+  Future<void> _loadMore() async {
+    if (!_paginated || !mounted) return;
+    setState(() => _loadingMore = true);
+    try {
+      final nextPage = (_items.length / _pageSize).floor() + 1;
+      final response = await widget.apiClient.get('$_endpoint?page=$nextPage&pageSize=$_pageSize', authenticated: true);
+      final raw = response['data'];
+      if (!mounted) return;
+      final more = raw is List ? raw.whereType<Map>().map((e) => Map<String, dynamic>.from(e)).toList() : <Map<String, dynamic>>[];
+      setState(() {
+        _items = [..._items, ...more];
+        _total = (response['totalCount'] as num?)?.toInt() ?? _total;
+      });
+      if (widget.kind == UserToolKind.shortlist) _loadAvatars();
+    } catch (_) {
+      /* keep the already-shown list; a transient failure here isn't worth an error screen */
+    } finally {
+      if (mounted) setState(() => _loadingMore = false);
     }
   }
 
@@ -123,7 +153,7 @@ class _UserToolsScreenState extends State<UserToolsScreen> {
         ]))))).toList())),
         SizedBox(width:double.infinity,child:FilledButton(onPressed:()=>Navigator.pop(ctx),child:const Text('Close'))),
       ])))));
-    }catch(e){if(mounted)setState(()=>_error=e.toString());}
+    }catch(e){if(mounted)setState(()=>_error=friendlyErrorMessage(e));}
   }
 
   // Mirrors ShortlistPage.tsx's remove() and BlockedUsersPage's unblock: both
@@ -142,7 +172,7 @@ class _UserToolsScreenState extends State<UserToolsScreen> {
       }
       await _load();
     } catch (error) {
-      if (mounted) setState(() => _error = error.toString().replaceFirst('ApiException: ', ''));
+      if (mounted) setState(() => _error = friendlyErrorMessage(error));
     } finally {
       if (mounted) setState(() => _working = false);
     }
@@ -154,7 +184,7 @@ class _UserToolsScreenState extends State<UserToolsScreen> {
       await widget.apiClient.put('/notifications/read-all', body: {}, authenticated: true);
       await _load();
     } catch (error) {
-      if (mounted) setState(() => _error = error.toString().replaceFirst('ApiException: ', ''));
+      if (mounted) setState(() => _error = friendlyErrorMessage(error));
     } finally {
       if (mounted) setState(() => _working = false);
     }
@@ -220,12 +250,25 @@ class _UserToolsScreenState extends State<UserToolsScreen> {
             : RefreshIndicator(
                 color: AppPalette.maroon,
                 onRefresh: _load,
-                child: ListView.separated(
-                  padding: const EdgeInsets.fromLTRB(18,18,18,30),
-                  itemCount: _items.length,
-                  separatorBuilder: (_, __) => const SizedBox(height: 10),
-                  itemBuilder: (context, index) => AdminFadeIn(delay:Duration(milliseconds:25*index),child:_card(_items[index])),
-                ),
+                child: Builder(builder: (context) {
+                  final hasMore = _paginated && _total != null && _items.length < _total!;
+                  return ListView.separated(
+                    padding: const EdgeInsets.fromLTRB(18,18,18,30),
+                    itemCount: _items.length + (hasMore ? 1 : 0),
+                    separatorBuilder: (_, __) => const SizedBox(height: 10),
+                    itemBuilder: (context, index) {
+                      if (index >= _items.length) {
+                        return Center(
+                          child: TextButton(
+                            onPressed: _loadingMore ? null : _loadMore,
+                            child: Text(_loadingMore ? 'Loading…' : 'Load more'),
+                          ),
+                        );
+                      }
+                      return AdminFadeIn(key:ValueKey(_itemId(_items[index])),delay:Duration(milliseconds:25*index),child:_card(_items[index]));
+                    },
+                  );
+                }),
               ),
     );
   }

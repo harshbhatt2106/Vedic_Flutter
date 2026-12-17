@@ -7,6 +7,7 @@ import '../../../../core/widgets/premium_select_field.dart';
 import '../../../../core/widgets/top_toast.dart';
 import '../../../admin/presentation/widgets/admin_motion.dart';
 import '../widgets/user_design_system.dart';
+import '../../../../core/errors/friendly_error_message.dart';
 
 class UserProfileEditorScreen extends StatefulWidget{
   const UserProfileEditorScreen({super.key,required this.apiClient,this.initialSection,this.onOpenReferences,this.onOpenPhotos});
@@ -374,7 +375,7 @@ class UserProfileEditorScreenState extends State<UserProfileEditorScreen>{
       options[key]=d is List?d.whereType<Map>().map((raw){final x=Map<String,dynamic>.from(raw);if(path.contains('/locations/countries'))return {'id':x['countryId'],'name':x['countryName']};if(path.contains('/locations/states'))return {'id':x['stateId'],'name':x['stateName']};if(path.contains('/locations/cities'))return {'id':x['cityId'],'name':x['cityName']};return x;}).toList():[];
       _optionErrors.remove(key);
     }catch(error){
-      if(_optionRequestTokens[key]==token){options[key]=[];_optionErrors[key]=error.toString().replaceFirst('ApiException: ','');}
+      if(_optionRequestTokens[key]==token){options[key]=[];_optionErrors[key]=friendlyErrorMessage(error);}
     }finally{
       if(_optionRequestTokens[key]==token&&mounted){
         _loadingOptions.remove(key);
@@ -470,7 +471,7 @@ class UserProfileEditorScreenState extends State<UserProfileEditorScreen>{
     await loadMasterData();
     try{final pr=await widget.apiClient.get('/user-profile/photos',authenticated:true);final pd=pr['data'];photoCount=pd is List?pd.length:0;}catch(_){photoCount=0;}
     try{final rr=await widget.apiClient.get('/user-references',authenticated:true);final rd=rr['data'];referenceCount=rd is List?rd.length:0;}catch(_){referenceCount=0;}
-    }}catch(e){error=e.toString();}}
+    }}catch(e){error=friendlyErrorMessage(e);}}
   Future<void> loadMasterData()async{
     final base=<String,String>{
       'religionId':'/reference-data/religions','motherTongueId':'/reference-data/mother-tongues',
@@ -494,7 +495,7 @@ class UserProfileEditorScreenState extends State<UserProfileEditorScreen>{
     await fetchOptions('hobbyIds','/reference-data/hobbies');
     await fetchOptions('habitIds','/reference-data/habits');
   }
-  Future<void> run(Future<void> Function() fn)async{setState(() { busy=true; error=null; });try{await fn();if(mounted)showTopToast(context,'Changes saved successfully.');await _refreshAfterSave();}catch(e){if(mounted)setState(()=>error=e.toString());}finally{if(mounted)setState(()=>busy=false);}}
+  Future<void> run(Future<void> Function() fn)async{setState(() { busy=true; error=null; });try{await fn();if(mounted)showTopToast(context,'Changes saved successfully.');await _refreshAfterSave();}catch(e){if(mounted)setState(()=>error=friendlyErrorMessage(e));}finally{if(mounted)setState(()=>busy=false);}}
   Future<void> savePersonal()async{
     final dob=DateTime.tryParse(val('dateOfBirth'));final now=DateTime.now();
     final minDate=DateTime(now.year-18,now.month,now.day);

@@ -4,6 +4,7 @@ import '../../../../core/api/api_client.dart';
 import '../../data/models/auth_models.dart';
 import '../widgets/auth_heritage_layout.dart';
 import '../widgets/auth_text_field.dart';
+import '../../../../core/errors/friendly_error_message.dart';
 
 /// Shown instead of the role dashboard when [AuthSession.mustChangePassword]
 /// is true (set at mentor creation, since their temporary password used to
@@ -83,7 +84,7 @@ class _ForceChangePasswordScreenState
     } catch (e) {
       if (!mounted) return;
       setState(
-          () => _error = e.toString().replaceFirst('ApiException: ', ''));
+          () => _error = friendlyErrorMessage(e));
     } finally {
       if (mounted) setState(() => _loading = false);
     }

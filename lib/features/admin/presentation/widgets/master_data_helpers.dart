@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 import '../../../../app/theme/app_theme.dart';
+import '../../../../core/errors/friendly_error_message.dart';
+import '../../../../core/utils/unfocus_then_pop.dart';
 
 Future<String?> showNamePrompt(
   BuildContext context, {
@@ -11,21 +13,34 @@ Future<String?> showNamePrompt(
   final controller = TextEditingController(text: initialValue);
   final result = await showDialog<String>(
     context: context,
-    builder: (dialogContext) => AlertDialog(
-      backgroundColor: AppPalette.surface,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-      title: Text(title, style: const TextStyle(color: AppPalette.darkMaroon, fontWeight: FontWeight.w700)),
-      content: TextField(
-        controller: controller,
-        autofocus: true,
-        maxLength: maxLength,
-        decoration: InputDecoration(hintText: message, counterStyle: const TextStyle(color: AppPalette.secondary)),
+    builder: (dialogContext) => PopScope(
+      // Covers the Android back button and tapping the barrier outside the
+      // dialog too - not just the Cancel/Save buttons below - since any of
+      // those closing the dialog while its TextField still holds the keyboard
+      // focus can otherwise crash with "'_dependents.isEmpty': is not true."
+      // Unfocusing first lets the keyboard's hide settle as its own frame
+      // instead of racing the dialog's removal in the same one.
+      canPop: false,
+      onPopInvokedWithResult: (didPop, result) {
+        if (didPop) return;
+        unfocusThenPop(dialogContext);
+      },
+      child: AlertDialog(
+        backgroundColor: AppPalette.surface,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+        title: Text(title, style: const TextStyle(color: AppPalette.darkMaroon, fontWeight: FontWeight.w700)),
+        content: TextField(
+          controller: controller,
+          autofocus: true,
+          maxLength: maxLength,
+          decoration: InputDecoration(hintText: message, counterStyle: const TextStyle(color: AppPalette.secondary)),
+        ),
+        actionsPadding: const EdgeInsets.fromLTRB(20, 0, 20, 18),
+        actions: [
+          TextButton(onPressed: () => unfocusThenPop(dialogContext), child: const Text('Cancel')),
+          FilledButton(onPressed: () => unfocusThenPop(dialogContext, controller.text), child: const Text('Save')),
+        ],
       ),
-      actionsPadding: const EdgeInsets.fromLTRB(20, 0, 20, 18),
-      actions: [
-        TextButton(onPressed: () => Navigator.pop(dialogContext), child: const Text('Cancel')),
-        FilledButton(onPressed: () => Navigator.pop(dialogContext, controller.text), child: const Text('Save')),
-      ],
     ),
   );
   controller.dispose();
@@ -108,11 +123,15 @@ Future<void> confirmAndDelete(
   if (confirmed != true) return;
   try {
     await delete();
+    // The calling screen may have been navigated away from (and disposed)
+    // while delete() was in flight - reload() closures commonly touch that
+    // State's own fields/controllers/setState, which throws once disposed.
+    if (!context.mounted) return;
     await reload();
     if (context.mounted) await showSimpleAlert(context, title: 'Master Data', message: successMessage);
   } catch (error) {
     if (context.mounted) {
-      await showSimpleAlert(context, title: 'Unable to delete', message: error.toString().replaceFirst('ApiException: ', ''));
+      await showSimpleAlert(context, title: 'Unable to delete', message: friendlyErrorMessage(error));
     }
   }
 }

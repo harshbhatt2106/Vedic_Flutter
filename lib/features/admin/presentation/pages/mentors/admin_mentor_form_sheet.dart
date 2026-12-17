@@ -7,6 +7,8 @@ import '../../../../../core/api/api_client.dart';
 import '../../../../../core/widgets/premium_select_field.dart';
 import '../../../data/models/admin_member.dart';
 import '../../../data/models/admin_mentor_models.dart';
+import '../../../../../core/errors/friendly_error_message.dart';
+import '../../../../../core/utils/unfocus_then_pop.dart';
 
 /// Mirrors AdminMentorsPage.xaml.cs's EditAsync (AdminMentorsPage.xaml.cs) +
 /// AdminMentorService.CreateAsync/UpdateAsync (AdminManagementServices.cs).
@@ -130,7 +132,7 @@ class _AdminMentorFormSheetState extends State<AdminMentorFormSheet> {
       if (!mounted) return;
       setState(() {
         _loadingLocations = false;
-        _formError = error.toString().replaceFirst('ApiException: ', '');
+        _formError = friendlyErrorMessage(error);
       });
     }
   }
@@ -160,7 +162,7 @@ class _AdminMentorFormSheetState extends State<AdminMentorFormSheet> {
       if (!mounted || token != _stateRequestToken) return;
       setState(() {
         _loadingStates = false;
-        _formError = error.toString().replaceFirst('ApiException: ', '');
+        _formError = friendlyErrorMessage(error);
       });
     }
   }
@@ -186,7 +188,7 @@ class _AdminMentorFormSheetState extends State<AdminMentorFormSheet> {
       if (!mounted || token != _cityRequestToken) return;
       setState(() {
         _loadingCities = false;
-        _formError = error.toString().replaceFirst('ApiException: ', '');
+        _formError = friendlyErrorMessage(error);
       });
     }
   }
@@ -215,7 +217,7 @@ class _AdminMentorFormSheetState extends State<AdminMentorFormSheet> {
         _formError = null;
       });
     } catch (error) {
-      setState(() => _formError = error.toString());
+      setState(() => _formError = friendlyErrorMessage(error));
     }
   }
 
@@ -292,11 +294,11 @@ class _AdminMentorFormSheetState extends State<AdminMentorFormSheet> {
       if (!mounted) return;
       final serverMessage = response['message']?.toString();
       final fallback = _editing ? 'Mentor details updated.' : 'Mentor created.';
-      Navigator.of(context).pop(serverMessage == null || serverMessage.trim().isEmpty ? fallback : serverMessage);
+      unfocusThenPop(context, serverMessage == null || serverMessage.trim().isEmpty ? fallback : serverMessage);
     } catch (error) {
       if (!mounted) return;
       setState(() {
-        _formError = error.toString().replaceFirst('ApiException: ', '').replaceFirst('Exception: ', '');
+        _formError = friendlyErrorMessage(error).replaceFirst('Exception: ', '');
         _saving = false;
       });
     }
@@ -334,7 +336,9 @@ class _AdminMentorFormSheetState extends State<AdminMentorFormSheet> {
             const SizedBox(height: 16),
             Row(children: [
               Expanded(child: Text(_editing ? 'Edit Mentor' : 'Add Mentor', style: Theme.of(context).textTheme.titleLarge)),
-              IconButton(onPressed: _saving ? null : () => Navigator.pop(context), icon: const Icon(Icons.close)),
+              IconButton(onPressed: _saving ? null : () {
+                unfocusThenPop(context);
+              }, icon: const Icon(Icons.close)),
             ]),
             const SizedBox(height: 4),
             Align(
@@ -432,7 +436,7 @@ class _AdminMentorFormSheetState extends State<AdminMentorFormSheet> {
                 ],
                 const SizedBox(height: 18),
                 Row(children: [
-                  Expanded(child: OutlinedButton(onPressed: _saving ? null : () => Navigator.pop(context), child: const Text('Cancel'))),
+                  Expanded(child: OutlinedButton(onPressed: _saving ? null : () => unfocusThenPop(context), child: const Text('Cancel'))),
                   const SizedBox(width: 10),
                   Expanded(
                     child: ElevatedButton(

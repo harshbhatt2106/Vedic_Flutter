@@ -2,6 +2,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import '../../../../../app/theme/app_theme.dart';
 import '../../../../../core/api/api_client.dart';
+import '../../../../../core/errors/friendly_error_message.dart';
 
 /// Mirrors MentorRequestMembersPage.tsx: search a registered member who is
 /// not yet assigned to any mentor, select them, then send an assignment
@@ -87,6 +88,7 @@ class MentorRequestMembersScreenState extends State<MentorRequestMembersScreen> 
   }
 
   void _showToast(String message, {bool isError = false}) {
+    if (!mounted) return;
     setState(() { _toastMessage = message; _toastIsError = isError; });
     Future.delayed(const Duration(seconds: 3), () { if (mounted) setState(() => _toastMessage = null); });
   }
@@ -101,10 +103,11 @@ class MentorRequestMembersScreenState extends State<MentorRequestMembersScreen> 
     try {
       await widget.apiClient.post('/mentor/user-requests', body: {'userId': selected['userId']}, authenticated: true);
       _showToast('Request sent for ${selected['firstName'] ?? ''} ${selected['lastName'] ?? ''}'.trim() + '.');
+      if (!mounted) return;
       setState(() { _selected = null; _suggestions = []; _searchController.clear(); });
       await _loadRequests();
     } catch (e) {
-      _showToast(e.toString().replaceFirst('ApiException: ', ''), isError: true);
+      _showToast(friendlyErrorMessage(e), isError: true);
     } finally {
       if (mounted) setState(() => _sending = false);
     }
@@ -129,7 +132,7 @@ class MentorRequestMembersScreenState extends State<MentorRequestMembersScreen> 
       if (mounted) setState(() => _requests.removeWhere((r) => r['id']?.toString() == requestId));
       _showToast('Request deleted.');
     } catch (e) {
-      _showToast(e.toString().replaceFirst('ApiException: ', ''), isError: true);
+      _showToast(friendlyErrorMessage(e), isError: true);
     } finally {
       if (mounted) setState(() => _deleting.remove(requestId));
     }

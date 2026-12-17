@@ -4,6 +4,7 @@ import '../../../../../app/theme/app_icons.dart';
 import '../../../../../app/theme/app_theme.dart';
 import '../../../../../core/api/api_client.dart';
 import '../../../data/models/admin_payment_history.dart';
+import '../../../../../core/errors/friendly_error_message.dart';
 
 /// Mirrors AdminPaymentHistoryPage.tsx / PaymentsController.cs:
 /// GET /payments/admin/history returns the full order history in one call
@@ -58,7 +59,7 @@ class _AdminPaymentHistoryScreenState extends State<AdminPaymentHistoryScreen> {
     } catch (error) {
       if (!mounted) return;
       setState(() {
-        _error = error.toString().replaceFirst('ApiException: ', '');
+        _error = friendlyErrorMessage(error);
         _loading = false;
       });
     }

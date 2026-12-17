@@ -3,6 +3,7 @@ import '../../../../../app/theme/app_theme.dart';
 import '../../../../../core/api/api_client.dart';
 import '../../../data/models/admin_master_item.dart';
 import '../../widgets/master_data_helpers.dart';
+import '../../../../../core/errors/friendly_error_message.dart';
 
 /// Mirrors AdminHobbiesHabitsPage.xaml.cs / AdminHobbiesHabitsService
 /// (AdminManagementServices.cs): three independent flat lists —
@@ -123,6 +124,7 @@ class _FlatListPanelState extends State<_FlatListPanel> {
   }
 
   Future<void> _load() async {
+    if (!mounted) return;
     setState(() {
       _loading = true;
       _error = null;
@@ -139,7 +141,7 @@ class _FlatListPanelState extends State<_FlatListPanel> {
     } catch (error) {
       if (!mounted) return;
       setState(() {
-        _error = error.toString().replaceFirst('ApiException: ', '');
+        _error = friendlyErrorMessage(error);
         _loading = false;
       });
     }
@@ -152,7 +154,7 @@ class _FlatListPanelState extends State<_FlatListPanel> {
       await widget.apiClient.post(widget.listPath, body: {'name': name}, authenticated: true);
       await _load();
     } catch (error) {
-      if (mounted) await showSimpleAlert(context, title: 'Master Data', message: error.toString().replaceFirst('ApiException: ', ''));
+      if (mounted) await showSimpleAlert(context, title: 'Master Data', message: friendlyErrorMessage(error));
     }
   }
 
@@ -172,7 +174,7 @@ class _FlatListPanelState extends State<_FlatListPanel> {
       await widget.apiClient.put('${widget.listPath}/$id', body: {'name': name, 'isActive': active}, authenticated: true);
       await _load();
     } catch (error) {
-      if (mounted) await showSimpleAlert(context, title: 'Master Data', message: error.toString().replaceFirst('ApiException: ', ''));
+      if (mounted) await showSimpleAlert(context, title: 'Master Data', message: friendlyErrorMessage(error));
       await _load();
     }
   }
@@ -207,6 +209,7 @@ class _FlatListPanelState extends State<_FlatListPanel> {
           if (!_loading && _error == null && visible.isEmpty)
             Padding(padding: const EdgeInsets.all(20), child: Text(query.isEmpty ? 'No ${widget.singular.toLowerCase()}s available.' : 'No matching ${widget.singular.toLowerCase()}s.', textAlign: TextAlign.center, style: const TextStyle(color: AppPalette.secondary))),
           ...visible.map((item) => MasterDataRow(
+                key: ValueKey('${widget.listPath}-${item.id}'),
                 name: item.name,
                 isActive: item.isActive,
                 onTap: () {},

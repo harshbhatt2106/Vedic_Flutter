@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import '../../../../../app/theme/app_theme.dart';
 import '../../../../../core/api/api_client.dart';
 import '../../../data/models/admin_mentor_request_models.dart';
+import '../../../../../core/errors/friendly_error_message.dart';
 
 class AdminMentorRequestsScreen extends StatefulWidget {
   const AdminMentorRequestsScreen({super.key, required this.apiClient});
@@ -52,7 +53,7 @@ class _AdminMentorRequestsScreenState extends State<AdminMentorRequestsScreen> {
       setState(() { _requests = items; _requestsLoading = false; });
     } catch (error) {
       if (!mounted) return;
-      setState(() { _requestsError = error.toString().replaceFirst('ApiException: ', ''); _requestsLoading = false; });
+      setState(() { _requestsError = friendlyErrorMessage(error); _requestsLoading = false; });
     }
   }
 
@@ -68,7 +69,7 @@ class _AdminMentorRequestsScreenState extends State<AdminMentorRequestsScreen> {
       setState(() { _mentors = items; _statsLoading = false; });
     } catch (error) {
       if (!mounted) return;
-      setState(() { _statsError = error.toString().replaceFirst('ApiException: ', ''); _statsLoading = false; });
+      setState(() { _statsError = friendlyErrorMessage(error); _statsLoading = false; });
     }
   }
 
@@ -104,7 +105,7 @@ class _AdminMentorRequestsScreenState extends State<AdminMentorRequestsScreen> {
       await _refresh();
     } catch (error) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(error.toString().replaceFirst('ApiException: ', '').replaceFirst('Exception: ', ''))));
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(friendlyErrorMessage(error).replaceFirst('Exception: ', ''))));
     } finally {
       if (mounted) setState(() => _assigningTo = null);
     }
@@ -177,6 +178,7 @@ class _AdminMentorRequestsScreenState extends State<AdminMentorRequestsScreen> {
                 Align(alignment: Alignment.centerLeft, child: Text('${requests.length} requests shown', style: const TextStyle(fontFamily: 'sans-serif', fontSize: 11, fontWeight: FontWeight.w700))),
                 const SizedBox(height: 7),
                 ...requests.map((request) => _RequestCard(
+                  key: ValueKey(request.id),
                   request: request,
                   date: _date(request.createdAtUtc),
                   assigning: _assigningTo == request.id,
@@ -247,7 +249,7 @@ class _SectionCard extends StatelessWidget {
 }
 
 class _RequestCard extends StatelessWidget {
-  const _RequestCard({required this.request, required this.date, required this.assigning, required this.onAssign});
+  const _RequestCard({super.key, required this.request, required this.date, required this.assigning, required this.onAssign});
   final AdminMentorUserRequest request;
   final String date;
   final bool assigning;

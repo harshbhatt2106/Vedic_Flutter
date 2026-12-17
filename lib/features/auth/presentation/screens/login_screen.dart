@@ -7,6 +7,7 @@ import '../../../../app/theme/app_theme.dart';
 import '../../../../app/theme/brand_mark.dart';
 import '../../../../core/api/api_client.dart';
 import '../../../../core/errors/api_exception.dart';
+import '../../../../core/utils/device_sim_check.dart';
 import '../../data/repositories/auth_repository.dart';
 import '../../domain/auth_validation.dart';
 import 'auth_role_landing_screen.dart';
@@ -63,6 +64,22 @@ class _LoginScreenState extends State<LoginScreen> {
     }
 
     setState(() => _loading = true);
+    // Same best-effort check as registration: only applies when the
+    // identifier typed is actually in mobile-number shape (not an email or
+    // username, which this check has no way to compare against the SIM) -
+    // blocks only on a confirmed mismatch, never on an inconclusive read.
+    final typedIdentifier = _identifier.text.trim();
+    if (RegExp(r'^\d{10}$').hasMatch(typedIdentifier)) {
+      final simMatch = await DeviceSimCheck.matches(typedIdentifier);
+      if (simMatch == SimMatchResult.mismatch) {
+        if (!mounted) return;
+        setState(() {
+          _loading = false;
+          _serverError = 'This mobile number is not active on this phone. Please log in with the mobile number, username, or email that belongs to this account.';
+        });
+        return;
+      }
+    }
     try {
       final session = await widget.repository.login(
         identifier: _identifier.text.trim(),

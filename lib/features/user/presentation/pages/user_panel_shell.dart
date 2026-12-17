@@ -12,6 +12,7 @@ import 'user_tools_screen.dart';
 import 'user_interests_screen.dart';
 import 'user_workspace_screen.dart';
 import 'user_account_privacy_screen.dart';
+import '../../../../core/errors/friendly_error_message.dart';
 
 class UserPanelShell extends StatefulWidget {
   const UserPanelShell({super.key, required this.apiClient, required this.session, required this.onSignOut});
@@ -357,7 +358,7 @@ class _UserPanelShellState extends State<UserPanelShell> {
       if(pending.isEmpty)await _loadAccountAccess();
     } catch(e) {
       if(SessionStore.instance.current==null){await widget.onSignOut();return;}
-      if(mounted)setState(()=>_policyError=e.toString().replaceFirst('ApiException: ',''));
+      if(mounted)setState(()=>_policyError=friendlyErrorMessage(e));
     } finally { if(mounted)setState(()=>_policyLoading=false); }
   }
   Future<Map<String,dynamic>?> _safeGet(String path) async {
@@ -458,7 +459,7 @@ class _MandatoryPrivacyGateState extends State<_MandatoryPrivacyGate>{
   Future<void> accept()async{
     if(!bottom||!confirmed||busy)return;setState(() { busy=true; error=null; });
     try{final accepted=await widget.api.post('/privacy-policy/accept-all',body:{},authenticated:true);if(accepted['success']!=true)throw Exception(accepted['message']??'Policy acceptance was not confirmed.');final r=await widget.api.get('/privacy-policy/pending-acceptance',authenticated:true);if(r['success']!=true)throw Exception(r['message']??'Unable to verify policy acceptance.');final d=r['data'];if(d is List&&d.isNotEmpty)throw Exception('Some required policies are still pending. Please review and accept again.');widget.onAccepted();}
-    catch(e){if(mounted)setState(()=>error=e.toString());}
+    catch(e){if(mounted)setState(()=>error=friendlyErrorMessage(e));}
     finally{if(mounted)setState(()=>busy=false);}
   }
   @override Widget build(BuildContext context)=>PopScope(canPop:false,child:Scaffold(

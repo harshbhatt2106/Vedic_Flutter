@@ -6,6 +6,7 @@ import '../../../../app/theme/app_icons.dart';
 import '../../../../core/api/api_client.dart';
 import '../../../admin/presentation/widgets/admin_motion.dart';
 import '../widgets/user_design_system.dart';
+import '../../../../core/errors/friendly_error_message.dart';
 
 class UserPhotosScreen extends StatefulWidget{
   const UserPhotosScreen({super.key,required this.apiClient});
@@ -17,7 +18,7 @@ class _UserPhotosScreenState extends State<UserPhotosScreen>{
   final picker=ImagePicker();
   final Map<String,Uint8List> cache={};
   @override void initState(){super.initState();load();}
-  Future<void> load()async{setState(() { loading=true; error=null; });try{final r=await widget.apiClient.get('/user-profile/photos',authenticated:true);final d=r['data'];photos=d is List?d.whereType<Map>().map((x)=>Map<String,dynamic>.from(x)).toList():[];for(final p in photos){final id=p['id']?.toString()??'';if(id.isNotEmpty&&!cache.containsKey(id)){try{cache[id]=await widget.apiClient.getBytes('/user-profile/photos/'+id+'/content',authenticated:true);}catch(_){}}}}catch(e){error=e.toString();}finally{if(mounted)setState(()=>loading=false);}}
+  Future<void> load()async{setState(() { loading=true; error=null; });try{final r=await widget.apiClient.get('/user-profile/photos',authenticated:true);final d=r['data'];photos=d is List?d.whereType<Map>().map((x)=>Map<String,dynamic>.from(x)).toList():[];for(final p in photos){final id=p['id']?.toString()??'';if(id.isNotEmpty&&!cache.containsKey(id)){try{cache[id]=await widget.apiClient.getBytes('/user-profile/photos/'+id+'/content',authenticated:true);}catch(_){}}}}catch(e){error=friendlyErrorMessage(e);}finally{if(mounted)setState(()=>loading=false);}}
   Future<void> upload() async {
     if (photos.length >= 6) { setState(()=>error='You can upload up to 6 photos.'); return; }
     final file=await picker.pickImage(source:ImageSource.gallery,imageQuality:88);
@@ -33,7 +34,7 @@ class _UserPhotosScreenState extends State<UserPhotosScreen>{
       await widget.apiClient.postMultipartFile('/user-profile/photos',bytes:bytes,filename:file.name,fieldName:'photo',authenticated:true);
       uploaded=true;
     } catch(e){
-      if(mounted)setState(()=>error=e.toString());
+      if(mounted)setState(()=>error=friendlyErrorMessage(e));
     } finally {
       if(mounted)setState(()=>busy=false);
     }
@@ -65,7 +66,7 @@ class _UserPhotosScreenState extends State<UserPhotosScreen>{
       }
       if(mounted)await load();
     }catch(e){
-      if(mounted)setState(()=>error=e.toString());
+      if(mounted)setState(()=>error=friendlyErrorMessage(e));
     }finally{
       if(mounted)setState(()=>busy=false);
     }
@@ -108,7 +109,7 @@ class _UserPhotosScreenState extends State<UserPhotosScreen>{
               itemBuilder:(context,i){
                 if(i==photos.length)return _addTile();
                 final p=photos[i];final id=p['id']?.toString()??'';final primary=p['isPrimary']==true;
-                return AdminFadeIn(delay:Duration(milliseconds:25*i),child:_photoTile(p,id,primary,cache[id]));
+                return AdminFadeIn(key:ValueKey(id),delay:Duration(milliseconds:25*i),child:_photoTile(p,id,primary,cache[id]));
               },
             ),
         ]);

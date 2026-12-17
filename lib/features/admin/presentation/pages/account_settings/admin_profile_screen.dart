@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import '../../../../../app/theme/app_theme.dart';
 import '../../../../../core/api/api_client.dart';
+import '../../../../../core/errors/friendly_error_message.dart';
 
 /// Mirrors AdminProfilePage.xaml.cs / AdminProfileService: GET /account.
 /// Read-only — the MAUI Admin profile page has no edit controls (unlike the
@@ -42,7 +43,7 @@ class _AdminProfileScreenState extends State<AdminProfileScreen> {
     } catch (error) {
       if (!mounted) return;
       setState(() {
-        _error = error.toString().replaceFirst('ApiException: ', '');
+        _error = friendlyErrorMessage(error);
         _loading = false;
       });
     }

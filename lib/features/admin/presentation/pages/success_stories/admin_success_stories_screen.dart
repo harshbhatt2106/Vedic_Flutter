@@ -3,6 +3,8 @@ import 'package:flutter/services.dart';
 import '../../../../../app/theme/app_theme.dart';
 import '../../../../../core/api/api_client.dart';
 import '../../../data/models/admin_success_story.dart';
+import '../../../../../core/errors/friendly_error_message.dart';
+import '../../../../../core/utils/unfocus_then_pop.dart';
 
 /// Mirrors AdminSuccessStoriesPage.xaml.cs / AdminSuccessStoriesService
 /// (AdminManagementServices.cs): GET/POST/PUT/DELETE /admin/success-stories,
@@ -47,7 +49,7 @@ class _AdminSuccessStoriesScreenState extends State<AdminSuccessStoriesScreen> {
     } catch (error) {
       if (!mounted) return;
       setState(() {
-        _error = error.toString().replaceFirst('ApiException: ', '');
+        _error = friendlyErrorMessage(error);
         _loading = false;
       });
     }
@@ -120,7 +122,7 @@ class _AdminSuccessStoriesScreenState extends State<AdminSuccessStoriesScreen> {
       context: context,
       builder: (dialogContext) => AlertDialog(
         title: const Text('Error'),
-        content: Text(error.toString().replaceFirst('ApiException: ', '')),
+        content: Text(friendlyErrorMessage(error)),
         actions: [TextButton(onPressed: () => Navigator.pop(dialogContext), child: const Text('OK'))],
       ),
     );
@@ -168,6 +170,7 @@ class _AdminSuccessStoriesScreenState extends State<AdminSuccessStoriesScreen> {
             const _StateCard(message: 'No success stories yet.'),
           if (_stories.isNotEmpty)
             ..._stories.map((story) => _StoryCard(
+                  key: ValueKey(story.id),
                   story: story,
                   dateLabel: _dateLabel(story.marriedOn),
                   onEdit: () => _openForm(story),
@@ -181,7 +184,7 @@ class _AdminSuccessStoriesScreenState extends State<AdminSuccessStoriesScreen> {
 }
 
 class _StoryCard extends StatelessWidget {
-  const _StoryCard({required this.story, required this.dateLabel, required this.onEdit, required this.onTogglePublish, required this.onDelete});
+  const _StoryCard({super.key, required this.story, required this.dateLabel, required this.onEdit, required this.onTogglePublish, required this.onDelete});
   final AdminSuccessStory story;
   final String dateLabel;
   final VoidCallback onEdit;
@@ -355,11 +358,11 @@ class _StoryFormSheetState extends State<_StoryFormSheet> {
         await widget.apiClient.post('/admin/success-stories', body: body, authenticated: true);
       }
       if (!mounted) return;
-      Navigator.of(context).pop(true);
+      unfocusThenPop(context, true);
     } catch (error) {
       if (!mounted) return;
       setState(() {
-        _error = error.toString().replaceFirst('ApiException: ', '');
+        _error = friendlyErrorMessage(error);
         _saving = false;
       });
     }
@@ -503,7 +506,7 @@ class _StoryFormSheetState extends State<_StoryFormSheet> {
             const SizedBox(height: 18),
             Row(children: [
               Expanded(child: Text(_isEdit ? 'Edit Story' : 'Add Success Story', style: Theme.of(context).textTheme.titleLarge)),
-              IconButton(onPressed: () => Navigator.of(context).pop(false), icon: const Icon(Icons.close)),
+              IconButton(onPressed: () => unfocusThenPop(context, false), icon: const Icon(Icons.close)),
             ]),
             const SizedBox(height: 10),
             _buildPicker(

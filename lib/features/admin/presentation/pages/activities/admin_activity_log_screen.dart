@@ -4,6 +4,7 @@ import '../../../../../app/theme/app_theme.dart';
 import '../../../../../core/api/api_client.dart';
 import '../../../../../core/widgets/premium_select_field.dart';
 import '../../../data/models/admin_audit_log.dart';
+import '../../../../../core/errors/friendly_error_message.dart';
 
 class AdminActivityLogScreen extends StatefulWidget {
   const AdminActivityLogScreen({super.key, required this.apiClient});
@@ -55,7 +56,7 @@ class _AdminActivityLogScreenState extends State<AdminActivityLogScreen> {
     } catch (error) {
       if (!mounted) return;
       setState(() {
-        _error = error.toString().replaceFirst('ApiException: ', '');
+        _error = friendlyErrorMessage(error);
         _loading = false;
       });
     }
@@ -216,7 +217,7 @@ class _AdminActivityLogScreenState extends State<AdminActivityLogScreen> {
             _ActivityStateCard(title: 'Could not load activities', message: _error!, action: TextButton.icon(onPressed: _load, icon: const Icon(Icons.refresh), label: const Text('Retry'))),
           if (!_loading && _error == null && items.isEmpty)
             _ActivityStateCard(title: 'No activities found', message: _hasFilters ? 'Try changing or clearing your filters.' : 'The API returned no activity records.', icon: Icons.history),
-          if (items.isNotEmpty) ...items.map((item) => _ActivityCard(item: item, dateTime: _dateTime, humanize: _humanize, onTap: () => _showDetails(item))),
+          if (items.isNotEmpty) ...items.map((item) => _ActivityCard(key: ValueKey(item.id), item: item, dateTime: _dateTime, humanize: _humanize, onTap: () => _showDetails(item))),
           const SizedBox(height: 8),
           const Text('The backend returns the latest 100 records for this page. Filters and search are applied on the device.', style: TextStyle(fontFamily: 'sans-serif', fontSize: 10, color: AppPalette.secondary)),
         ],
@@ -246,7 +247,7 @@ class _SummaryCard extends StatelessWidget {
 }
 
 class _ActivityCard extends StatelessWidget {
-  const _ActivityCard({required this.item, required this.dateTime, required this.humanize, required this.onTap});
+  const _ActivityCard({super.key, required this.item, required this.dateTime, required this.humanize, required this.onTap});
   final AdminAuditLog item;
   final String Function(DateTime?) dateTime;
   final String Function(String) humanize;
