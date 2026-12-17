@@ -87,8 +87,8 @@ void main() {
   });
 
   testWidgets('standard and compact fields respect shared minimum heights', (tester) async {
-    tester.view.physicalSize = const Size(640, 1280));
-    tester.view.devicePixelRatio = 2);
+    tester.view.physicalSize = const Size(640, 1280);
+    tester.view.devicePixelRatio = 2;
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
 
@@ -134,8 +134,8 @@ void main() {
   });
 
   testWidgets('anchored dropdown remains within a narrow viewport', (tester) async {
-    tester.view.physicalSize = const Size(320, 640));
-    tester.view.devicePixelRatio = 1);
+    tester.view.physicalSize = const Size(320, 640);
+    tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
 
