@@ -98,24 +98,88 @@ class _UserReferencesScreenState extends State<UserReferencesScreen>{
     ++_stateRequestToken;++_cityRequestToken;
     setState(() { editingId=item['referenceId']?.toString(); name.text=item['name']?.toString()??''; phone.text=item['phoneNumber']?.toString()??''; city.text=cityId?.toString()??''; relation.text=item['relationshipWithUser']?.toString()??'';selectedCountryId=null;selectedStateId=null;selectedCityId=null;states=[];cities=[];busy=true;_statesLoading=true;_citiesLoading=true; });
     try{
-      // The reference API stores CityId only. Resolve its parent selectors exactly as the web editor does.
-      for(final countryItem in countries){
-        final countryId=(countryItem['countryId'] as num?)?.toInt();if(countryId==null)continue;
-        final stateResponse=await widget.apiClient.get('/locations/states?countryId=$countryId',authenticated:true);
-        final stateData=stateResponse['data'];
-        final stateItems=stateData is List?stateData.whereType<Map>().map((x)=>Map<String,dynamic>.from(x)).toList():<Map<String,dynamic>>[];
-        for(final stateItem in stateItems){
-          final stateId=(stateItem['stateId'] as num?)?.toInt();if(stateId==null)continue;
-          final cityResponse=await widget.apiClient.get('/locations/cities?stateId=$stateId',authenticated:true);
-          final cityData=cityResponse['data'];
-          final cityItems=cityData is List?cityData.whereType<Map>().map((x)=>Map<String,dynamic>.from(x)).toList():<Map<String,dynamic>>[];
-          if(cityItems.any((x)=>(x['cityId'] as num?)?.toInt()==cityId)){
-            if(mounted)setState((){selectedCountryId=countryId;selectedStateId=stateId;selectedCityId=cityId;states=stateItems;cities=cityItems;});
-            return;
+      // The reference API stores CityId only. Resolve its parent selectors
+      // through the existing location endpoints without serial country × state
+      // round-trips. Requests are bounded in batches to protect the API.
+      if (cityId == null) {
+        if (mounted) {
+          setState(() {
+            error = 'Could not resolve this contact city. Select country, state and city again.';
+            _statesLoading = false;
+            _citiesLoading = false;
+          });
+        }
+        return;
+      }
+
+      final countryItems = countries
+          .map((item) => Map<String, dynamic>.from(item))
+          .where((item) => item['countryId'] is num)
+          .toList();
+      final stateEntries = <Map<String, dynamic>>[];
+
+      for (var offset = 0; offset < countryItems.length; offset += 8) {
+        if (!mounted) return;
+        final batch = countryItems.skip(offset).take(8).toList();
+        final responses = await Future.wait(batch.map((countryItem) async {
+          final countryId = (countryItem['countryId'] as num).toInt();
+          final response = await widget.apiClient.get(
+            '/locations/states?countryId=$countryId',
+            authenticated: true,
+          );
+          final raw = response['data'];
+          final items = raw is List
+              ? raw.whereType<Map>().map((item) => Map<String, dynamic>.from(item)).toList()
+              : <Map<String, dynamic>>[];
+          return {'countryId': countryId, 'states': items};
+        }));
+        for (final response in responses) {
+          final countryId = response['countryId'] as int;
+          final items = response['states'] as List<Map<String, dynamic>>;
+          for (final stateItem in items) {
+            final stateId = (stateItem['stateId'] as num?)?.toInt();
+            if (stateId == null) continue;
+            stateEntries.add({
+              'countryId': countryId,
+              'stateId': stateId,
+              'stateItem': stateItem,
+              'states': items,
+            });
           }
         }
       }
-      if(mounted)setState((){error='Could not resolve this contact city. Select country, state and city again.';_statesLoading=false;_citiesLoading=false;});
+
+      for (var offset = 0; offset < stateEntries.length; offset += 8) {
+        if (!mounted) return;
+        final batch = stateEntries.skip(offset).take(8).toList();
+        final responses = await Future.wait(batch.map((entry) async {
+          final response = await widget.apiClient.get(
+            '/locations/cities?stateId=${entry['stateId']}',
+            authenticated: true,
+          );
+          final raw = response['data'];
+          final items = raw is List
+              ? raw.whereType<Map>().map((item) => Map<String, dynamic>.from(item)).toList()
+              : <Map<String, dynamic>>[];
+          return {'entry': entry, 'cities': items};
+        }));
+        for (final response in responses) {
+          final entry = response['entry'] as Map<String, dynamic>;
+          final cityItems = response['cities'] as List<Map<String, dynamic>>;
+          if (!cityItems.any((item) => (item['cityId'] as num?)?.toInt() == cityId)) continue;
+          if (mounted) {
+            setState(() {
+              selectedCountryId = entry['countryId'] as int;
+              selectedStateId = entry['stateId'] as int;
+              selectedCityId = cityId;
+              states = entry['states'] as List<Map<String, dynamic>>;
+              cities = cityItems;
+            });
+          }
+          return;
+        }
+      }
+
     }catch(e){if(mounted)setState(()=>error=friendlyErrorMessage(e));}
     finally{if(mounted)setState((){busy=false;_statesLoading=false;_citiesLoading=false;});}
   }

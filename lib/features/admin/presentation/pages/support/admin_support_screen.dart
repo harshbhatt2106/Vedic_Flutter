@@ -40,6 +40,7 @@ class _AdminSupportScreenState extends State<AdminSupportScreen> {
       _replyControllers.putIfAbsent(ticketId, () => TextEditingController());
 
   Future<void> _load() async {
+    if (!mounted) return;
     setState(() {
       _loading = true;
       _error = null;

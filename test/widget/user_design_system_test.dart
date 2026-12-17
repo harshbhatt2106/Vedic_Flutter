@@ -6,8 +6,8 @@ import '../../lib/features/user/presentation/widgets/user_design_system.dart';
 
 void main() {
   testWidgets('User dashboard building blocks fit a narrow phone viewport', (tester) async {
-    await tester.view.setPhysicalSize(const Size(320, 640));
-    await tester.view.setDevicePixelRatio(1);
+    tester.view.physicalSize = const Size(320, 640));
+    tester.view.devicePixelRatio = 1);
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
 
@@ -47,8 +47,8 @@ void main() {
   });
 
   testWidgets('User dashboard building blocks remain balanced on a wider phone', (tester) async {
-    await tester.view.setPhysicalSize(const Size(430, 932));
-    await tester.view.setDevicePixelRatio(1);
+    tester.view.physicalSize = const Size(430, 932));
+    tester.view.devicePixelRatio = 1);
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
 
