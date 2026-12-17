@@ -64,7 +64,7 @@ class ApiClient {
           : jsonDecode(response.body);
       if (decoded is! Map<String, dynamic>) {
         throw ApiException(
-            message: 'The server returned an unexpected response.',
+            message: 'Something went wrong. Please try again.',
             statusCode: response.statusCode);
       }
       if (response.statusCode < 200 || response.statusCode >= 300) {
@@ -88,7 +88,7 @@ class ApiClient {
               'The request timed out. Check your connection and try again.');
     } on FormatException {
       throw const ApiException(
-          message: 'The server returned an unreadable response.');
+          message: 'Something went wrong. Please try again.');
     } catch (_) {
       throw const ApiException(
           message:
@@ -155,7 +155,7 @@ class ApiClient {
           : jsonDecode(response.body);
       if (decoded is! Map<String, dynamic>) {
         throw ApiException(
-            message: 'The server returned an unexpected response.',
+            message: 'Something went wrong. Please try again.',
             statusCode: response.statusCode);
       }
       if (response.statusCode < 200 || response.statusCode >= 300) {
@@ -179,7 +179,7 @@ class ApiClient {
               'The request timed out. Check your connection and try again.');
     } on FormatException {
       throw const ApiException(
-          message: 'The server returned an unreadable response.');
+          message: 'Something went wrong. Please try again.');
     } catch (_) {
       throw const ApiException(
           message:
@@ -237,7 +237,7 @@ class ApiClient {
           : jsonDecode(response.body);
       if (decoded is! Map<String, dynamic>)
         throw ApiException(
-            message: 'The server returned an unexpected response.',
+            message: 'Something went wrong. Please try again.',
             statusCode: response.statusCode);
       if (response.statusCode < 200 || response.statusCode >= 300) {
         final message = decoded['message']?.toString().trim();
@@ -259,7 +259,7 @@ class ApiClient {
               'The request timed out. Check your connection and try again.');
     } on FormatException {
       throw const ApiException(
-          message: 'The server returned an unreadable response.');
+          message: 'Something went wrong. Please try again.');
     } catch (_) {
       throw const ApiException(
           message:
@@ -319,7 +319,7 @@ class ApiClient {
           : jsonDecode(response.body);
       if (decoded is! Map<String, dynamic>) {
         throw ApiException(
-            message: 'The server returned an unexpected response.',
+            message: 'Something went wrong. Please try again.',
             statusCode: response.statusCode);
       }
       if (response.statusCode < 200 || response.statusCode >= 300) {
@@ -342,7 +342,7 @@ class ApiClient {
               'The request timed out. Check your connection and try again.');
     } on FormatException {
       throw const ApiException(
-          message: 'The server returned an unreadable response.');
+          message: 'Something went wrong. Please try again.');
     } catch (_) {
       throw const ApiException(
           message:
@@ -443,7 +443,7 @@ class ApiClient {
           : jsonDecode(response.body);
       if (decoded is! Map<String, dynamic>)
         throw ApiException(
-            message: 'The server returned an unexpected response.',
+            message: 'Something went wrong. Please try again.',
             statusCode: response.statusCode);
       if (response.statusCode < 200 || response.statusCode >= 300) {
         final message = decoded['message']?.toString().trim();
@@ -466,7 +466,7 @@ class ApiClient {
           kind: ApiFailureKind.timeout);
     } on FormatException {
       throw const ApiException(
-          message: 'The server returned an unreadable response.');
+          message: 'Something went wrong. Please try again.');
     } catch (_) {
       throw const ApiException(
           message:
@@ -544,8 +544,8 @@ class ApiClient {
       return 'This request conflicts with existing account data. Please review and try again.';
     if (status == 429) return 'Too many attempts. Please wait and try again.';
     if (status >= 500)
-      return 'Something went wrong on the server. Please try again.';
-    return 'Request failed ($status). Please try again.';
+      return 'Something went wrong. Please try again.';
+    return 'Something went wrong. Please try again.';
   }
 
   void close() => _client.close();

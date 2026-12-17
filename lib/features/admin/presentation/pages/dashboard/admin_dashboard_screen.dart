@@ -320,7 +320,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
       child: _statsError
         ? const _DashboardMessage(icon: Icons.info_outline, message: 'Signup data is unavailable.')
         : days.isEmpty
-          ? const _DashboardMessage(icon: Icons.insert_chart_outlined, message: 'No signup history returned by the server.')
+          ? const _DashboardMessage(icon: Icons.insert_chart_outlined, message: 'No signup history available yet.')
           : SizedBox(height: 139, child: Row(
               crossAxisAlignment: CrossAxisAlignment.end,
               children: days.map((day) {

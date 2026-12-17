@@ -102,7 +102,7 @@ class _AdminReportsScreenState extends State<AdminReportsScreen> {
               eyebrow: 'ALL CLEAR',
             ),
           if (_reports.isNotEmpty) ...[
-            Text('${_reports.length} reports returned by the server', style: const TextStyle(fontFamily: 'sans-serif', fontSize: 11, fontWeight: FontWeight.w700, color: AppPalette.ink)),
+            Text('${_reports.length} reports', style: const TextStyle(fontFamily: 'sans-serif', fontSize: 11, fontWeight: FontWeight.w700, color: AppPalette.ink)),
             const SizedBox(height: 8),
             ..._reports.map((report) => _ReportCard(key: ValueKey(report.id), report: report, date: _date(report.createdAtUtc))),
           ],

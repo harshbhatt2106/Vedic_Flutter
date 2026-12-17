@@ -9,13 +9,13 @@ import '../../../../../core/config/app_config.dart';
 import '../../../../../core/storage/session_store.dart';
 import '../../../data/advertisement_realtime_service.dart';
 import '../../../../../core/errors/friendly_error_message.dart';
+import 'admin_advertiser_company_form_sheet.dart';
 
-/// Company registration and campaign creation stay Web-only
-/// (AdvertisementsPage.tsx) - this mobile screen covers what was explicitly
-/// asked for here: seeing which companies have a photo or video creative and
-/// how many views each one got, viewing/uploading/deleting that creative,
-/// filtering by company name and by active/expired status, and one-click
-/// renewing an expired campaign.
+/// Mirrors AdvertisementsPage.tsx: registering/editing a company, seeing
+/// which companies have a photo or video creative and how many views each
+/// one got, viewing/uploading/deleting that creative, filtering by company
+/// name and by active/expired status, and one-click renewing an expired
+/// campaign.
 class AdminAdvertisementsScreen extends StatefulWidget {
   const AdminAdvertisementsScreen({super.key, required this.apiClient});
   final ApiClient apiClient;
@@ -256,6 +256,19 @@ class _AdminAdvertisementsScreenState extends State<AdminAdvertisementsScreen> {
     }
   }
 
+  Future<void> _openForm([Map<String, dynamic>? company]) async {
+    final message = await showModalBottomSheet<String>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: AppPalette.surface,
+      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(22))),
+      builder: (_) => AdminAdvertiserCompanyFormSheet(apiClient: widget.apiClient, company: company),
+    );
+    if (!mounted || message == null) return;
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message)));
+    await _load();
+  }
+
   Future<void> _renew(String companyId, String companyName) async {
     final confirmed = await showDialog<bool>(
       context: context,
@@ -301,6 +314,15 @@ class _AdminAdvertisementsScreenState extends State<AdminAdvertisementsScreen> {
       Padding(
         padding: const EdgeInsets.fromLTRB(14, 12, 14, 0),
         child: Column(children: [
+          SizedBox(
+            width: double.infinity,
+            child: ElevatedButton.icon(
+              onPressed: () => _openForm(),
+              icon: const Icon(Icons.add_business_outlined),
+              label: const Text('Add Company'),
+            ),
+          ),
+          const SizedBox(height: 10),
           TextField(
             decoration: InputDecoration(
               hintText: 'Search by company, owner or mobile',
@@ -367,6 +389,7 @@ class _AdminAdvertisementsScreenState extends State<AdminAdvertisementsScreen> {
                                 company: filtered[index],
                                 busySlotKey: _busySlot,
                                 onView: _viewCreative,
+                                onEdit: _openForm,
                                 onUpload: _promptUpload,
                                 onDelete: _promptDelete,
                                 onRenew: _renew,
@@ -564,6 +587,7 @@ class _CompanyCard extends StatelessWidget {
     required this.company,
     required this.busySlotKey,
     required this.onView,
+    required this.onEdit,
     required this.onUpload,
     required this.onDelete,
     required this.onRenew,
@@ -571,6 +595,7 @@ class _CompanyCard extends StatelessWidget {
   final Map<String, dynamic> company;
   final String? busySlotKey;
   final void Function(Map<String, dynamic> company) onView;
+  final void Function(Map<String, dynamic> company) onEdit;
   final void Function(String campaignId) onUpload;
   final void Function(String campaignId, bool hasPhoto, bool hasVideo) onDelete;
   final void Function(String companyId, String companyName) onRenew;
@@ -643,6 +668,15 @@ class _CompanyCard extends StatelessWidget {
                   style: const TextStyle(
                       fontSize: 12, color: AppPalette.secondary)),
             ]),
+          ),
+          IconButton(
+            onPressed: () => onEdit(company),
+            icon: const Icon(Icons.edit_outlined, size: 18),
+            color: AppPalette.secondary,
+            tooltip: 'Edit company details',
+            visualDensity: VisualDensity.compact,
+            padding: EdgeInsets.zero,
+            constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
           ),
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),

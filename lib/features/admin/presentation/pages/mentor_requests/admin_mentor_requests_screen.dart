@@ -18,27 +18,20 @@ class _AdminMentorRequestsScreenState extends State<AdminMentorRequestsScreen> {
   String _search = '';
   String _status = 'Pending';
   bool _requestsLoading = true;
-  bool _statsLoading = true;
   String? _requestsError;
-  String? _statsError;
   String? _assigningTo;
   List<AdminMentorUserRequest> _requests = [];
-  List<AdminMentorStat> _mentors = [];
 
   @override
   void initState() {
     super.initState();
-    _refresh();
+    _loadRequests();
   }
 
   @override
   void dispose() {
     _searchController.dispose();
     super.dispose();
-  }
-
-  Future<void> _refresh() async {
-    await Future.wait([_loadRequests(), _loadStats()]);
   }
 
   Future<void> _loadRequests() async {
@@ -54,22 +47,6 @@ class _AdminMentorRequestsScreenState extends State<AdminMentorRequestsScreen> {
     } catch (error) {
       if (!mounted) return;
       setState(() { _requestsError = friendlyErrorMessage(error); _requestsLoading = false; });
-    }
-  }
-
-  Future<void> _loadStats() async {
-    setState(() { _statsLoading = true; _statsError = null; });
-    try {
-      final response = await widget.apiClient.get('/admin/mentor-stats', authenticated: true);
-      final raw = response['data'];
-      final items = raw is List
-          ? raw.whereType<Map>().map((item) => AdminMentorStat.fromJson(Map<String, dynamic>.from(item))).toList()
-          : <AdminMentorStat>[];
-      if (!mounted) return;
-      setState(() { _mentors = items; _statsLoading = false; });
-    } catch (error) {
-      if (!mounted) return;
-      setState(() { _statsError = friendlyErrorMessage(error); _statsLoading = false; });
     }
   }
 
@@ -102,7 +79,7 @@ class _AdminMentorRequestsScreenState extends State<AdminMentorRequestsScreen> {
       }
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(response['message']?.toString() ?? '${request.requestedName} assigned to ${request.mentorName}.')));
-      await _refresh();
+      await _loadRequests();
     } catch (error) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(friendlyErrorMessage(error).replaceFirst('Exception: ', ''))));
@@ -123,12 +100,12 @@ class _AdminMentorRequestsScreenState extends State<AdminMentorRequestsScreen> {
     final requests = _filteredRequests;
     return RefreshIndicator(
       color: AppPalette.maroon,
-      onRefresh: _refresh,
+      onRefresh: _loadRequests,
       child: ListView(
         physics: const AlwaysScrollableScrollPhysics(),
         padding: const EdgeInsets.fromLTRB(16, 14, 16, 28),
         children: [
-          const Text('Process requests submitted by mentors and review their direct member counts.', style: TextStyle(fontFamily: 'sans-serif', fontSize: 12, color: AppPalette.secondary)),
+          const Text('Process requests submitted by mentors.', style: TextStyle(fontFamily: 'sans-serif', fontSize: 12, color: AppPalette.secondary)),
           const SizedBox(height: 16),
           _SectionCard(
             title: 'Incoming requests',
@@ -187,41 +164,8 @@ class _AdminMentorRequestsScreenState extends State<AdminMentorRequestsScreen> {
               ],
             ]),
           ),
-          const SizedBox(height: 16),
-          _SectionCard(
-            title: 'Mentor member counts',
-            subtitle: 'Direct assignments only; deleted member accounts are excluded.',
-            child: _statsLoading && _mentors.isEmpty
-                ? const Padding(padding: EdgeInsets.all(18), child: Center(child: CircularProgressIndicator(color: AppPalette.maroon)))
-                : _statsError != null
-                    ? _StateCard(title: 'Could not load mentor counts', message: _statsError!, action: TextButton.icon(onPressed: _loadStats, icon: const Icon(Icons.refresh), label: const Text('Retry')))
-                    : _mentors.isEmpty
-                        ? const _StateCard(title: 'No mentors found', message: 'No mentor statistics were returned by the server.')
-                        : Column(children: [
-                            const Row(children: [
-                              Expanded(child: Text('Mentor', style: TextStyle(fontFamily: 'sans-serif', fontSize: 10, fontWeight: FontWeight.w700, color: AppPalette.secondary))),
-                              Text('Members', style: TextStyle(fontFamily: 'sans-serif', fontSize: 10, fontWeight: FontWeight.w700, color: AppPalette.secondary)),
-                            ]),
-                            const Divider(color: AppPalette.border),
-                            ..._mentors.map((mentor) => Padding(
-                              padding: const EdgeInsets.symmetric(vertical: 8),
-                              child: Row(children: [
-                                Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                                  Text(mentor.displayName.isEmpty ? 'Mentor' : mentor.displayName, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13)),
-                                  Text(mentor.mobileNumber, style: const TextStyle(fontFamily: 'sans-serif', fontSize: 10, color: AppPalette.secondary)),
-                                ])),
-                                Container(
-                                  constraints: const BoxConstraints(minWidth: 42),
-                                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-                                  decoration: BoxDecoration(color: AppPalette.champagne, borderRadius: BorderRadius.circular(20)),
-                                  child: Text(mentor.memberCount.toString(), textAlign: TextAlign.center, style: const TextStyle(fontWeight: FontWeight.w700, color: AppPalette.maroon)),
-                                ),
-                              ]),
-                            )),
-                          ]),
-          ),
           const SizedBox(height: 8),
-          const Text('Assign works only for Pending requests. The server looks up a registered account by the requested mobile number, assigns it to the mentor and marks the request Fulfilled. There is no Admin reject action in the current API.', style: TextStyle(fontFamily: 'sans-serif', fontSize: 10, color: AppPalette.secondary, height: 1.4)),
+          const Text('Assign works only for Pending requests. It looks up a registered account by the requested mobile number, assigns it to the mentor and marks the request Fulfilled. There is no reject action yet.', style: TextStyle(fontFamily: 'sans-serif', fontSize: 10, color: AppPalette.secondary, height: 1.4)),
         ],
       ),
     );
@@ -236,13 +180,13 @@ class _SectionCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Container(
-        padding: const EdgeInsets.all(15),
+        padding: const EdgeInsets.fromLTRB(18, 20, 18, 24),
         decoration: BoxDecoration(color: AppPalette.surface, borderRadius: BorderRadius.circular(17), border: Border.all(color: AppPalette.border)),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Text(title, style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w700)),
-          const SizedBox(height: 3),
+          const SizedBox(height: 4),
           Text(subtitle, style: const TextStyle(fontFamily: 'sans-serif', fontSize: 10, color: AppPalette.secondary)),
-          const SizedBox(height: 13),
+          const SizedBox(height: 20),
           child,
         ]),
       );
@@ -260,8 +204,8 @@ class _RequestCard extends StatelessWidget {
     final status = request.status.toLowerCase();
     final color = status == 'fulfilled' ? const Color(0xFF287A55) : status == 'rejected' ? AppPalette.error : AppPalette.gold;
     return Container(
-      margin: const EdgeInsets.only(bottom: 8),
-      padding: const EdgeInsets.all(12),
+      margin: const EdgeInsets.only(bottom: 12),
+      padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(color: AppPalette.background, borderRadius: BorderRadius.circular(13)),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Row(children: [

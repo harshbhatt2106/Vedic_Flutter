@@ -113,6 +113,64 @@ class _ProfileReviewDetailScreenState extends State<ProfileReviewDetailScreen> {
 
   bool get _canDecide => _value('approvalStatus', '').toLowerCase() == 'submittedforreview';
 
+  /// Mirrors UserProfileRepository.IsComplete(UserProfile, firstName, lastName)
+  /// field-for-field, purely to show the admin WHICH fields are missing -
+  /// the backend only returns the final isProfileComplete bool, with no
+  /// breakdown, which forces opening the full profile to guess why a
+  /// visibly-filled-looking biodata still reads "Incomplete".
+  List<String> get _missingBiodataFields {
+    final missing = <String>[];
+    void check(String label, String key) {
+      if (_value(key, '').trim().isEmpty) missing.add(label);
+    }
+
+    check('First name', 'firstName');
+    check('Last name', 'lastName');
+    check('Date of birth', 'dateOfBirth');
+    check('Gender', 'gender');
+    check('Time of birth', 'timeOfBirth');
+    check('Birth country', 'birthCountryId');
+    check('Birth state', 'birthStateId');
+    check('Birth city', 'birthCityId');
+    check('Disability status', 'disabilityStatus');
+    if (_detail?.profile['disabilityStatus'] == true) check('Disability details', 'disabilityDetails');
+    check('Religion', 'religionId');
+    check('Caste', 'casteId');
+    check('Sub-caste', 'subCasteId');
+    check('Community', 'community');
+    check('Mother tongue', 'motherTongueId');
+    check('Qualification', 'qualificationId');
+    check('Course', 'courseId');
+    check('Education field', 'educationFieldId');
+    check('Occupation', 'occupationId');
+    check('Profession', 'professionId');
+    check('Yearly income', 'yearlyIncome');
+    check('Height (feet)', 'heightFeet');
+    check('Height (inches)', 'heightInches');
+    check('Weight', 'weight');
+    check("Father's name", 'fatherName');
+    check("Mother's name", 'motherName');
+    check('Brother(s)', 'brother');
+    check('Sister(s)', 'sister');
+    check('Married brothers count', 'marriedBrotherCount');
+    check('Married sisters count', 'marriedSisterCount');
+    check("Nanaji's name", 'nanajiName');
+    check('Mosal surname', 'mosalSurname');
+    check('Marital status', 'maritalStatus');
+    if (_detail?.profile['isYearlyIncomePrivate'] != true) check('Family yearly income', 'familyYearlyIncome');
+    check('Country', 'countryId');
+    check('State', 'stateId');
+    check('City', 'cityId');
+    check('PIN code', 'pinCode');
+    check('Native place', 'nativePlace');
+    check('Area', 'area');
+    check('Residence type', 'residenceType');
+    check('Area (sq ft)', 'areaInSqFt');
+    check('Room count', 'roomCount');
+    check('About me', 'aboutMe');
+    return missing;
+  }
+
   String get _statusLabel {
     switch (_value('approvalStatus', '').toLowerCase()) {
       case 'submittedforreview': return 'Awaiting review';
@@ -429,8 +487,33 @@ class _ProfileReviewDetailScreenState extends State<ProfileReviewDetailScreen> {
               _CheckPill(label: 'Photos', value: photos.isNotEmpty ? '${photos.length} uploaded' : 'None', ok: photos.isNotEmpty),
               _CheckPill(label: 'Contacts', value: '${contacts.length} of 3', ok: contacts.length >= 3),
               _CheckPill(label: 'About me', value: about.trim().isNotEmpty ? 'Added' : 'Missing', ok: about.trim().isNotEmpty),
-              _CheckPill(label: 'Biodata', value: _value('isProfileComplete') == 'true' ? 'Complete' : 'Incomplete', ok: _value('isProfileComplete') == 'true'),
+              _CheckPill(
+                label: 'Biodata',
+                value: _missingBiodataFields.isEmpty ? 'Complete' : '${_missingBiodataFields.length} field(s) missing',
+                ok: _missingBiodataFields.isEmpty,
+              ),
             ]),
+            if (_missingBiodataFields.isNotEmpty) ...[
+              const SizedBox(height: 10),
+              Container(
+                width: double.infinity,
+                padding: const EdgeInsets.all(10),
+                decoration: BoxDecoration(color: AppPalette.error.withValues(alpha: .06), borderRadius: BorderRadius.circular(10)),
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  const Text('Missing biodata fields', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 11, color: AppPalette.error)),
+                  const SizedBox(height: 6),
+                  Wrap(spacing: 6, runSpacing: 6, children: _missingBiodataFields.map((field) => Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                    decoration: BoxDecoration(
+                      color: AppPalette.surface,
+                      borderRadius: BorderRadius.circular(20),
+                      border: Border.all(color: AppPalette.error.withValues(alpha: .3)),
+                    ),
+                    child: Text(field, style: const TextStyle(fontFamily: 'sans-serif', fontSize: 10, color: AppPalette.error)),
+                  )).toList()),
+                ]),
+              ),
+            ],
           ]),
         )),
         if (_value('approvalStatus', '').toLowerCase() == 'rejected' && _value('rejectionReason', '').isNotEmpty)

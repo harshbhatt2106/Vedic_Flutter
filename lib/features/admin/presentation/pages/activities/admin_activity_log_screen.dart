@@ -216,10 +216,8 @@ class _AdminActivityLogScreenState extends State<AdminActivityLogScreen> {
           if (!_loading && _error != null)
             _ActivityStateCard(title: 'Could not load activities', message: _error!, action: TextButton.icon(onPressed: _load, icon: const Icon(Icons.refresh), label: const Text('Retry'))),
           if (!_loading && _error == null && items.isEmpty)
-            _ActivityStateCard(title: 'No activities found', message: _hasFilters ? 'Try changing or clearing your filters.' : 'The API returned no activity records.', icon: Icons.history),
+            _ActivityStateCard(title: 'No activities found', message: _hasFilters ? 'Try changing or clearing your filters.' : 'There are no activity records yet.', icon: Icons.history),
           if (items.isNotEmpty) ...items.map((item) => _ActivityCard(key: ValueKey(item.id), item: item, dateTime: _dateTime, humanize: _humanize, onTap: () => _showDetails(item))),
-          const SizedBox(height: 8),
-          const Text('The backend returns the latest 100 records for this page. Filters and search are applied on the device.', style: TextStyle(fontFamily: 'sans-serif', fontSize: 10, color: AppPalette.secondary)),
         ],
       ),
     );

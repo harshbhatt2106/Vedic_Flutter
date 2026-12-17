@@ -408,12 +408,29 @@ class _MentorCard extends StatelessWidget {
     final active = mentor.isActive && !mentor.isDeleted;
     final color = active ? const Color(0xFF287A55) : AppPalette.error;
     return Container(
-      margin: const EdgeInsets.only(bottom: 9),
-      padding: const EdgeInsets.all(14),
-      decoration: BoxDecoration(color: AppPalette.surface, borderRadius: BorderRadius.circular(16), border: Border.all(color: AppPalette.border)),
+      margin: const EdgeInsets.only(bottom: 12),
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: AppPalette.surface,
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(color: AppPalette.border),
+        boxShadow: [BoxShadow(color: AppPalette.darkMaroon.withValues(alpha: .05), blurRadius: 16, offset: const Offset(0, 6))],
+      ),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Row(children: [
-          CircleAvatar(backgroundColor: AppPalette.champagne, foregroundColor: AppPalette.maroon, child: Text(mentor.displayName.isEmpty ? 'M' : mentor.displayName[0].toUpperCase())),
+          Container(
+            padding: const EdgeInsets.all(2),
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              gradient: const LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [AppPalette.champagne, AppPalette.gold]),
+            ),
+            child: CircleAvatar(
+              radius: 20,
+              backgroundColor: AppPalette.surface,
+              foregroundColor: AppPalette.maroon,
+              child: Text(mentor.displayName.isEmpty ? 'M' : mentor.displayName[0].toUpperCase(), style: const TextStyle(fontWeight: FontWeight.w700)),
+            ),
+          ),
           const SizedBox(width: 10),
           Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Text(mentor.displayName, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 14), maxLines: 1, overflow: TextOverflow.ellipsis),
@@ -426,13 +443,49 @@ class _MentorCard extends StatelessWidget {
         Text('Mobile: ${mentor.mobileNumber}', style: const TextStyle(fontFamily: 'sans-serif', fontSize: 11, color: AppPalette.secondary)),
         Text(mentor.mentorCode == null || mentor.mentorCode!.trim().isEmpty ? 'Referral code: —' : 'Referral code: ${mentor.mentorCode}', style: const TextStyle(fontFamily: 'sans-serif', fontSize: 11, color: AppPalette.secondary)),
         const Divider(height: 18, color: AppPalette.border),
-        Wrap(spacing: 4, runSpacing: 0, children: [
-          TextButton.icon(onPressed: onView, icon: const Icon(Icons.visibility_outlined, size: 15), label: const Text('Profile')),
-          TextButton.icon(onPressed: onMembers, icon: const Icon(Icons.groups_outlined, size: 15), label: const Text('Members')),
-          TextButton.icon(onPressed: onToggle, icon: Icon(active ? Icons.pause_circle_outline : Icons.play_circle_outline, size: 15), label: Text(active ? 'Deactivate' : 'Activate')),
-          TextButton.icon(onPressed: onDelete, icon: const Icon(Icons.delete_outline, size: 15, color: AppPalette.error), label: const Text('Delete', style: TextStyle(color: AppPalette.error))),
+        Wrap(spacing: 8, runSpacing: 8, children: [
+          _MentorActionChip(onTap: onView, icon: Icons.visibility_outlined, label: 'Profile', color: const Color(0xFF2E6F9E)),
+          _MentorActionChip(onTap: onMembers, icon: Icons.groups_outlined, label: 'Members', color: AppPalette.gold),
+          _MentorActionChip(
+            onTap: onToggle,
+            icon: active ? Icons.pause_circle_outline : Icons.play_circle_outline,
+            label: active ? 'Deactivate' : 'Activate',
+            color: active ? const Color(0xFF0E7C86) : const Color(0xFF287A55),
+          ),
+          _MentorActionChip(onTap: onDelete, icon: Icons.delete_outline, label: 'Delete', color: AppPalette.error),
         ]),
       ]),
+    );
+  }
+}
+
+class _MentorActionChip extends StatelessWidget {
+  const _MentorActionChip({required this.onTap, required this.icon, required this.label, required this.color});
+  final VoidCallback? onTap;
+  final IconData icon;
+  final String label;
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) {
+    final disabled = onTap == null;
+    final tone = disabled ? AppPalette.secondary : color;
+    return Material(
+      color: tone.withValues(alpha: disabled ? .06 : .12),
+      borderRadius: BorderRadius.circular(30),
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(30),
+        splashColor: tone.withValues(alpha: .2),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 9),
+          child: Row(mainAxisSize: MainAxisSize.min, children: [
+            Icon(icon, size: 15, color: tone),
+            const SizedBox(width: 6),
+            Text(label, style: TextStyle(fontFamily: 'sans-serif', fontSize: 12, fontWeight: FontWeight.w700, color: tone)),
+          ]),
+        ),
+      ),
     );
   }
 }

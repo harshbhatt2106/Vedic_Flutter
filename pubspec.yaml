@@ -1,7 +1,7 @@
 name: vedicvivah_mobile
 description: VedicVivah premium matrimonial mobile application.
 publish_to: none
-version: 1.0.0+1
+version: 1.1.0+3
 
 environment:
   sdk: ">=3.6.0 <4.0.0"
@@ -32,13 +32,10 @@ flutter:
     - assets/images/
     - assets/icons/
 
-# Generates android/app/src/main/res/mipmap-anydpi-v26/ic_launcher.xml plus the
-# foreground/background PNGs it references - without this, Android 8+ shows a
-# plain square icon instead of the round/squircle/themed shape every other
-# app on the launcher gets. Run: dart run flutter_launcher_icons
+# Plain (non-adaptive) square launcher icon from the branded Play Store
+# asset - the old app's icon shape, not the round/squircle Android 8+ style.
+# Run: dart run flutter_launcher_icons
 flutter_launcher_icons:
   android: true
   ios: false
-  image_path: "assets/images/vedicvivah_logo.png"
-  adaptive_icon_background: "#FFFFFF"
-  adaptive_icon_foreground: "assets/images/vedicvivah_logo.png"
+  image_path: "assets/images/app_icon_512x512.png"

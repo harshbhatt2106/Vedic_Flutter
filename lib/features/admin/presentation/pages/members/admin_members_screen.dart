@@ -502,7 +502,7 @@ class _AdminMembersScreenState extends State<AdminMembersScreen> {
               Text(member.displayName, style: const TextStyle(fontFamily: 'sans-serif', color: AppPalette.secondary, fontSize: 12)),
               const SizedBox(height: 16),
               if (_mentors.isEmpty)
-                const Text('No active mentors were returned by the server.')
+                const Text('No active mentors are available.')
               else
                 PremiumSelectField<String>(
                   key: ValueKey('mentor-${member.userId}'),
@@ -513,7 +513,7 @@ class _AdminMembersScreenState extends State<AdminMembersScreen> {
                     label: mentor['name']?.toString() ?? 'Mentor',
                   )).toList(),
                   onChanged: busy ? null : (value) => setSheetState(() => selectedMentorId = value ?? ''),
-                  emptyText: 'No active mentors were returned by the server.',
+                  emptyText: 'No active mentors are available.',
                 ),
               const SizedBox(height: 14),
               if (member.mentorUserId != null && member.mentorUserId!.isNotEmpty)
@@ -712,7 +712,7 @@ class _AdminMembersScreenState extends State<AdminMembersScreen> {
             SliverPadding(
               padding: const EdgeInsets.fromLTRB(16, 0, 16, 28),
               sliver: SliverToBoxAdapter(
-                child: _MemberStateCard(title: 'No members found', message: _hasFilters ? 'Try changing or clearing the search and filters.' : 'The API returned an empty member list.', action: _hasFilters ? TextButton(onPressed: _clearFilters, child: const Text('Clear filters')) : null),
+                child: _MemberStateCard(title: 'No members found', message: _hasFilters ? 'Try changing or clearing the search and filters.' : 'There are no members yet.', action: _hasFilters ? TextButton(onPressed: _clearFilters, child: const Text('Clear filters')) : null),
               ),
             ),
           if (_members.isNotEmpty) ...[
@@ -761,12 +761,6 @@ class _AdminMembersScreenState extends State<AdminMembersScreen> {
                 ]),
               ),
           ],
-          const SliverPadding(
-            padding: EdgeInsets.fromLTRB(16, 10, 16, 28),
-            sliver: SliverToBoxAdapter(
-              child: Text('The API returns newest accounts first and limits each request to 200 records. This screen requests 10 per page.', style: TextStyle(fontFamily: 'sans-serif', fontSize: 10, color: AppPalette.secondary)),
-            ),
-          ),
         ],
       ),
     );
@@ -889,7 +883,7 @@ class _MemberCard extends StatelessWidget {
             _ActionChip(onTap: onDelete, icon: AppIcons.delete, label: 'Delete', color: AppPalette.error),
           ]),
           if (member.roleName == 'Admin')
-            const Text('Admin accounts cannot be activated or deactivated through this API.', style: TextStyle(fontFamily: 'sans-serif', fontSize: 10, color: AppPalette.secondary)),
+            const Text('Admin accounts cannot be activated or deactivated here.', style: TextStyle(fontFamily: 'sans-serif', fontSize: 10, color: AppPalette.secondary)),
         ]),
           ),
         ),

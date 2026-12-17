@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import '../../../../../app/theme/app_icons.dart';
 import '../../../../../app/theme/app_theme.dart';
@@ -28,6 +29,7 @@ class _PendingRequestsScreenState extends State<PendingRequestsScreen> {
   bool _loading = true;
   String? _error;
   List<AdminQueueProfile> _profiles = [];
+  Map<String, Uint8List> _avatars = {};
   int? _pendingCount;
   int? _approvedCount;
   int? _rejectedCount;
@@ -89,7 +91,9 @@ class _PendingRequestsScreenState extends State<PendingRequestsScreen> {
           _rejectedCount = (stats['rejectedProfiles'] as num?)?.toInt();
         }
         _loading = false;
+        if (!silent) _avatars = {};
       });
+      _loadAvatars(items);
     } catch (error) {
       if (!mounted) return;
       if (silent) return; // keep showing the last good data, retry on the next tick
@@ -98,6 +102,27 @@ class _PendingRequestsScreenState extends State<PendingRequestsScreen> {
         _loading = false;
       });
     }
+  }
+
+  Future<void> _loadAvatars(List<AdminQueueProfile> profiles) async {
+    final results = await Future.wait(profiles.map((profile) async {
+      try {
+        final bytes = await widget.apiClient.getBytes(
+          '/admin/users/${profile.userId}/primary-photo',
+          authenticated: true,
+        );
+        return MapEntry<String, Uint8List>(profile.userId, bytes);
+      } catch (_) {
+        return null;
+      }
+    }));
+    if (!mounted) return;
+    setState(() {
+      _avatars = {
+        for (final item in results)
+          if (item != null) item.key: item.value,
+      };
+    });
   }
 
   void _onSearchChanged(String value) {
@@ -281,6 +306,7 @@ class _PendingRequestsScreenState extends State<PendingRequestsScreen> {
                 delay: Duration(milliseconds: i * 35),
                 child: _ProfileQueueCard(
                   profile: _profiles[i],
+                  avatar: _avatars[_profiles[i].userId],
                   statusLabel: _labelForStatus(_profiles[i].approvalStatus),
                   statusColor: _statusColor(_profiles[i].approvalStatus),
                   dateLabel: _dateLabel(_profiles[i].createdAtUtc),
@@ -288,8 +314,6 @@ class _PendingRequestsScreenState extends State<PendingRequestsScreen> {
                 ),
               ),
           ],
-          const SizedBox(height: 12),
-          const Text('The backend returns up to 100 matching profiles per request.', style: TextStyle(fontFamily: 'sans-serif', fontSize: 10, color: AppPalette.secondary)),
         ],
       ),
     );
@@ -333,8 +357,9 @@ class _CountTile extends StatelessWidget {
 }
 
 class _ProfileQueueCard extends StatelessWidget {
-  const _ProfileQueueCard({required this.profile, required this.statusLabel, required this.statusColor, required this.dateLabel, required this.onTap});
+  const _ProfileQueueCard({required this.profile, this.avatar, required this.statusLabel, required this.statusColor, required this.dateLabel, required this.onTap});
   final AdminQueueProfile profile;
+  final Uint8List? avatar;
   final String statusLabel;
   final Color statusColor;
   final String dateLabel;
@@ -368,14 +393,14 @@ class _ProfileQueueCard extends StatelessWidget {
             padding: const EdgeInsets.all(14),
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Row(children: [
-                Container(
-                  width: 42, height: 42,
-                  decoration: BoxDecoration(
-                    shape: BoxShape.circle,
-                    gradient: const LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [AppPalette.champagne, AppPalette.gold]),
-                  ),
-                  alignment: Alignment.center,
-                  child: Text(title.isEmpty ? '?' : title.substring(0, 1).toUpperCase(), style: const TextStyle(color: AppPalette.darkMaroon, fontWeight: FontWeight.w700, fontSize: 16)),
+                CircleAvatar(
+                  radius: 21,
+                  backgroundColor: AppPalette.champagne,
+                  foregroundColor: AppPalette.darkMaroon,
+                  backgroundImage: avatar == null ? null : MemoryImage(avatar!),
+                  child: avatar != null
+                      ? null
+                      : Text(title.isEmpty ? '?' : title.substring(0, 1).toUpperCase(), style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 16)),
                 ),
                 const SizedBox(width: 11),
                 Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
